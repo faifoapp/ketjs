@@ -1,7 +1,7 @@
 # ketjs backend learning lab
 
 A completed reference application for the [ketjs learning path](https://ketjs.dev/learn/).
-Targets the **ketjs preview version pinned in `package.json`**, Node.js 24.22.3+ or 26.13.1+, and native SQLite. APIs may change before 1.0.
+Targets the **ketjs version pinned in `package.json`**, Node.js 24.22.3+ or 26.13.1+, and native SQLite. APIs may change before 1.0.
 
 ## Start
 

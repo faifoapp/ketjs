@@ -10,7 +10,7 @@ An order is confirmed in the database, then the process crashes before it sends 
 
 This gap appears whenever a business write and a background message are committed independently. ketjs jobs address it by storing durable work in the application database and allowing enqueueing to share the business transaction. Redis is not required for that mechanism.
 
-The important qualification is that atomic enqueueing does not make every external action exactly once. **ketjs 0.2.0 Preview** uses an at-least-once delivery model, and handlers must be designed accordingly.
+The important qualification is that atomic enqueueing does not make every external action exactly once. **ketjs 0.2.0** uses an at-least-once delivery model, and handlers must be designed accordingly.
 
 ## Commit the intention with the business change
 

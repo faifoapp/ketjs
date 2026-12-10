@@ -45,9 +45,11 @@ Keep two directories: `learn-view` for the website, and `learn_api` for the back
 
 The backend lab includes `npm run learn -- list`, lesson text, and selected executable checkpoints. It does not install a global command or require a cloud account. A passed checkpoint covers its named behavior, not every requirement in the course.
 
-## Read the preview contract
+<span id="read-the-preview-contract"></span>
 
-This course targets **ketjs 1.0.0-rc.2 preview**. Pin that version while following the examples. The project is under active review and APIs can change before 1.0. Treat deployment exercises as evaluation environments. Keep generated lockfiles so another learner can reproduce your setup.
+## Check version compatibility
+
+This course targets **ketjs 1.0.0-rc.2**. Pin that version while following the examples. The project is under active review and APIs can change before 1.0. Treat deployment exercises as evaluation environments. Keep generated lockfiles so another learner can reproduce your setup.
 
 ## Checkpoint
 

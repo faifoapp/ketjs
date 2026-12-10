@@ -1,6 +1,6 @@
 ---
-title: ketjs — Composable TypeScript framework (Preview)
-description: Evaluate ketjs, a TypeScript framework for composable modules, checked contracts, reactive islands and durable jobs. Explore the preview docs and examples.
+title: ketjs — Composable TypeScript framework
+description: Evaluate ketjs, a TypeScript framework for composable modules, checked contracts, reactive islands and durable jobs. Explore the docs and examples.
 eyebrow: COMPOSE MORE. COUPLE LESS.
 headline: One framework
 accent: for your entire stack.
@@ -26,7 +26,7 @@ reasons:
     link: Build with ketjs-view alone
 fitTitle: A good fit for modular business applications.
 fitDescription: Evaluate ketjs when building tenant-aware tools, operational workflows, reusable feature modules or agent-accessible business operations. This site itself uses the standalone rendering layer and static generation.
-fitLimit: ketjs is still a preview for evaluation and feedback. APIs and data formats can change before 1.0, and production workloads are not recommended yet. If you need a mature ecosystem and long-term compatibility today, weigh that requirement before adopting it.
+fitLimit: ketjs is available for evaluation and feedback. APIs and data formats can change before 1.0, and production workloads are not recommended yet. If you need a mature ecosystem and long-term compatibility today, weigh that requirement before adopting it.
 features:
   - title: Modules with real boundaries
     description: Compose features through published extension points. Catch missing dependencies before serving requests.

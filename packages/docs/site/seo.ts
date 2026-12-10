@@ -123,12 +123,12 @@ export function pageHead(route: string, page?: ContentPage): PageHead {
       { property: 'og:image', content: image },
       { property: 'og:image:width', content: '1200' },
       { property: 'og:image:height', content: '630' },
-      { property: 'og:image:alt', content: 'ketjs Preview — composable modules and explicit contracts' },
+      { property: 'og:image:alt', content: 'ketjs — composable modules and explicit contracts' },
       { name: 'twitter:card', content: 'summary_large_image' },
       { name: 'twitter:title', content: title },
       { name: 'twitter:description', content: description },
       { name: 'twitter:image', content: image },
-      { name: 'twitter:image:alt', content: 'ketjs Preview — composable modules and explicit contracts' },
+      { name: 'twitter:image:alt', content: 'ketjs — composable modules and explicit contracts' },
     ],
   }
 }

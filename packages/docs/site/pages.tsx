@@ -19,12 +19,11 @@ const Footer = () => (
       <a class="brand" href="/">
         <BrandMark />
         <Text variant="headingLg">ketjs</Text>
-        <Badge label="Preview" tone="neutral" />
       </a>
       <p>One framework for your entire stack.</p>
       <p class="metadata">MIT licensed. Built with ketjs-view.</p>
       <p class="metadata">
-        Preview for evaluation. APIs may change before 1.0; not ready for production workloads.
+        APIs may change before 1.0. This release is intended for evaluation, not production workloads.
       </p>
     </div>
     <nav aria-label="Resources">
@@ -159,9 +158,9 @@ function Home({ page, content }: { page: ContentPage; content: ContentPage[] }) 
           </div>
           <p class="hero-meta">
             Node.js 24.22.3+ or 26.13.1+ <span>·</span> MIT licensed <span>·</span>{' '}
-            <Badge label={`${frameworkVersion} preview`} tone="info" />
+            <Badge label={frameworkVersion} tone="info" />
           </p>
-          <p class="metadata">Preview for evaluation. APIs may change before 1.0.</p>
+          <p class="metadata">APIs may change before 1.0.</p>
         </div>
         <div class="hero-foundation">
           <span>One deployment</span>
@@ -291,7 +290,7 @@ function Home({ page, content }: { page: ContentPage; content: ContentPage[] }) 
           variant="primary"
           icon="chevron-right"
         />
-        <p class="metadata">ketjs {frameworkVersion} is preview software. APIs may change before 1.0.</p>
+        <p class="metadata">APIs may change before 1.0.</p>
       </section>
     </main>
   )
