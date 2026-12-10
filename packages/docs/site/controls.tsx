@@ -1,7 +1,7 @@
 import { attachDiagrams } from './diagrams.ts'
 import { Button, Field, Icon, IconButton, Text } from 'faifo-design'
 import type { IslandFactory } from '@faifoapp/ketjs-view'
-import { BrandMark, BrandPreview, BrandWordmark } from './logo.tsx'
+import { BrandMark, BrandWordmark } from './logo.tsx'
 import { DiagramViewer } from './diagram-viewer.tsx'
 import { MenuIcon, ThemeIcon } from './header-icons.tsx'
 import { searchItems, type SearchItem } from './search.ts'
@@ -19,10 +19,9 @@ const controls: IslandFactory<Props> = (props) => ({
   view: () => (
     <>
       <header class="site-header">
-        <a class="brand" href="/" aria-label="ketjs preview homepage">
+        <a class="brand" href="/" aria-label="ketjs homepage">
           <BrandMark />
           <BrandWordmark />
-          <BrandPreview />
         </a>
         <nav class="desktop-navigation" aria-label="Main navigation">
           {links.map((link) => (

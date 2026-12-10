@@ -11,7 +11,7 @@ A small application can fit in a few routes and database tables. The difficult p
 
 ketjs approaches that problem through an explicit application contract. A module describes its contribution, a deployment selects modules, and composition produces a manifest of the resulting system. That choice is the starting point for understanding the framework, rather than a promise that every project needs its architecture.
 
-This article describes **ketjs 0.2.0 Preview**, currently in active review. The contracts can change before 1.0; evaluate them in a disposable project before committing important workloads.
+This article describes **ketjs 0.2.0**, a pre-1.0 release. The contracts can change before 1.0; evaluate them in a disposable project before committing important workloads.
 
 ## The problem is ownership, not folder count
 

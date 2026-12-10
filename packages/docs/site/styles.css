@@ -365,9 +365,9 @@ pre {
 }
 .brand {
   --brand-mark-size: 2rem;
-  --brand-width: calc(var(--brand-mark-size) + 8rem + var(--faifo-space-2) + var(--faifo-space-2));
+  --brand-width: calc(var(--brand-mark-size) + 4rem + var(--faifo-space-2));
   display: inline-grid;
-  grid-template-columns: var(--brand-mark-size) 4rem 4rem;
+  grid-template-columns: var(--brand-mark-size) 4rem;
   inline-size: var(--brand-width);
   min-inline-size: var(--brand-width);
   max-inline-size: var(--brand-width);
@@ -385,20 +385,11 @@ pre {
 .brand-dot {
   color: var(--docs-accent-ink);
 }
-.brand-wordmark,
-.brand-preview {
+.brand-wordmark {
   display: block;
   inline-size: 4rem;
   block-size: 2rem;
-}
-.brand-wordmark {
   color: var(--faifo-text-main);
-}
-.brand-preview {
-  color: var(--faifo-text-secondary);
-}
-.brand-preview-surface {
-  fill: color-mix(in srgb, var(--faifo-text-main) 7%, transparent);
 }
 .desktop-navigation {
   /* Reserve label slots across fallback and Inter fonts on document navigation. */

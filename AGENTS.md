@@ -60,6 +60,9 @@ in the same change.
   changes require content and diff checks, not a runtime build or test suite.
 - List commands, results, the deployment boundary, and anything not verified in the pull request
   description. After review changes or a rebase, re-run checks affected by those changes.
+- Land documentation and deployment workflow changes in `develop` first. Promote the verified
+  `develop` head through a `fix/release-*` pull request into `master`; do not back-merge `master`
+  into `develop` for documentation deployments.
 - On promotion from `integration` into `develop` and on `fix/release-*` pull requests into `master`,
   the `tests` check requires the full Linux suite on Node.js 24 and 26 with PostgreSQL 17 and a macOS
   development smoke check on Node.js 26. A pull request into `master` from any other branch or a fork

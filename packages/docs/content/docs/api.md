@@ -5,7 +5,7 @@ group: API and tooling
 order: 1
 ---
 
-ketjs {{VERSION}} is a preview release; public names may change until 1.0. A composed manifest records the
+In ketjs {{VERSION}}, public names may change until 1.0. A composed manifest records the
 framework release it was composed with as `manifest.ket`, which the agent descriptor reports. Import only
 from documented package entrypoints; deep imports into `dist/` or `src/` are implementation details.
 
