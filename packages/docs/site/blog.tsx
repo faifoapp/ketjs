@@ -1,12 +1,4 @@
-import {
-  Badge,
-  Breadcrumbs,
-  ContentCard,
-  EmptyState,
-  Icon,
-  LinkButton,
-  Text,
-} from 'faifo-design'
+import { Badge, Breadcrumbs, ContentCard, EmptyState, Icon, LinkButton, Text } from 'faifo-design'
 import { trustedMarkup } from '@faifoapp/ketjs-view'
 import type { ContentPage } from './model.ts'
 import { blogArticles, blogDetails, featuredArticle, relatedArticles } from './blog-data.mjs'
@@ -47,9 +39,8 @@ const ContractDiagram = () => (
   </figure>
 )
 
-const PreviewContext = () => (
-  <div class="blog-preview-context">
-    <Badge label="Preview" tone="neutral" />
+const ReleaseContext = () => (
+  <div class="blog-release-context">
     <Text as="p" variant="bodySm" tone="muted">
       ketjs is in active review. APIs may change before 1.0. These articles explain the current contracts and
       their limits.
@@ -140,7 +131,7 @@ export function BlogIndex({ page, content }: { page: ContentPage; content: Conte
           actions={<LinkButton href="/learn/" label="Start learning" />}
         />
       )}
-      <PreviewContext />
+      <ReleaseContext />
     </main>
   )
 }
@@ -242,7 +233,7 @@ export function BlogArticle({ page, content }: { page: ContentPage; content: Con
           </div>
         </section>
       )}
-      <PreviewContext />
+      <ReleaseContext />
     </main>
   )
 }

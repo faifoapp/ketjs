@@ -72,7 +72,7 @@ export function DocLayout({ page, content }: { page: ContentPage; content: DocNa
             >
               View source on GitHub ↗
             </a>
-            <span>ketjs {frameworkVersion} preview</span>
+            <span>ketjs {frameworkVersion}</span>
           </div>
           <nav class="page-pagination" aria-label="Previous and next pages">
             {previous ? (

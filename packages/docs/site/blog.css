@@ -164,10 +164,7 @@
 .blog-story-open:hover {
   background: var(--faifo-panel-bg-subtle);
 }
-.blog-preview-context {
-  display: flex;
-  align-items: start;
-  gap: var(--faifo-space-3);
+.blog-release-context {
   margin-block-start: var(--faifo-space-8);
   padding-block-start: var(--faifo-space-6);
   border-block-start: 1px solid var(--faifo-panel-border);

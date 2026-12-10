@@ -54,8 +54,9 @@ indexes and `404/index.html` for missing routes.
 
 Production at **ketjs.dev** is the Cloudflare Worker `ketjs-docs`, built by Workers Builds from this
 repository with `master` as its production branch, so the site follows released code. A documentation
-update does not require a framework version bump, npm publication or GitHub release. Keep normal PR
-checks and branch promotion gates before merging to `master`.
+update does not require a framework version bump, npm publication or GitHub release. Land docs and
+deploy workflow changes in `develop`, then promote the verified `develop` head to `master` through a
+`fix/release-*` pull request. Do not back-merge `master` into `develop` for a docs deployment.
 
 Every build reports a `Workers Builds: ketjs-docs` check on the commit it built; to see what the site
 serves, look for that check rather than at a branch. The build uses root directory `packages/docs`,
@@ -64,11 +65,15 @@ later on 24.x, or 26.13.1 or later (set `NODE_VERSION` when the build image's de
 site build needs no `NPM_TOKEN`. The Worker's settings are managed in Cloudflare. See
 [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/).
 
-A release merge into `master` changes the lockfile to a version that npm does not have yet, so the build
-it starts fails at `npm ci`. After publishing, `release.yml` rebuilds `master` by posting to the Worker's
-[Deploy Hook](https://developers.cloudflare.com/workers/ci-cd/builds/deploy-hooks/), stored as the
-`KETJS_DOCS_DEPLOY_HOOK` secret of the GitHub `npm` environment. The hook URL needs no other credential,
-so keep it secret and recreate it if it leaks.
+The **Deploy documentation** workflow calls the Worker's
+[Deploy Hook](https://developers.cloudflare.com/workers/ci-cd/builds/deploy-hooks/) whenever `master` is
+updated, including after a merge. Create the hook for `master` and store its URL in the repository's
+Actions secret `KETJS_DOCS_DEPLOY_HOOK`. Keep the Git integration connected and set `master` as the
+Worker's production branch in Branch control. The hook branch must match the production branch.
+
+A release merge can introduce npm versions that are not public yet. After publishing and verifying
+those packages, `release.yml` calls the same hook again. The workflows log the build ID when
+Cloudflare accepts a request. Check that ID in Cloudflare's build history for the deployment result.
 
 ## Content and rendering
 
@@ -102,7 +107,7 @@ horizontal section hairlines span the viewport; header content and reading regio
 use `--kv-layout-gap` once (12px desktop, 8px mobile). Inter is self-hosted, icons are Lucide via the
 public DS and the original geometric K logo uses the accent token. SVG assets use its pinned light color. The site lifts primary within the public Két palette:
 light blends primary/primary-active; dark uses primary-hover with a contrasting on-accent token.
-The brand renders its mark, Inter wordmark and neutral Preview badge as SVG paths, with accessible
+The brand renders its hex-dot mark and Porto Faifo Sans wordmark as SVG paths, with accessible
 text on the homepage link. The lettering uses no SVG text or browser font. It reserves an explicit
 inline width and flex basis before fonts load. Its width follows the compact mark size below 359px, so font swapping cannot
 resize the brand or move the navigation beside it. Desktop menu labels and action slots also reserve
@@ -134,7 +139,7 @@ filtered-empty, pagination, realtime and 10,000-item states do not apply. No loa
 client fetch is required; the reading links and TOC work without JavaScript. Existing offline
 documents remain readable, while opening an uncached page depends on normal browser networking;
 this change does not introduce an offline cache or service worker. Each article links to maintained
-Docs or Learn contracts and identifies the Preview boundary.
+Docs or Learn contracts and notes any compatibility limits.
 The shared header moves its main navigation into the native menu at 768–900px so fixed logo/action
 slots keep their insets; controls switch to mobile icons below 768px as before.
 The logo reserves its inline width without a fixed flex basis, so reusing it in the footer's

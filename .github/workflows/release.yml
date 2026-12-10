@@ -83,13 +83,7 @@ jobs:
       - name: rebuild ketjs.dev with the published packages
         env:
           DOCS_DEPLOY_HOOK: ${{ secrets.KETJS_DOCS_DEPLOY_HOOK }}
-        run: |
-          if [ -z "$DOCS_DEPLOY_HOOK" ]; then
-            echo "::error::KETJS_DOCS_DEPLOY_HOOK is not set; ketjs.dev still serves the previous release"
-            exit 1
-          fi
-          curl --fail --silent --show-error --retry 3 --request POST "$DOCS_DEPLOY_HOOK"
-          echo
+        run: bash .github/scripts/trigger-docs-deploy.sh
 
       - name: retain release consumer evidence
         if: always()

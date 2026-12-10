@@ -57,7 +57,7 @@ const learn: IslandFactory<Props> = (props) => {
                   {lessons.length} lessons · {stages.length} stages · View → Server → Data → Security →
                   Operations
                 </p>
-                <Badge label={`${frameworkVersion} Preview — APIs may change`} tone="neutral" />
+                <Badge label={frameworkVersion} tone="neutral" />
               </header>
               <details class="learn-introduction">
                 <summary>How this learning path works</summary>
@@ -142,7 +142,6 @@ const learn: IslandFactory<Props> = (props) => {
                   <p class="metadata">
                     {String(current.metadata.duration)} min · {String(current.metadata.lab)} · ketjs{' '}
                     {frameworkVersion}
-                    preview
                   </p>
                 </header>
                 <details class="learn-mobile-outline">
