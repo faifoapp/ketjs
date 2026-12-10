@@ -15,13 +15,28 @@ node bench/service-rpc/run.mjs
 node bench/service-rpc/summary.mjs .artifacts/benchmarks/service-rpc-U3o1rs/report.json
 ```
 
-The recorded run is `.artifacts/benchmarks/service-rpc-U3o1rs/`, bundled as
-`.artifacts/benchmarks/service-rpc-baseline-138e19d1.tar.gz` in the benchmark worktree. The bundle
-SHA-256 is `24715a8853daeef2322d7121f8dd75c550ce2b8c0350aef83c3439a1c664cd00`. It contains
-`report.json`, the generated `summary.md` with all 36 groups, and 108 per-trial sample files. Report
-SHA-256 is `821c3aed796541e83fd3cabd2ecc98f77e16e4d4d53074c5976b9085becac8d6`. The ignored artifact
-is not checked into Git or served by the docs site. Every sample archive hash, recomputed summary,
-trial order and terminal command/receipt count was verified against the manifest.
+Download the [original baseline archive](https://raw.githubusercontent.com/faifoapp/ketjs/7f323df59ce96076a9caa26ce9c5a8ec8088e511/service-rpc-baseline-138e19d1.tar.gz)
+from the pinned data commit. It does not require a GitHub login and is kept off the benchmark code
+branch. Verify its SHA-256 before unpacking and reading the report.
+
+```bash
+# Run from: ketjs/
+scratch=$(mktemp -d)
+archive="$scratch/service-rpc-baseline-138e19d1.tar.gz"
+digest=24715a8853daeef2322d7121f8dd75c550ce2b8c0350aef83c3439a1c664cd00
+url=https://raw.githubusercontent.com/faifoapp/ketjs/7f323df59ce96076a9caa26ce9c5a8ec8088e511/service-rpc-baseline-138e19d1.tar.gz
+curl -fsSL -o "$archive" "$url" &&
+  printf '%s  %s\n' "$digest" "$archive" | shasum -a 256 -c &&
+  tar -xzf "$archive" -C "$scratch" &&
+  node bench/service-rpc/summary.mjs "$scratch/service-rpc-U3o1rs/report.json"
+```
+
+The archive contains `report.json` (SHA-256
+`821c3aed796541e83fd3cabd2ecc98f77e16e4d4d53074c5976b9085becac8d6`), the original `summary.md` with
+all 36 groups, and 108 per-trial sample files. Every sample hash, recomputed trial summary, trial
+order and terminal command/receipt count in the downloaded bundle was verified. At the measured
+revision the summary reproduces the archived Markdown. The corrected formatter preserves all 36
+SLO classifications and rounds one displayed loss range endpoint from 37.8% to 37.9%.
 
 - Apple M1 Pro, 10 logical CPUs, 32 GiB RAM, Darwin arm64 kernel 25.2.0. Node v26.15.0 and Undici
   8.14.1. The two Node processes and PostgreSQL clustered on the same host and ran one trial at a
