@@ -86,7 +86,10 @@ service-to-service surface. Publish versioned operations, verify credentials bef
 and company, generate the caller types, and keep origins and credentials in server configuration.
 Use a separate RPC function when HTTP binds inputs from identity, and use a command when it needs
 to write or advance a sequence. Reuse the same idempotency key on explicit retries of the same
-versioned command. A deadline does not prove rollback.
+versioned command. A deadline does not prove rollback. For the optional Connect/native gRPC
+listener, author and version `.proto` contracts and explicitly bind generated descriptors by field
+number on the Node-only entry point. Reuse the same receiver dispatcher, not a second identity or
+idempotency policy.
 See `service-rpc.md` for the wire and lifecycle contract.
 
 For `ket new` containers, follow **Containerize a scaffolded application** in `deployment.md`.

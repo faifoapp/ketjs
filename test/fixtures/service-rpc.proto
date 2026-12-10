@@ -1,0 +1,42 @@
+syntax = "proto3";
+
+package inventory.v1;
+
+import "google/protobuf/struct.proto";
+
+service Inventory {
+  rpc ListItems(ListRequest) returns (ListResponse);
+  rpc CreateItem(CreateRequest) returns (CreateResponse);
+  rpc Unbound(ListRequest) returns (ListResponse);
+  rpc Watch(ListRequest) returns (stream ListResponse);
+}
+
+message NullableLimit {
+  oneof value_or_null {
+    sint64 value = 2;
+    google.protobuf.NullValue null = 9;
+  }
+}
+
+message ListRequest {
+  NullableLimit limit = 5;
+}
+
+message Item {
+  optional string name = 3;
+  optional string id = 11;
+}
+
+message ListResponse {
+  repeated Item items = 4;
+}
+
+message CreateRequest {
+  optional string name = 2;
+  optional string cost = 3;
+  optional string id = 8;
+}
+
+message CreateResponse {
+  optional string id = 6;
+}

@@ -2667,6 +2667,11 @@ export type ServiceRpcContract = Readonly<{
 ## ServiceRpcDispatcher (type, experimental)
 export type ServiceRpcDispatcher = Readonly<{
     contracts: readonly ServiceRpcContract[];
+    limits: Readonly<{
+        maxBodyBytes: number;
+        maxInFlight: number;
+        maxTimeoutMs: number;
+    }>;
     dispatch(request: ServiceRpcRequest): Promise<ServiceRpcResult>;
 }>;
 

@@ -27,6 +27,8 @@ type Rule = {
   allow: string[]
   /** External packages it may declare as an optional peer, and import. */
   optionalPeers?: string[]
+  /** Restrict optional peer imports to these adapter files. */
+  optionalPeerFiles?: string[]
   /** Only the package's own entry point may be imported, never a path inside it. */
   publicOnly?: boolean
   /** Also scan .mjs sources: set for packages authored in JavaScript with JSDoc types. */
@@ -38,7 +40,11 @@ const RULES: Record<string, Rule> = {
   'create-view': { allow: [] },
   'ketjs-view': { allow: [] },
   'ketjs-view-tools': { allow: ['@faifoapp/ketjs-view', 'esbuild', 'acorn', 'acorn-jsx'] },
-  ketjs: { allow: ['@faifoapp/ketjs-view'] },
+  ketjs: {
+    allow: ['@faifoapp/ketjs-view'],
+    optionalPeers: ['@bufbuild/protobuf', '@connectrpc/connect', '@connectrpc/connect-node'],
+    optionalPeerFiles: ['server/service-rpc-connect.ts', 'server/service-rpc-protobuf.ts'],
+  },
   'ketjs-postgres': { allow: ['@faifoapp/ketjs'], optionalPeers: ['postgres'] },
 }
 const ALLOWED_DEV = new Set(['typescript', 'tsx', '@types/node', '@biomejs/biome', 'postgres', 'esbuild'])
@@ -106,6 +112,14 @@ for (const [name, rule] of Object.entries(RULES)) {
         const target = spec.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] as string)
         const isSibling = rule.allow.includes(target)
         const isPeer = (rule.optionalPeers ?? []).includes(target)
+        if (
+          isPeer &&
+          rule.optionalPeerFiles &&
+          !rule.optionalPeerFiles.includes(file.slice(source.length + 1))
+        ) {
+          problems.push(`${file} imports optional peer "${spec}" outside its server-only adapter`)
+          continue
+        }
         if (!isSibling && !isPeer) {
           problems.push(
             `${file} imports "${spec}" — ${name} may only reach ${[...rule.allow, ...(rule.optionalPeers ?? [])].join(', ') || 'node: builtins'}`,
@@ -140,7 +154,5 @@ if (problems.length) {
   process.exit(1)
 }
 console.log('')
-console.log(
-  '  the only package that may touch a driver is ketjs-postgres, and it does so as an optional peer',
-)
+console.log('  Postgres and experimental Connect peers are opt-in and confined to their adapter boundaries')
 console.log('  eval / new Function: absent')

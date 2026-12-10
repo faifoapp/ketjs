@@ -994,6 +994,11 @@ export type ServiceRpcCode = keyof typeof SERVICE_RPC_MESSAGES;
 ### packages/ketjs/dist/server/service-rpc.d.ts — ServiceRpcDispatcher
 export type ServiceRpcDispatcher = Readonly<{
     contracts: readonly ServiceRpcContract[];
+    limits: Readonly<{
+        maxBodyBytes: number;
+        maxInFlight: number;
+        maxTimeoutMs: number;
+    }>;
     dispatch(request: ServiceRpcRequest): Promise<ServiceRpcResult>;
 }>;
 

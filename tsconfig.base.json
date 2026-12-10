@@ -27,6 +27,7 @@
       "@faifoapp/ketjs/pdf": ["./packages/ketjs/src/pdf/index.ts"],
       "@faifoapp/ketjs/smtp": ["./packages/ketjs/src/smtp/index.ts"],
       "@faifoapp/ketjs/testing": ["./packages/ketjs/src/testing.ts"],
+      "@faifoapp/ketjs/service-rpc-connect": ["./packages/ketjs/src/server/service-rpc-connect.ts"],
       "@faifoapp/ketjs-postgres": ["./packages/ketjs-postgres/src/index.ts"]
     },
     "jsx": "react-jsx",
