@@ -20,6 +20,8 @@ tag. Install `@faifoapp/ketjs@next`, and migrate companion packages to the same 
 Historical `@ketvietlab` releases remain available for existing applications.
 The standalone persisted-upgrade fixture keeps its pinned `@ketvietlab` dependencies and runs
 outside the current workspace compilation to verify that historical data still upgrades.
+The private documentation site uses a local compatibility bridge for its legacy design-system
+dependency; both package scopes resolve to the same `@faifoapp/ketjs-view` runtime instance.
 
 **[Get started](#get-started)** · [Create a static site](#static-site) ·
 [View packages](#a-small-core-optional-adapters)

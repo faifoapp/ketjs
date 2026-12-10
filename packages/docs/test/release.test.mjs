@@ -4,6 +4,13 @@ import test from 'node:test'
 import { parseContent } from '../site/content.mjs'
 import { expandVersion, frameworkVersion } from '../site/release.ts'
 
+test('the legacy design system shares the canonical faifoapp view runtime', async () => {
+  const canonical = await import('@faifoapp/ketjs-view')
+  const legacy = await import('@ketvietlab/ketjs-view')
+  assert.equal(legacy.signal, canonical.signal)
+  assert.equal(legacy.html, canonical.html)
+})
+
 test('the website displays its installed npm runtime version independently of framework source', () => {
   const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   const installed = JSON.parse(

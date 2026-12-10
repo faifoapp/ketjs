@@ -9,6 +9,25 @@ import { setTimeout } from 'node:timers/promises'
 import { test } from 'node:test'
 import { createIslandCompiler } from '../packages/ketjs-view-tools/src/island-build.ts'
 
+test('the island compiler shares the faifoapp view runtime instead of bundling a second instance', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'ket-dev-shared-runtime-'))
+  await writeFile(
+    join(root, 'counter.ts'),
+    'export { signal } from "@faifoapp/ketjs-view"; export { jsx } from "@faifoapp/ketjs-view/jsx-runtime"',
+  )
+  const compiler = await createIslandCompiler(root, { islands: { counter: { entry: 'counter.ts' } } })
+  try {
+    const output = (await compiler.build(new Set())).get('counter')
+    assert.ok(output)
+    const code = Buffer.from(output).toString('utf8')
+    assert.match(code, /from "\/_ket\/view\/index\.js"/)
+    assert.match(code, /from "\/_ket\/view\/jsx-runtime\.js"/)
+  } finally {
+    await compiler.close()
+    await rm(root, { force: true, recursive: true })
+  }
+})
+
 test('the island compiler invalidates only graphs that read a changed source', async () => {
   const root = await mkdtemp(join(tmpdir(), 'ket-dev-island-graph-'))
   const compiler = await createIslandCompiler(root, {

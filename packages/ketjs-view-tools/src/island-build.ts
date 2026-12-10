@@ -38,7 +38,7 @@ const projectPath = (root: string, path: string): string => {
 const sharedRuntime: Plugin = {
   name: 'ket-shared-view-runtime',
   setup(build) {
-    build.onResolve({ filter: /^@ketvietlab\/ketjs-view(?:\/jsx-runtime)?$/ }, ({ path }) => ({
+    build.onResolve({ filter: /^@faifoapp\/ketjs-view(?:\/jsx-runtime)?$/ }, ({ path }) => ({
       path: path.endsWith('/jsx-runtime') ? '/_ket/view/jsx-runtime.js' : '/_ket/view/index.js',
       external: true,
     }))

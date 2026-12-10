@@ -10,7 +10,7 @@ function fixture(t, pages, collection = true) {
   const root = mkdtempSync(join(tmpdir(), 'ketjs-page-collection-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   mkdirSync(join(root, 'pages'))
-  mkdirSync(join(root, 'node_modules/@ketvietlab'), { recursive: true })
+  mkdirSync(join(root, 'node_modules/@faifoapp'), { recursive: true })
   for (const name of ['ketjs-view', 'ketjs-view-tools'])
     symlinkSync(
       fileURLToPath(new URL(`../../${name}`, import.meta.url)),
