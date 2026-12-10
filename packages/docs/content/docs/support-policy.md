@@ -20,7 +20,7 @@ below.
 
 The [public API compatibility guide](/docs/api/#compatibility-policy) describes the contracts covered,
 including documented behavior and persisted identifiers, and the policy for `@experimental` exports.
-During the 0.x preview, minor releases may make breaking changes and patch releases preserve
+During 0.x development, minor releases may make breaking changes and patch releases preserve
 compatibility. See [Upgrading ketjs](/docs/upgrading/) before changing a pinned version.
 
 ## Supported runtimes

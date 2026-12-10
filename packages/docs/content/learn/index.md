@@ -6,7 +6,7 @@ order: 0
 
 ## How this course works
 
-Follow the numbered lessons in order. Each introduces a small set of ideas, gives you something to build or inspect, and ends with a checkpoint and an exercise. The course targets **ketjs {{VERSION}} preview**; APIs may change before 1.0.
+Follow the numbered lessons in order. Each introduces a small set of ideas, gives you something to build or inspect, and ends with a checkpoint and an exercise. The course targets **ketjs {{VERSION}}**; APIs may change before 1.0.
 
 Frontend experiments run in the [browser playground](/playground/). Backend work runs in your own terminal with Node.js 24.22.3+ or 26.13.1+, a real ketjs deployment and SQLite. The completed [View project](/learn/downloads/learn-view.zip) and [backend project with learning CLI](/learn/downloads/learn-api.zip) are downloadable reference labs.
 

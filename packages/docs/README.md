@@ -67,13 +67,12 @@ site build needs no `NPM_TOKEN`. The Worker's settings are managed in Cloudflare
 The **Deploy documentation** workflow calls the Worker's
 [Deploy Hook](https://developers.cloudflare.com/workers/ci-cd/builds/deploy-hooks/) whenever `master` is
 updated, including after a merge. Create the hook for `master` and store its URL in the repository's
-Actions secret `KETJS_DOCS_DEPLOY_HOOK`. If you use the hook for every update, disable automatic
-production builds in Cloudflare to avoid duplicate builds. Keep the Git integration connected so
-Cloudflare can fetch the branch.
+Actions secret `KETJS_DOCS_DEPLOY_HOOK`. Keep the Git integration connected and set `master` as the
+Worker's production branch in Branch control. The hook branch must match the production branch.
 
 A release merge can introduce npm versions that are not public yet. After publishing and verifying
-those packages, `release.yml` calls the same hook again. A successful hook request means Cloudflare
-accepted a build. Check Cloudflare's build history for the deployment result.
+those packages, `release.yml` calls the same hook again. The workflows log the build ID when
+Cloudflare accepts a request. Check that ID in Cloudflare's build history for the deployment result.
 
 ## Content and rendering
 
@@ -107,7 +106,7 @@ horizontal section hairlines span the viewport; header content and reading regio
 use `--kv-layout-gap` once (12px desktop, 8px mobile). Inter is self-hosted, icons are Lucide via the
 public DS and the original geometric K logo uses the accent token. SVG assets use its pinned light color. The site lifts primary within the public Két palette:
 light blends primary/primary-active; dark uses primary-hover with a contrasting on-accent token.
-The brand renders its mark, Inter wordmark and neutral Preview badge as SVG paths, with accessible
+The brand renders its hex-dot mark and Porto Faifo Sans wordmark as SVG paths, with accessible
 text on the homepage link. The lettering uses no SVG text or browser font. It reserves an explicit
 inline width and flex basis before fonts load. Its width follows the compact mark size below 359px, so font swapping cannot
 resize the brand or move the navigation beside it. Desktop menu labels and action slots also reserve
@@ -139,7 +138,7 @@ filtered-empty, pagination, realtime and 10,000-item states do not apply. No loa
 client fetch is required; the reading links and TOC work without JavaScript. Existing offline
 documents remain readable, while opening an uncached page depends on normal browser networking;
 this change does not introduce an offline cache or service worker. Each article links to maintained
-Docs or Learn contracts and identifies the Preview boundary.
+Docs or Learn contracts and notes any compatibility limits.
 The shared header moves its main navigation into the native menu at 768–900px so fixed logo/action
 slots keep their insets; controls switch to mobile icons below 768px as before.
 The logo reserves its inline width without a fixed flex basis, so reusing it in the footer's

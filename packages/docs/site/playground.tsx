@@ -32,8 +32,7 @@ const playground: IslandFactory<Record<string, never>> = () => ({
             <div class="playground-intro">
               <p>Edit TSX. Run it with the real ketjs-view runtime. No account required.</p>
               <p class="metadata">
-                Browser lab · ketjs {frameworkVersion} preview ·{' '}
-                <a href="/learn/">Follow the learning path</a> ·{' '}
+                Browser lab · ketjs {frameworkVersion} · <a href="/learn/">Follow the learning path</a> ·{' '}
                 <a href="/learn/server-project/">Run server / database labs locally</a>
               </p>
             </div>

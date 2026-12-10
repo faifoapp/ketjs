@@ -32,14 +32,15 @@ account supports that transition.
 ## One-time documentation deploy setup
 
 ketjs.dev is built by Cloudflare Workers Builds from `master` and installs the published packages.
-In the docs Worker, open Settings > Builds > Deploy Hooks, create a hook for `master`, and store its
-URL as the GitHub repository Actions secret `KETJS_DOCS_DEPLOY_HOOK`. **Deploy documentation** calls
-this hook whenever `master` is updated, including after a merge. Disable Cloudflare's automatic
-production builds if GitHub Actions is responsible for triggering them.
+In the docs Worker, set the production branch to `master` in Settings > Builds > Branch control.
+In Deploy Hooks, create a hook for that branch and store its URL as the GitHub repository Actions
+secret `KETJS_DOCS_DEPLOY_HOOK`. **Deploy documentation** calls the hook whenever `master` is
+updated, including after a merge.
 
 The initial build for a release merge may start before the new npm versions are available.
-`release.yml` calls the hook again after publishing and verifying those packages. Consult Cloudflare's
-build history for the deployment result. Keep the hook URL out of source because it authorizes a build.
+`release.yml` calls the hook again after publishing and verifying those packages. The workflow logs
+the build ID when Cloudflare accepts the request. Use that ID in Cloudflare's build history to verify
+deployment. Keep the hook URL out of source because it authorizes a build.
 
 ## Prepare a version
 
@@ -105,7 +106,7 @@ These proofs establish historical source identity only; they do not assert that 
 change published packages or tags. The current version always needs an exact VERSION commit match
 and fresh source, document and consumer evidence, even when a historical proof exists for its version.
 
-Only the scoped `@faifoapp` packages are part of the supported package set. Preview releases follow semantic
+Only the scoped `@faifoapp` packages are part of the supported package set. Prereleases follow semantic
 versioning without promising API stability before 1.0. The [support policy](/docs/support-policy/) defines
 the compatibility rules from 1.0. Before promoting the security policy to `develop`,
 [enable private vulnerability reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository)

@@ -15,9 +15,18 @@ if ! response=$(curl --fail --silent --proto '=https' --connect-timeout 10 --max
   exit 1
 fi
 
-if ! jq -e '.success == true and .result.branch == "master"' >/dev/null 2>&1 <<< "$response"; then
-  echo '::error::Cloudflare did not confirm a build for master. Check the deploy hook branch in Cloudflare.'
+# The hook is configured for master in Cloudflare. Current responses return an ID without a branch.
+if ! build_id=$(jq -er '
+  select(.success == true)
+  | .result
+  | objects
+  | select(if has("branch") then .branch == "master" else true end)
+  | .build_uuid
+  | strings
+  | select(test("^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"))
+' 2>/dev/null <<< "$response"); then
+  echo '::error::Cloudflare did not confirm a build for the documentation deploy hook.'
   exit 1
 fi
 
-echo 'Cloudflare Workers Builds accepted the master build.'
+echo "Cloudflare Workers Builds accepted build $build_id. Check Cloudflare for the deployment result."
