@@ -1,6 +1,6 @@
 ---
 title: Release notes
-description: KetJS {{VERSION}} release notes, 1.0 upgrade changes and earlier package releases.
+description: ketjs {{VERSION}} release notes, 1.0 upgrade changes and earlier package releases.
 group: Project evolution
 order: 1
 ---
@@ -9,7 +9,7 @@ order: 1
 
 Coordinated package version: **{{VERSION}}**.
 
-KetJS releases five packages together: View, View Tools, Create View, the core framework and the optional PostgreSQL adapter. Keep the framework packages used by an application on the same version.
+ketjs releases five packages together: View, View Tools, Create View, the core framework and the optional PostgreSQL adapter. Keep the framework packages used by an application on the same version.
 
 KetSuite, its design system, Flow and website clients are maintained and released from the KetSuite source. They are consumers of the framework rather than packages built in this repository.
 
@@ -17,11 +17,11 @@ Use [npm](https://www.npmjs.com/package/@faifoapp/ketjs) and the [{{VERSION}} Gi
 
 ## What {{VERSION}} changes
 
-This release candidate coordinates all five KetJS packages. Pin every KetJS package you use to the same exact candidate version. The stable npm tag stays at the latest stable release. See [Changes in 1.0](/docs/upgrading/#changes-in-1-0) for the migration checklist.
+This release candidate coordinates all five ketjs packages. Pin every ketjs package you use to the same exact candidate version. The stable npm tag stays at the latest stable release. See [Changes in 1.0](/docs/upgrading/#changes-in-1-0) for the migration checklist.
 
 - **Composition and public API.** Undeclared cross-module read and write effects fail composition. Declare required modules in `depends` and soft integrations in `optional`. Composition warnings now cover only token conflicts. Remove `registerFunctions`, `registerJobs` and `_resetIdempotency`, and use `ParsedType` in place of `TypeParse`. Check the public API documentation for exports marked experimental.
 - **Deployment and HTTP.** `ket serve` binds to loopback by default. Containers that accept external traffic must set `HOST=0.0.0.0`. Review framing, HSTS, CSP nonces, cache behavior and opt-in CORS. Switch platform probes to `/_ket/health/live` or `/_ket/health/ready`, and use CLI commands for workspace diagnostics in production.
-- **Datastores and observability.** Rehearse the persisted-format upgrade in staging. Preserve session signing secrets and tenant bindings. Review the nullable queue `traceparent` column before deploying HTTP and worker roles together. KetJS also reuses committed queue and idempotency schema setup on SQLite and PostgreSQL.
+- **Datastores and observability.** Rehearse the persisted-format upgrade in staging. Preserve session signing secrets and tenant bindings. Review the nullable queue `traceparent` column before deploying HTTP and worker roles together. ketjs also reuses committed queue and idempotency schema setup on SQLite and PostgreSQL.
 - **Integrations and new projects.** SMTP is available from `@faifoapp/ketjs/smtp`. Both `ket new` starters include a non-root container image with a readiness check.
 - **View entry point.** `defineStore`, `createMirror` and their public types are exported from the root `@faifoapp/ketjs-view` entry point. The `@faifoapp/ketjs-view/store` and `@faifoapp/ketjs-view/mirror` subpaths remain supported.
 - **Support.** The stable 1.x policy covers SemVer, deprecation windows and the Node.js 24/26 and PostgreSQL 17 support matrix. See the [support policy](/docs/support-policy/) before changing runtime images.
@@ -37,7 +37,7 @@ changes, new deployment defaults and datastore upgrade steps.
 
 ## Previous release 0.9.0
 
-- **Source development from KetJS.** The generated `npm run dev` runs `ket dev --source`, checks TypeScript incrementally, and keeps the running server on a failed check or island build. A cold island build error still permits the server to render HTML. See [Development islands](/ketjs/quick-start/#development-islands). ([#717](https://github.com/faifoapp/ketjs/pull/717), [#720](https://github.com/faifoapp/ketjs/pull/720))
+- **Source development from ketjs.** The generated `npm run dev` runs `ket dev --source`, checks TypeScript incrementally, and keeps the running server on a failed check or island build. A cold island build error still permits the server to render HTML. See [Development islands](/ketjs/quick-start/#development-islands). ([#717](https://github.com/faifoapp/ketjs/pull/717), [#720](https://github.com/faifoapp/ketjs/pull/720))
 - **Selective island builds.** View Tools reads `ket.dev.json` and keeps a separate dependency graph per island. An edit rebuilds the affected entries. Browser-only edits remount affected islands in place; server and shared-source edits restart the runtime. `ket-view islands` writes the production bundles. ([#717](https://github.com/faifoapp/ketjs/pull/717))
 - **Runtime startup.** `ket serve` and `ket worker` reuse the composed deployment manifest from workspace validation. ([#716](https://github.com/faifoapp/ketjs/pull/716))
 
@@ -70,7 +70,7 @@ changes, new deployment defaults and datastore upgrade steps.
 - **PDF table wrapping.** Table cells wrap within measured column bounds, and row height accommodates the wrapped content. See [Reports](/docs/reports/).
 - **Release verification.** Historical audits survive metadata-only Git rewrites through verifiable original commit objects. Current release evidence still requires the exact source and executable docs/lab checks. The release workflow rebuilds the documentation site after npm publication. See [Publishing packages](/docs/releasing/).
 
-Mirror and stores are opt-in additions. This release changes no application data schema; deploy matching server and client bundles together and review [Upgrading KetJS](/docs/upgrading/). The documented `ket install` and architecture-lint designs remain plans, not shipped CLI commands.
+Mirror and stores are opt-in additions. This release changes no application data schema; deploy matching server and client bundles together and review [Upgrading ketjs](/docs/upgrading/). The documented `ket install` and architecture-lint designs remain plans, not shipped CLI commands.
 
 Use [npm](https://www.npmjs.com/package/@faifoapp/ketjs) and the [0.8.0 GitHub release](https://github.com/faifoapp/ketjs/releases/tag/v0.8.0) for the coordinated packages and release status.
 
@@ -117,7 +117,7 @@ The 0.6.0 release closes defaults that failed open before 1.0, so most applicati
 - **Reliable keyed moves.** Both hydrated and client-rendered entries move the current content of top-level holes with their anchors. Reordering no longer restores removed server content or leaves current content behind.
 - **Minimal first reorder.** Adopted list entries retain their actual positions, so the first reconciliation moves only entries whose position changed.
 
-This patch keeps public APIs and application data schemas unchanged. Deploy matching server and client bundles together; see [Upgrading KetJS](/docs/upgrading/).
+This patch keeps public APIs and application data schemas unchanged. Deploy matching server and client bundles together; see [Upgrading ketjs](/docs/upgrading/).
 
 <span id="current-release-0-5-0"></span>
 <span id="what-0-5-0-adds"></span>

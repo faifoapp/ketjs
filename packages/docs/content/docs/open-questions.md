@@ -1,6 +1,6 @@
 ---
 title: Open questions
-description: Features outside the KetJS 1.0 scope, open design questions, and known limitations.
+description: Features outside the ketjs 1.0 scope, open design questions, and known limitations.
 group: Project evolution
 order: 4
 ---

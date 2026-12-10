@@ -26,7 +26,7 @@ or make several server requests atomic; those checks and writes belong to a
 | `createForm` | Low-level reactive validation, touched fields and transport-independent submission. |
 | `createFormSession` | Immutable draft and baseline, revision, issues, single-flight submission and retry intent. |
 | `attachForm` | Native control binding, input/change/reset/submit events, error descriptions and focus. |
-| `formActionTransport` | Call an existing KetJS function with the submission's idempotency key. |
+| `formActionTransport` | Call an existing ketjs function with the submission's idempotency key. |
 
 ## Manage browser form state
 

@@ -11,9 +11,9 @@ It does not infer which records form an aggregate, replace permission checks or 
 
 The form action API is [experimental](/docs/api/#compatibility-policy).
 
-:::note[Requires KetJS 0.4.0]
-`defineFormAction` requires KetJS 0.4.0 or later. Pair it with the same released ketjs-view version
-for client edit sessions. The API is not exported by KetJS 0.3.0.
+:::note[Requires ketjs 0.4.0]
+`defineFormAction` requires ketjs 0.4.0 or later. Pair it with the same released ketjs-view version
+for client edit sessions. The API is not exported by ketjs 0.3.0.
 :::
 
 Define the browser-safe schema with [Form validation](/docs/form-validation/), then connect the browser

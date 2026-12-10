@@ -57,7 +57,7 @@ export default function Todo() {
 export default function Website() {
   const features = ['Pure TSX views', 'Static generation', 'Islands for interaction']
   return () => <main>
-    <p>BUILT WITH KETJS-VIEW</p>
+    <p>BUILT WITH ketjs-VIEW</p>
     <h1>Ship a small website.</h1>
     <p>This view uses no signals or browser effects. The same TSX can render at build time.</p>
     <ul>{features.map(feature => <li>{feature}</li>)}</ul>

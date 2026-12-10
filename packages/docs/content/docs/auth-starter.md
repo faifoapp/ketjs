@@ -6,12 +6,12 @@ order: 0
 ---
 
 The session starter creates an application that can provision an account, authenticate it and call
-protected operations immediately. KetJS owns session mechanics, actor/scope resolution and permission
+protected operations immediately. ketjs owns session mechanics, actor/scope resolution and permission
 enforcement. Your generated module owns account records and policy. KetSuite continues to use its own
 User, company, role and permission models with the existing company-required defaults.
 
 :::note[Coordinated release]
-The session starter ships with KetJS {{VERSION}}. Use the CLI and framework runtime from the same
+The session starter ships with ketjs {{VERSION}}. Use the CLI and framework runtime from the same
 coordinated release; the command below selects the current version explicitly.
 :::
 

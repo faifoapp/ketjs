@@ -5,7 +5,7 @@ group: ketjs-view and KTL
 order: 9
 ---
 
-KetJS treats a printable document as a manifest capability. The business module owns the data projection,
+ketjs treats a printable document as a manifest capability. The business module owns the data projection,
 default template, translations, and target model. A central report application may then manage versions,
 preview documents, and cache artifacts without importing the business module.
 
@@ -88,7 +88,7 @@ margins. Network resources, scripts, CSS, declarations, and unknown tags or attr
 
 ### Printing numbers and dates
 
-KetJS does not ship locale-aware amount or date filters for reports. A print route passes its own
+ketjs does not ship locale-aware amount or date filters for reports. A print route passes its own
 through `compileReportTemplate(source, { filters })`, bound to the locale the document is rendered
 in, because a report is compiled, translated and cached per locale and its amounts should follow the
 same locale its labels do. A typical pair:

@@ -1,8 +1,8 @@
 # ketjs-view learning project
 
 A standalone website with a counter and keyed todo island for the
-[KetJS learning path](https://ketjs.dev/learn/). Uses the **preview packages pinned in `package.json`** from npm;
-no KetJS server package or database is needed.
+[ketjs learning path](https://ketjs.dev/learn/). Uses the **preview packages pinned in `package.json`** from npm;
+no ketjs server package or database is needed.
 
 ```bash
 # Run from: learn-view

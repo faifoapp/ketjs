@@ -1,7 +1,7 @@
 ---
 title: Directory structure
 description: Understand the files in a scaffolded application and how modules grow.
-group: Set up KetJS
+group: Set up ketjs
 order: 2
 ---
 

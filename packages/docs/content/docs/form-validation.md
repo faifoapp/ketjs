@@ -5,12 +5,12 @@ group: Request execution
 order: 4
 ---
 
-KetJS form validation is a browser-safe contract rather than a component convention. A schema casts native
+ketjs form validation is a browser-safe contract rather than a component convention. A schema casts native
 form values, applies field and cross-field constraints, and returns machine-readable issues. The same schema
 runs in `@faifoapp/ketjs-view` and on the server through `@faifoapp/ketjs`.
 
-:::note[Requires KetJS 0.4.0]
-Nested contracts, edit sessions and transactional form actions require KetJS and ketjs-view 0.4.0
+:::note[Requires ketjs 0.4.0]
+Nested contracts, edit sessions and transactional form actions require ketjs and ketjs-view 0.4.0
 or later. The 0.3.0 packages include the legacy schema/controller APIs, but do not export
 `defineFormContract`, `createFormSession`, `attachForm` or `defineFormAction`. Keep the framework
 packages used by an application on the same released version.
@@ -177,7 +177,7 @@ await createAccount(values)
 return json({ ok: true })
 ```
 
-`FormValidationError` is serialized by the KetJS HTTP server with status `422`, code
+`FormValidationError` is serialized by the ketjs HTTP server with status `422`, code
 `E_FORM_INVALID`, and the same `issues`, `fieldErrors`, and `formErrors` shape used in the browser.
 
 Use `invalidForm(result)` when a route prefers to return rather than throw:
@@ -205,7 +205,7 @@ submit has to render that screen again rather than replace it:
 - decide that the submit was refused from the presence of any issue, not from a count of form-level
   messages: a refusal made only of field issues has no form-level sentence to count.
 
-A design system built on KetJS may package these rules for its screens; such helpers are documented with
+A design system built on ketjs may package these rules for its screens; such helpers are documented with
 that design system rather than here.
 
 ## Changesets and business validation

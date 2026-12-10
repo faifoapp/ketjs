@@ -1,8 +1,13 @@
-# KetJS
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="packages/docs/public/logo-dark.svg">
+  <img src="packages/docs/public/logo.svg" alt="ketjs" width="240">
+</picture>
+
+# ketjs
 
 **Build modular fullstack applications. Keep the contracts explicit.**
 
-KetJS brings your data model, business operations, web UI, background jobs, and agent capabilities
+ketjs brings your data model, business operations, web UI, background jobs, and agent capabilities
 into one composed application. Start with SQLite, add PostgreSQL when you need it, and reuse the
 same modules across multiple deployments.
 
@@ -24,7 +29,7 @@ dependency to the same `@faifoapp/ketjs-view` runtime instance.
 [View packages](#a-small-core-optional-adapters)
 
 > [!NOTE]
-> **KetJS 1.0 release candidate.** Pin the same exact candidate version across the framework
+> **ketjs 1.0 release candidate.** Pin the same exact candidate version across the framework
 > packages you use. Review the [1.0 upgrade guide](packages/docs/content/docs/upgrading.md#current-release-changes)
 > and rehearse the application and datastore upgrade in staging before rolling it out.
 
@@ -76,7 +81,7 @@ server expressions read declared data; browser modules own client-side effects. 
 extension points so themes and add-ons can customize the UI through declared contracts.
 
 The view layer also stands on its own: build static sites with HTML, CSS, and JavaScript, using the
-same templates and islands without a KetJS server.
+same templates and islands without a ketjs server.
 
 ```mermaid
 %% File: README.md
@@ -94,7 +99,7 @@ Enqueue jobs in the same transaction as your business data. A separate worker pr
 committed work using leases and retries, backed by SQLite or PostgreSQL. Redis is not required.
 
 Resume streams from a cursor, store blobs through a tenant-namespaced local or S3-compatible
-storage contract, and declare printable documents beside their owning module. KetJS provides
+storage contract, and declare printable documents beside their owning module. ketjs provides
 HTML previews and deterministic PDF rendering for those report contracts.
 
 ## More of the application, covered
@@ -128,7 +133,7 @@ has no runtime dependencies.
 | [`@faifoapp/create-view`](packages/create-view) | Static-site scaffolding |
 
 This repository owns these five framework packages. KetSuite, its design system, Flow, and Website
-clients live in the KetSuite source and consume KetJS from npm.
+clients live in the KetSuite source and consume ketjs from npm.
 
 ## Get started
 
@@ -189,7 +194,7 @@ Build the generated site with `npm run build`; deploy the output in `dist/`.
 Website and framework guides: [ketjs.dev](https://ketjs.dev). The site source and local development
 instructions are in [packages/docs](packages/docs/README.md).
 
-Coding agents that write application code on KetJS can load the [`ketjs` skill](skills/ketjs/SKILL.md).
+Coding agents that write application code on ketjs can load the [`ketjs` skill](skills/ketjs/SKILL.md).
 It condenses the documented contracts into one way of writing functions, results and errors,
 transactions, scope, permissions, decimals, time, jobs and tests.
 

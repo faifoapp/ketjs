@@ -93,7 +93,7 @@ test('empty and partial metadata states render valid content with recovery links
   assert.ok(empty.includes('Stories are on their way'))
   assert.ok(empty.includes('href="/learn/"'))
   const partial = render.article(article('partial', null), [])
-  assert.ok(partial.includes('KetJS team'))
+  assert.ok(partial.includes('ketjs team'))
   assert.ok(partial.includes('Engineering'))
   assert.ok(!partial.includes('Invalid Date'))
   assert.ok(!partial.includes('undefined'))

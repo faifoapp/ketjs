@@ -1,6 +1,6 @@
 ---
 title: CLI and configuration
-description: Inspect, build, run, migrate, and configure KetJS applications from the ket command line.
+description: Inspect, build, run, migrate, and configure ketjs applications from the ket command line.
 group: API and tooling
 order: 2
 ---
@@ -170,7 +170,7 @@ an OpenAPI generator (`npm run openapi`), TypeScript build, and development watc
 | `KET_SQLITE` | `.ket/deployment.db` | SQLite file when no external datastore is configured. |
 | `KET_MIGRATE` | enabled | Set to `0` to disable migration on boot. |
 
-KetJS ships `sqliteStore`. An app using `DATABASE_URL` must provide `serve.openStore`, typically with
+ketjs ships `sqliteStore`. An app using `DATABASE_URL` must provide `serve.openStore`, typically with
 `postgresAdapter()` from `@faifoapp/ketjs-postgres`.
 
 ### Identity and localization

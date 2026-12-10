@@ -1,11 +1,11 @@
 ---
 title: Durable jobs and workers
-description: Declare, enqueue, execute, retry, inspect, and operate KetJS background jobs.
+description: Declare, enqueue, execute, retry, inspect, and operate ketjs background jobs.
 group: Runtime services
 order: 1
 ---
 
-KetJS jobs are durable rows in the application database. Enqueueing may share a transaction with
+ketjs jobs are durable rows in the application database. Enqueueing may share a transaction with
 business data, and a separate worker process claims jobs with leases. Redis is not required.
 
 ## Declare a job

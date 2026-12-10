@@ -5,7 +5,7 @@ group: Data contracts
 order: 2
 ---
 
-KetJS derives the datastore schema from the complete composed manifest. Every database in a deployment
+ketjs derives the datastore schema from the complete composed manifest. Every database in a deployment
 moves toward that one known schema, and the same selected module set owns runtime behavior.
 
 ## Schema pipeline
@@ -43,7 +43,7 @@ Without this flag, removing a table or column raises `DestructiveMigrationError`
 
 Some changes cannot be derived safely from a manifest alone. Adding a required column to an existing
 table needs a backfill, changing nullability needs inspection of existing rows, and changing a type needs
-an explicit conversion. KetJS rejects these with `ManualMigrationRequiredError` and code
+an explicit conversion. ketjs rejects these with `ManualMigrationRequiredError` and code
 `E_MANUAL_MIGRATION_REQUIRED`; it never records the target schema for an operation it could not enforce.
 
 Do not edit `ket_migration` directly after applying the SQL. Finish the DDL and backfill in one
@@ -67,7 +67,7 @@ pending manual operation, then reads the physical database catalog. Every modell
 nullability, primary key, and named index must match the target manifest. A mismatch raises
 `ManualMigrationConfirmationError` (`E_MANUAL_MIGRATION_CONFIRMATION`). When it propagates from the shared
 transaction shown above, the DDL rolls back and the marker remains unchanged. SQLite and PostgreSQL
-catalogs are supported; a custom adapter is refused unless KetJS can verify it safely. A subsequent
+catalogs are supported; a custom adapter is refused unless ketjs can verify it safely. A subsequent
 `migrateOne(adapter, manifest)` returns no operations after a successful confirmation.
 
 An index is created as `<table>__<index>`. PostgreSQL keeps only the first 63 bytes of an identifier, so a

@@ -1,7 +1,7 @@
-# KetJS backend learning lab
+# ketjs backend learning lab
 
-A completed reference application for the [KetJS learning path](https://ketjs.dev/learn/).
-Targets the **KetJS preview version pinned in `package.json`**, Node.js 24.22.3+ or 26.13.1+, and native SQLite. APIs may change before 1.0.
+A completed reference application for the [ketjs learning path](https://ketjs.dev/learn/).
+Targets the **ketjs preview version pinned in `package.json`**, Node.js 24.22.3+ or 26.13.1+, and native SQLite. APIs may change before 1.0.
 
 ## Start
 
@@ -22,7 +22,7 @@ for learning; this is not a production authentication setup.
 curl -H 'X-Ket-Company: lab' http://127.0.0.1:3711/api/todos
 curl -i http://127.0.0.1:3711/api/todos \
   -H 'X-Ket-Company: lab' -H 'Content-Type: application/json' \
-  --data '{"title":"Learn KetJS"}'
+  --data '{"title":"Learn ketjs"}'
 ```
 
 The response supplies the ID. PATCH `/api/todos/{id}` with `{"done":true}` to complete it.
@@ -62,7 +62,7 @@ included or simulated in this small baseline.
 - `modules/learn_api.ts`: scoped Todo model, functions and idempotent completion job.
 - `body.ts`: bounded JSON parsing for the facade.
 - `test/`: real HTTP, company isolation and worker checkpoints.
-- `tools/learn.mjs`: local learning companion; delegates execution to KetJS tools.
+- `tools/learn.mjs`: local learning companion; delegates execution to ketjs tools.
 - `lessons/` and `course.json`: course text and ordered curriculum.
 
 The three tests use disposable SQLite databases. PostgreSQL exercises need a separately

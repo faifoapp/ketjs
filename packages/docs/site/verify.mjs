@@ -60,7 +60,7 @@ for (const file of files) {
     )
     if (slug === 'quick-start')
       assert.ok(
-        data.text.includes(`KetJS ${frameworkVersion}`) && !data.html.includes('@faifoapp/ketjs@0.2.0'),
+        data.text.includes(`ketjs ${frameworkVersion}`) && !data.html.includes('@faifoapp/ketjs@0.2.0'),
         'Quick start must document the current release',
       )
     assert.ok(page.includes('data-island="documentation"'))

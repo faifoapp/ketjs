@@ -7,7 +7,7 @@ order: 1
 
 ## Before the first request
 
-KetJS resolves the selected deployment's module graph and checks its composed manifest. Routes, functions, models, jobs and presentation contracts come from that same composition. Read [Application composition](/docs/workspaces/) and [Modules](/docs/modules/) first.
+ketjs resolves the selected deployment's module graph and checks its composed manifest. Routes, functions, models, jobs and presentation contracts come from that same composition. Read [Application composition](/docs/workspaces/) and [Modules](/docs/modules/) first.
 
 ## Resolve the request context
 

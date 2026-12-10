@@ -4,7 +4,7 @@ import test from 'node:test'
 import { parseContent } from '../site/content.mjs'
 import { expandVersion, frameworkVersion } from '../site/release.ts'
 
-test('the legacy design system shares the canonical faifoapp view runtime', async () => {
+test('Faifo Design shares the canonical faifoapp view runtime', async () => {
   const canonical = await import('@faifoapp/ketjs-view')
   const legacy = await import('@ketvietlab/ketjs-view')
   assert.equal(legacy.signal, canonical.signal)
@@ -62,5 +62,5 @@ test('learning labs pin the same published framework version as the documentatio
     }
   }
   const roadmap = readFileSync(new URL('../content/learn/index.md', import.meta.url), 'utf8')
-  assert.ok(expandVersion(roadmap).includes(`KetJS ${frameworkVersion} preview`))
+  assert.ok(expandVersion(roadmap).includes(`ketjs ${frameworkVersion} preview`))
 })

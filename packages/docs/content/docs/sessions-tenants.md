@@ -6,7 +6,7 @@ order: 1
 ---
 
 Sessions answer who a request represents; scope answers which company and branch its operations may
-read and write; tenants answer which database contains that identity and data. KetJS keeps these
+read and write; tenants answer which database contains that identity and data. ketjs keeps these
 contracts separate because deployments resolve them in different orders.
 
 Companies and tenants are both opt-in. A deployment without `companies: true` has one global scope:
@@ -67,7 +67,7 @@ KET_SECRET='a-long-random-deployment-secret' ket serve
 
 Outside local development, boot refuses a deployment with sessions and neither `KET_SECRET` nor
 `sessions.secret` (`E_SESSION_SECRET_REQUIRED`). A generated key would sign every user out on restart
-and differ between pods. With `KET_DEV=1`, as `ket dev` sets, KetJS generates one per process.
+and differ between pods. With `KET_DEV=1`, as `ket dev` sets, ketjs generates one per process.
 
 ### Authenticate without a company
 
@@ -100,7 +100,7 @@ Tenant session facades preserve this policy across pool eviction and reject a re
 with a different policy. Switching an existing datastore back to company-required sessions rejects
 stored companyless cookies rather than giving them an implicit company.
 
-If the secret is absent, KetJS generates an ephemeral value and reports it in the banner. That is
+If the secret is absent, ketjs generates an ephemeral value and reports it in the banner. That is
 acceptable for an isolated test, not a multi-pod deployment or restart-stable login.
 
 ## Start and end sessions
@@ -162,8 +162,8 @@ resolveSession: async ({ adapter, record }) => {
 ```
 
 Return `null` to reject the session. A `securityVersion` different from the session's also rejects
-it: KetJS destroys the session instead of re-stamping it, so raising an account's version after a
-password change or a role removal signs out every existing cookie. Otherwise KetJS updates context
+it: ketjs destroys the session instead of re-stamping it, so raising an account's version after a
+password change or a role removal signs out every existing cookie. Otherwise ketjs updates context
 atomically by session revision so concurrent company switching cannot silently overwrite newer state.
 
 Keep `branches` consistent when issuing and resolving sessions: `null` means unrestricted branches,
@@ -209,7 +209,7 @@ authenticated gateway assertion or another explicit request key and provide a sh
 Do not make the session select its own datastore: resolving the database would require reading a
 session from a database that has not yet been selected.
 
-KetJS stamps every record written through a tenant session manager with that tenant key. Reads,
+ketjs stamps every record written through a tenant session manager with that tenant key. Reads,
 context updates, logout, and user-wide revocation are filtered by the same key, so a valid cookie from
 one tenant is treated as anonymous by another even when both managers use the same backing store.
 Existing shared-store rows created before tenant binding have no tenant key and fail closed; plan for
@@ -241,7 +241,7 @@ const app = defineDeployment({
 })
 ```
 
-`resolve()` returning `null` produces `E_UNKNOWN_TENANT`; KetJS never falls back to a default customer.
+`resolve()` returning `null` produces `E_UNKNOWN_TENANT`; ketjs never falls back to a default customer.
 The bounded adapter pool leases one tenant for the duration of a callback and prevents connections
 from escaping their lease. An adapter counts as busy while `open()` is pending, so a concurrent request
 cannot evict or close a connection that the first request is still establishing.
@@ -254,7 +254,7 @@ lease can retry instead of replaying a permanently rejected promise.
 `tenants.open()` is an adapter factory: return a fresh adapter object for each pool entry and let the
 pool own `open()`/`close()` rather than caching an object that the pool already closed.
 `tenants.exists()` must inspect the tenant catalogue or storage location without creating or opening the
-datastore. KetJS requires it for `ket schema verify --tenant/--all`, so a read-only audit cannot turn a
+datastore. ketjs requires it for `ket schema verify --tenant/--all`, so a read-only audit cannot turn a
 missing SQLite tenant into an empty database.
 
 Per-tenant session handles are lease-safe facades rather than captured database connections. If an
@@ -264,14 +264,14 @@ stable key for the lifetime of the booted process; the startup banner still warn
 cannot survive a restart or span multiple pods.
 
 For one tenant key, every replacement session manager must keep the backing store identity, tenant
-binding, signing-secret provenance, cookie policy, and anonymous scope unchanged. KetJS compares that
+binding, signing-secret provenance, cookie policy, and anonymous scope unchanged. ketjs compares that
 adapter-independent policy on reacquisition and raises `E_SESSION_POLICY_DRIFT` instead of letting an
 eviction silently change authentication or authorization behavior.
 
 ## Per-tenant runtime state
 
 Every tenant uses the immutable module composition declared by its DeploymentSpec. On every request
-KetJS resolves data ownership, never a tenant-specific module lifecycle:
+ketjs resolves data ownership, never a tenant-specific module lifecycle:
 
 ```mermaid
 %% File: packages/docs/content/docs/sessions-tenants.md

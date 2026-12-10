@@ -6,7 +6,7 @@ import { expandVersion } from './release.ts'
 
 export const origin = 'https://ketjs.dev'
 export const groups = [
-  'Set up KetJS',
+  'Set up ketjs',
   'Application composition',
   'Request execution',
   'Data contracts',

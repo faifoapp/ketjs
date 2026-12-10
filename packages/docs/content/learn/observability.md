@@ -13,7 +13,7 @@ Before you start: complete [Evolve the schema and try PostgreSQL](/learn/migrati
 
 Create a task through HTTP and find the corresponding operational record. Identify the operation, outcome and duration. Then send invalid input and compare the failure record. Logs should help explain an event without exposing secrets or unnecessary personal data.
 
-KetJS exposes structured logging contracts and sinks. Choose a sink appropriate to the environment and send records to an aggregator when you need searching. There is no built-in `ket logs` query command; do not confuse emitting records with a log search service.
+ketjs exposes structured logging contracts and sinks. Choose a sink appropriate to the environment and send records to an aggregator when you need searching. There is no built-in `ket logs` query command; do not confuse emitting records with a log search service.
 
 ## Observe background work
 

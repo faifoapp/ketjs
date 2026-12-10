@@ -1,11 +1,11 @@
 ---
 title: Module discovery
-description: Resolve selected KetJS modules from filesystem roots without making file presence executable.
+description: Resolve selected ketjs modules from filesystem roots without making file presence executable.
 group: Application composition
 order: 3
 ---
 
-KetJS can compose modules imported by the workspace and modules selected by name from filesystem
+ketjs can compose modules imported by the workspace and modules selected by name from filesystem
 roots. The layout resembles module search paths, but discovering a descriptor does not select or
 execute that module.
 
@@ -33,7 +33,7 @@ custom-addons/
         └── index.js
 ```
 
-Directories without `ket.module.json` are ignored. KetJS does not recursively search arbitrary
+Directories without `ket.module.json` are ignored. ketjs does not recursively search arbitrary
 subdirectories for descriptors.
 
 ## Descriptor
@@ -190,7 +190,7 @@ Common codes include `E_MODULE_PATH_MISSING`, `E_MODULE_DESCRIPTOR`,
 `E_DEPENDENCY_CYCLE`.
 
 Every failure is a `KetError` with a machine-readable code, a human message, and a remediation hint
-when KetJS can identify one.
+when ketjs can identify one.
 
 ## Programmatic resolution
 

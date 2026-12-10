@@ -10,9 +10,9 @@ Mirror is [experimental](/docs/api/#compatibility-policy).
 `@faifoapp/ketjs-view/mirror` keeps what an API answered: keyed, shared between readers and refreshed
 in the background. The browser holds a mirror of server state, never the truth. Mirror performs no I/O
 of its own: every load and write is a function you pass in, so it works with any HTTP, GraphQL or SDK
-transport, whether or not the server is KetJS. It is available from ketjs-view 0.8.0.
+transport, whether or not the server is ketjs. It is available from ketjs-view 0.8.0.
 
-A client that builds these loads and writes from KetJS function declarations is planned, not built. See
+A client that builds these loads and writes from ketjs function declarations is planned, not built. See
 [Plan: calling functions from Mirror](/docs/view-functions-plan/).
 
 Use it where a browser runtime owns reads: a client-rendered app on an API, or an island that loads

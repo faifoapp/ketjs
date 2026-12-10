@@ -5,7 +5,7 @@ group: ketjs-view and KTL
 order: 1
 ---
 
-`@faifoapp/ketjs-view` is KetJS's browser-safe, zero-dependency rendering package. It uses runtime signals and
+`@faifoapp/ketjs-view` is ketjs's browser-safe, zero-dependency rendering package. It uses runtime signals and
 cached template shapes instead of a virtual DOM. Server rendering and hydration walk the same static
 template structure, so updates touch only changed holes.
 
@@ -157,7 +157,7 @@ island is not a mismatch.
 
 The first hydrated render is also the first reactive dependency-collection pass. The browser calls
 the view once, adopts the existing nodes during that call, and subscribes to every signal it reads.
-Later signal changes re-run the view normally. If that first pass fails, KetJS rolls back its partial
+Later signal changes re-run the view normally. If that first pass fails, ketjs rolls back its partial
 dependencies and DOM behavior before surfacing the error.
 
 Write valid explicit HTML structure on both server and client. Do not suppress a mismatch caused by
@@ -277,7 +277,7 @@ Use `defineIsland<Props>()` rather than annotating a heterogeneous registry with
 `Record<string, IslandDefinition>`. The helper keeps the props schema, identity keys, `view()` input,
 and `update()` input on one TypeScript contract; a broad registry annotation erases those checks.
 
-The browser client export must create the same view for the same props. KetJS publishes a tenant-aware
+The browser client export must create the same view for the same props. ketjs publishes a tenant-aware
 island bootstrap and serves the module under `/_ket/asset/<module>/`.
 
 Low-level callers may render an island into a standard `div`:
@@ -312,7 +312,7 @@ Every server-rendered island carries canonical JSON in `data-key`. Its identity 
 
 A key field must name a required scalar prop. Optional, missing, or `json` props fail composition
 because they cannot provide a stable identity contract. Two instances with the same identity in one
-replacement boundary are ambiguous: KetJS warns and remounts them instead of preserving an arbitrary
+replacement boundary are ambiguous: ketjs warns and remounts them instead of preserving an arbitrary
 one. `key: []` therefore suits a singleton shell indicator, not repeated row widgets.
 
 During fragment reconciliation, an island with the same identity and unchanged props keeps its exact
@@ -355,7 +355,7 @@ const cartCounter: IslandFactory = (initialProps) => {
 
 `mount()` runs once in the browser after hydration adopts the server DOM; it never runs during SSR.
 Scope DOM queries to `root`, and bind event listeners to `lifetime` where the browser supports an
-abort signal. On removal KetJS aborts `lifetime`, stops the reactive root, then calls `dispose()` once.
+abort signal. On removal ketjs aborts `lifetime`, stops the reactive root, then calls `dispose()` once.
 Use `dispose()` for resources that do not accept an abort signal. An exception from `update()` aborts
 fragment reconciliation so the navigation runtime can fall back to a full reload.
 
@@ -396,7 +396,7 @@ export const backendShell: BrowserBehavior = ({ document, navigation, lifetime }
 }
 ```
 
-`when` is an optional CSS selector. KetJS loads and mounts the behavior while it matches, aborts its
+`when` is an optional CSS selector. ketjs loads and mounts the behavior while it matches, aborts its
 lifetime and cleanup when it stops matching, then evaluates it again after every fragment update.
 Behavior failures emit `ket:behavior-error` and do not prevent unrelated enhancements from mounting.
 A behavior may listen, focus, toggle attributes, or submit through `navigation`; it must not take over
@@ -468,7 +468,7 @@ follow that slot and be reconciled.
 
 This is progressive hydration, not resumability. Initial HTML is still rendered on the server, and
 the browser still executes each island view once to attach behavior and collect signal dependencies.
-KetJS does not serialize closures or reactive graphs. A full reload always creates new island
+ketjs does not serialize closures or reactive graphs. A full reload always creates new island
 instances.
 
 ## Trusted markup
