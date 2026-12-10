@@ -11,6 +11,7 @@
     "packages/*/dist",
     "bench/form-comparison",
     "bench/mirror-comparison",
+    "bench/service-rpc",
     "test/fixtures/persisted-0.9.0"
   ]
 }

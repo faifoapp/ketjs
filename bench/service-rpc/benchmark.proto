@@ -1,0 +1,17 @@
+syntax = "proto3";
+package benchmark.v1;
+
+service Benchmark {
+  rpc Echo (Item) returns (Item);
+  rpc Read (Lookup) returns (Item);
+  rpc Write (Item) returns (Item);
+}
+
+message Lookup {
+  optional string id = 1;
+}
+
+message Item {
+  optional string id = 1;
+  optional string payload = 2;
+}
