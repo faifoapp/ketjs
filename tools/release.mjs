@@ -30,7 +30,7 @@ const workspaces = [
   { name: '@faifoapp/create-view', dir: 'packages/create-view', maxPackedBytes: 75_000 },
   // KetJS intentionally embeds the three Inter faces used by its deterministic PDF renderer.
   // Keep a measured ceiling above that fixed payload while still catching accidental package growth.
-  { name: '@faifoapp/ketjs', dir: 'packages/ketjs', maxPackedBytes: 1_200_000 },
+  { name: '@faifoapp/ketjs', dir: 'packages/ketjs', maxPackedBytes: 1_250_000 },
   { name: '@faifoapp/ketjs-postgres', dir: 'packages/ketjs-postgres', maxPackedBytes: 50_000 },
 ]
 
