@@ -270,6 +270,8 @@ same receipt across HTTP/JSON, Connect, and gRPC.
 Handler errors include `x-ket-rpc-code` and `x-ket-correlation-id` in error metadata when a reply can
 still be sent. Errors at the HTTP or protocol boundary may lack that metadata. An unbound method
 path is HTTP 404, a known non-POST route is HTTP 405, and native gRPC over HTTP/1 is HTTP 415.
+If Connect rejects an unsupported media type before an HTTP/1.1 upload finishes, the adapter
+closes that connection. Later 415 responses still follow the normal keep-alive rules.
 Connect uses its [protocol's HTTP status mapping](https://connectrpc.com/docs/protocol/). Native gRPC
 normally returns its status in trailers. Keep enum values compatible with the operation output and
 receipts. A wire encoding failure is reported as `internal` and can occur after a command commits.

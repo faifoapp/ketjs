@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { once } from 'node:events'
 import { cp, mkdir, mkdtemp, rm } from 'node:fs/promises'
-import { createServer, request } from 'node:http'
+import { Agent, createServer, request } from 'node:http'
 import { connect as connectHttp2, createServer as createHttp2Server } from 'node:http2'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -432,6 +432,60 @@ test('wire deadlines interrupt partial uploads before dispatch and free the sole
   assert.equal(dispatches, 1)
   assert.equal((await client.listItems({}, { headers })).items.length, 0)
   assert.equal(dispatches, 2)
+})
+
+test('a partial HTTP/1.1 upload does not change the connection behavior of later 415 responses', async (t) => {
+  const { receiver } = rpcFixture()
+  const running = await bootDeployment(receiver, { env, port: 0 })
+  const handler = createServiceRpcConnect({ experiment: true, dispatcher: running.serviceRpc!, bindings })
+  const http = createServer(handler)
+  const http2 = createHttp2Server(handler)
+  const path = prefix + 'ListItems'
+  const url = `http://${await listen(http)}${path}`
+  const session = connectHttp2(`http://${await listen(http2)}`)
+  const agent = new Agent({ keepAlive: true })
+  t.after(async () => {
+    agent.destroy()
+    session.destroy()
+    http.closeAllConnections()
+    await Promise.all([
+      new Promise<void>((done) => http.close(() => done())),
+      new Promise<void>((done) => http2.close(() => done())),
+      running.close(),
+    ])
+  })
+
+  const contentType = 'application/grpc-web+proto'
+  const rejectedUpload = (partial: boolean) =>
+    new Promise<[number | undefined, string | undefined]>((resolve, reject) => {
+      const upload = request(
+        url,
+        {
+          method: 'POST',
+          agent,
+          headers: { 'content-type': contentType, 'content-length': partial ? '2' : '0' },
+        },
+        (response) => {
+          response.once('error', reject)
+          response.once('end', () => resolve([response.statusCode, response.headers.connection]))
+          response.resume()
+        },
+      )
+      upload.once('error', reject)
+      upload.setTimeout(1500, () => upload.destroy(new Error('Timed out waiting for HTTP 415')))
+      if (partial) upload.write('{')
+      else upload.end()
+    })
+  assert.deepEqual(await rejectedUpload(true), [415, 'close'])
+  assert.deepEqual(await rejectedUpload(false), [415, 'keep-alive'])
+
+  const stream = session.request({ ':path': path, ':method': 'POST', 'content-type': contentType })
+  const response = once(stream, 'response', { signal: AbortSignal.timeout(1500) })
+  stream.resume()
+  stream.end()
+  const [headers] = await response
+  assert.equal(headers[':status'], 415)
+  assert.equal(headers.connection, undefined)
 })
 
 test('core and its HTTP/JSON receiver run with all Connect and Protobuf packages absent', async () => {

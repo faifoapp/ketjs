@@ -272,8 +272,10 @@ export function createServiceRpcConnect(
           // The Node writer otherwise drains unread HTTP/1 bodies before it
           // replies. Close this connection instead of waiting past a deadline.
           if (req.httpVersionMajor === 1 && !req.complete) {
-            output.header ??= new Headers()
-            output.header.set('connection', 'close')
+            // Connect shares some responses across requests, including HTTP 415.
+            const header = new Headers(output.header)
+            header.set('connection', 'close')
+            return universalResponseToNodeResponse({ ...output, header }, res)
           }
           return universalResponseToNodeResponse(output, res)
         })
