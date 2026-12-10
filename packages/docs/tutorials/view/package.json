@@ -1,7 +1,7 @@
 {
   "name": "learn-view",
   "private": true,
-  "version": "1.0.0-rc.2",
+  "version": "1.0.0-rc.3",
   "type": "module",
   "engines": {
     "node": "^24.22.3 || >=26.13.1"
@@ -13,10 +13,10 @@
     "check": "tsc --noEmit && ket-view check"
   },
   "dependencies": {
-    "@faifoapp/ketjs-view": "1.0.0-rc.2"
+    "@faifoapp/ketjs-view": "1.0.0-rc.3"
   },
   "devDependencies": {
-    "@faifoapp/ketjs-view-tools": "1.0.0-rc.2",
+    "@faifoapp/ketjs-view-tools": "1.0.0-rc.3",
     "typescript": "^7.0.2"
   }
 }
