@@ -7,6 +7,8 @@ against the same booted KetJS receiver. The HTTP/2 listener uses `createServiceR
 explicit mappings from [the benchmark proto](benchmark.proto). There is no in-process baseline.
 Nothing here enables the Experiment for another deployment or changes a published API.
 
+The [local baseline](BASELINE.md) records one full run and its limitations.
+
 ## Run
 
 Use the repository Node version and lockfile plus a local PostgreSQL installation (`initdb`,
