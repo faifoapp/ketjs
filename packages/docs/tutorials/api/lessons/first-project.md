@@ -15,7 +15,7 @@ Use a new directory. The generator creates the package scripts and TSX configura
 
 ```bash
 # Run from: your-projects
-npx -y @faifoapp/create-view@1.0.0-rc.2 learn-view
+npx -y @faifoapp/create-view@1.0.0-rc.3 learn-view
 cd learn-view
 npm install
 npm run dev

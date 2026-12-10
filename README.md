@@ -42,6 +42,8 @@ so incompatible combinations are caught before the application serves requests.
 
 One workspace can ship several deployments, each with its own immutable module selection. Share
 common features while keeping each deployment's schema, permissions, routes, and workers aligned.
+For model schema changes, opt into [committed SQL migrations](packages/docs/content/docs/migrations.md#committed-sql-artifacts)
+to review and commit SQL before applying it to SQLite or PostgreSQL.
 
 ```mermaid
 %% File: README.md
@@ -137,7 +139,7 @@ clients live in the KetSuite source and consume ketjs from npm.
 
 ## Get started
 
-Requires **Node.js 24.22.3 or later on 24.x, or 26.13.1 or later**, and npm.
+Requires **Node.js 24.24.0 or later on 24.x, or 26.15.0 or later**, and npm.
 
 See the [support policy](https://ketjs.dev/docs/support-policy/) for version and platform support and
 [SECURITY.md](SECURITY.md) for private vulnerability reporting.

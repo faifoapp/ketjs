@@ -1,6 +1,8 @@
 // SQLite adapter on node:sqlite. Zero dependencies - this ships inside Node.
-import { DatabaseSync } from 'node:sqlite'
+import type { DatabaseSync } from 'node:sqlite'
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { statSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
 import { assertAdapter } from './adapter.ts'
 import type { Adapter, FieldBase, Row } from '../types.ts'
 import { dateBucket } from './time.ts'
@@ -162,6 +164,38 @@ const encodeDecimalAverageState = (state: DecimalAverageState): string =>
   `${String(state.requestedScale)}|${state.count}|${state.sumScale}|${state.coefficient}`
 
 export function sqliteAdapter(path = ':memory:'): Adapter {
+  return makeSqliteAdapter(path, false)
+}
+
+/** Inspect a checkpointed file. SQLite's ordinary read-only WAL open can still
+ * create -wal and -shm files. An immutable handle never does, but it ignores the
+ * WAL, so refuse live WAL/rollback journals and discard a changing observation. */
+export async function inspectSqliteFile<T>(path: string, work: (adapter: Adapter) => Promise<T>): Promise<T> {
+  const signature = () => {
+    for (const suffix of ['-wal', '-journal']) {
+      if ((statSync(`${path}${suffix}`, { throwIfNoEntry: false })?.size ?? 0) > 0)
+        throw new Error(
+          'SQLite inspection requires a checkpointed datastore with no live journal; stop writers or provide serve.openReadStore',
+        )
+    }
+    const stat = statSync(path, { bigint: true })
+    return `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`
+  }
+  const before = signature()
+  const url = pathToFileURL(path)
+  url.searchParams.set('immutable', '1')
+  const adapter = makeSqliteAdapter(url.href, true)
+  await adapter.open()
+  try {
+    const result = await work(adapter)
+    if (signature() !== before) throw new Error('SQLite datastore changed during inspection; retry')
+    return result
+  } finally {
+    await adapter.close()
+  }
+}
+
+function makeSqliteAdapter(path: string, readOnly: boolean): Adapter {
   let db: DatabaseSync | null = null
   let databaseIdentity: object | undefined
   // node:sqlite has one synchronous connection. Promise-shaped adapter methods can
@@ -272,8 +306,11 @@ export function sqliteAdapter(path = ':memory:'): Adapter {
       return databaseIdentity
     },
     async open() {
-      await serialize(() => {
-        db = new DatabaseSync(path)
+      await serialize(async () => {
+        // Import only when opening a connection. Offline workspace composition
+        // can import the public KetJS entrypoint with no database drivers.
+        const { DatabaseSync } = await import('node:sqlite')
+        db = new DatabaseSync(path, { readOnly })
         db.function('ket_date_bucket', (value, interval, timezone) =>
           dateBucket(value, String(interval) as Parameters<typeof dateBucket>[1], String(timezone)),
         )
@@ -356,7 +393,7 @@ export function sqliteAdapter(path = ':memory:'): Adapter {
           },
           result: (maximum) => (maximum === '' ? null : String(maximum)),
         })
-        db.exec('PRAGMA journal_mode = WAL')
+        if (!readOnly) db.exec('PRAGMA journal_mode = WAL')
         db.exec('PRAGMA foreign_keys = ON')
         databaseIdentity = {}
       })

@@ -1,7 +1,7 @@
 # ketjs backend learning lab
 
 A completed reference application for the [ketjs learning path](https://ketjs.dev/learn/).
-Targets the **ketjs version pinned in `package.json`**, Node.js 24.22.3+ or 26.13.1+, and native SQLite. APIs may change before 1.0.
+Targets the **ketjs version pinned in `package.json`**, Node.js 24.24.0+ or 26.15.0+, and native SQLite. APIs may change before 1.0.
 
 ## Start
 
@@ -13,6 +13,8 @@ npm run learn -- list
 npm run learn -- lesson server-project
 npm run learn -- serve
 ```
+
+The `doctor` command checks the lab's Node.js range and rejects prerelease versions of Node.js.
 
 The local API binds to `127.0.0.1:3711`. Its development identity accepts `X-Ket-Company`
 for learning; this is not a production authentication setup.

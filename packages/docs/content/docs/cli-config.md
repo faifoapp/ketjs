@@ -84,6 +84,30 @@ state belongs to a datastore, not to a JSON snapshot.
 
 ## Database commands
 
+An artifact-enabled deployment generates offline by logical datastore and applies by deployment target:
+
+```bash
+# Run from: example-app
+ket migrate generate --datastore erp --dialect postgres --dir migrations/erp/postgres --dry-run
+ket migrate status --deployment erp --all
+ket migrate apply --deployment erp --tenant acme
+ket migrate baseline --deployment erp --tenant acme --at INITIAL_ID
+```
+
+Omit `--dry-run` on generate to write a new reviewable SQL file. `apply --dry-run` uses the same
+read-only inspection as status. For custom stores, configure `serve.openReadStore` or `serve.tenants.openRead`
+to open an existing database without creating or modifying it. On PostgreSQL, the inspection role
+needs access to the model tables and migration markers, not write privileges. The built-in SQLite
+inspection reads a checkpointed file and refuses a live journal rather than creating sidecar files. Stop writers and retry
+or provide an existing read-only inspection store. `apply`, `status` and `baseline` take `--tenant KEY`
+or `--all` on tenant deployments. A fleet continues after a database fails, prints results for each and
+exits non-zero if any failed. See [Committed SQL artifacts](/ketjs/migrations/#committed-sql-artifacts).
+Worker-only deployments without a `serve` block can use these commands with the default SQLite store,
+just as the worker does. Select `--deployment NAME` explicitly when the workspace declares multiple
+HTTP or worker runtimes.
+
+For deployments that still use legacy migration:
+
 ```bash
 # Run from: /path/to/example-app
 ket migrate --deployment backoffice --workspace dist/ket.workspace.js
@@ -168,7 +192,7 @@ an OpenAPI generator (`npm run openapi`), TypeScript build, and development watc
 | `PORT` | `3000` | HTTP port. `0` selects an ephemeral port. |
 | `DATABASE_URL` | unset | Non-SQLite connection value interpreted by the deployment's `openStore`. |
 | `KET_SQLITE` | `.ket/deployment.db` | SQLite file when no external datastore is configured. |
-| `KET_MIGRATE` | enabled | Set to `0` to disable migration on boot. |
+| `KET_MIGRATE` | enabled | Set to `0` to disable legacy migration on boot. Artifact mode always checks readiness. |
 
 ketjs ships `sqliteStore`. An app using `DATABASE_URL` must provide `serve.openStore`, typically with
 `postgresAdapter()` from `@faifoapp/ketjs-postgres`.

@@ -29,7 +29,7 @@ A standalone static website does not need the server framework. The browser exer
 
 ## Prepare a workspace
 
-Install Node.js 24.22.3 or later on 24.x, or 26.13.1 or later. Check the Node version in the same terminal you will use for the labs:
+Install Node.js 24.24.0 or later on 24.x, or 26.15.0 or later. Check the Node version in the same terminal you will use for the labs:
 
 ```bash
 # Run from: your-projects
@@ -49,11 +49,11 @@ The backend lab includes `npm run learn -- list`, lesson text, and selected exec
 
 ## Check version compatibility
 
-This course targets **ketjs 1.0.0-rc.2**. Pin that version while following the examples. The project is under active review and APIs can change before 1.0. Treat deployment exercises as evaluation environments. Keep generated lockfiles so another learner can reproduce your setup.
+This course targets **ketjs 1.0.0-rc.3**. Pin that version while following the examples. The project is under active review and APIs can change before 1.0. Treat deployment exercises as evaluation environments. Keep generated lockfiles so another learner can reproduce your setup.
 
 ## Checkpoint
 
-Explain which package builds static HTML and which package opens the backend database. Confirm your terminal runs Node.js 24.22.3+ or 26.13.1+.
+Explain which package builds static HTML and which package opens the backend database. Confirm your terminal runs Node.js 24.24.0+ or 26.15.0+.
 
 ## Practice on your own
 

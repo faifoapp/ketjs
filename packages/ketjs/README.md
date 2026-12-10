@@ -13,8 +13,18 @@ Redirected or changed destinations keep their own URL and never inherit the orig
 
 ## Requirements
 
-- Node.js 24.22.3 or later on 24.x, or 26.13.1 or later
+- Node.js 24.24.0 or later on 24.x, or 26.15.0 or later
 - npm
+
+## Model migrations
+
+Set `migration: { mode: 'artifact', dialect, directory }` on a deployment to generate and commit SQL
+offline without loading a database driver with `ket migrate generate`. Run `ket migrate apply` before
+HTTP, worker or provisioning access. The CLI records a verified history on each SQLite or PostgreSQL
+database, including each tenant. PostgreSQL artifact connections must have `public` as their only
+effective application schema. On both dialects, model columns must be writable and the catalog must
+match the model's primary key and named index semantics.
+Deployments without this setting keep legacy migration. See [Migrations and adapters](../docs/content/docs/migrations.md#committed-sql-artifacts).
 
 ## Create an application
 
