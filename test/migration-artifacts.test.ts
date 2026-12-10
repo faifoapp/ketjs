@@ -33,7 +33,7 @@ import { adminUrl, live } from './postgres-live.ts'
 const dbKey = 'shared_models'
 const cli = fileURLToPath(new URL('../packages/ketjs/src/cli.js', import.meta.url))
 const ket = new URL('../packages/ketjs/src/index.js', import.meta.url).href
-const moduleOf = (extra: 'none' | 'optional' | 'unique' | 'required' | 'remove' = 'none') =>
+const moduleOf = (extra: 'none' | 'optional' | 'unique' | 'compound' | 'required' | 'remove' = 'none') =>
   defineModule({
     name: 'catalog',
     models: {
@@ -44,7 +44,13 @@ const moduleOf = (extra: 'none' | 'optional' | 'unique' | 'required' | 'remove' 
           ...(extra !== 'remove' ? { title: 'text?' } : {}),
           ...(extra === 'none' || extra === 'remove' ? {} : { count: extra === 'required' ? 'int' : 'int?' }),
         },
-        ...(extra === 'unique' ? { indexes: { title: { fields: ['title'], unique: true } } } : {}),
+        ...(extra === 'unique' || extra === 'compound'
+          ? {
+              indexes: {
+                title: { fields: extra === 'compound' ? ['title', 'price'] : ['title'], unique: true },
+              },
+            }
+          : {}),
       },
     },
   })
@@ -255,6 +261,109 @@ test('SQLite baseline and readiness refuse a generated column in place of a writ
   const db = await openStore()
   try {
     await assertGeneratedColumnDrift(loc, db, openStore, "TEXT GENERATED ALWAYS AS ('derived') VIRTUAL")
+  } finally {
+    await db.close()
+    loc.close()
+  }
+})
+
+async function assertKeyDrift(
+  loc: ReturnType<typeof scratch>,
+  db: Adapter,
+  openStore: () => Promise<Adapter>,
+  model: Parameters<typeof specOf>[0],
+  replace: (sql: string) => Promise<void>,
+  restore: string,
+  variants: ReadonlyArray<readonly [string, RegExp]>,
+) {
+  const first = generateMigrationArtifact(loc, dbKey, targetOf(model))!.artifact.metadata.id
+  const chain = readMigrationArtifacts(loc, dbKey)
+  const spec = {
+    ...specOf(model),
+    migration: { directory: loc.directory, mode: 'artifact' as const, dialect: loc.dialect },
+    serve: { openStore },
+    worker: { queues: { background: 1 } },
+  }
+  await migrateOne(db, composeWorkspace([specOf(model)]).deployments.catalog!, { deployment: 'catalog' })
+  for (const [ddl, drift] of variants) {
+    await replace(ddl)
+    await assert.rejects(baselineMigrationArtifacts(db, chain, first), drift)
+    assert.equal((await migrationArtifactStatus(db, chain)).phase, 'legacy')
+  }
+
+  await replace(restore)
+  assert.equal((await baselineMigrationArtifacts(db, chain, first))[0]?.outcome, 'adopted')
+  for (const [ddl, drift] of variants) {
+    await replace(ddl)
+    await assert.rejects(migrationArtifactStatus(db, chain), drift)
+    await assert.rejects(bootWorker(spec, { env: { KET_LOG: 'null' } }), drift)
+  }
+  await replace(restore)
+  assert.deepEqual((await migrationArtifactStatus(db, chain)).pending, [])
+}
+
+test('SQLite baseline and readiness require the exact primary key, not a compound key', async () => {
+  const loc = scratch()
+  const openStore = async () => {
+    const db = sqliteAdapter(join(loc.directory, 'application.sqlite'))
+    await db.open()
+    return db
+  }
+  const db = await openStore()
+  try {
+    await assertKeyDrift(
+      loc,
+      db,
+      openStore,
+      'none',
+      async (ddl) => {
+        await db.exec('DROP TABLE catalog_entry')
+        await db.exec(ddl)
+      },
+      'CREATE TABLE catalog_entry (id TEXT PRIMARY KEY, price TEXT, title TEXT)',
+      [
+        [
+          'CREATE TABLE catalog_entry (id TEXT, price TEXT, title TEXT, PRIMARY KEY (id, title))',
+          /primary key on catalog_entry covers \(id, title\); expected \(id\)/,
+        ],
+        [
+          'CREATE TABLE catalog_entry (id TEXT COLLATE NOCASE PRIMARY KEY, price TEXT, title TEXT)',
+          /primary key on catalog_entry uses a non-default key collation/,
+        ],
+      ],
+    )
+  } finally {
+    await db.close()
+    loc.close()
+  }
+})
+
+test('SQLite baseline and readiness reject a NOCASE model index', async () => {
+  const loc = scratch()
+  const openStore = async () => {
+    const db = sqliteAdapter(join(loc.directory, 'application.sqlite'))
+    await db.open()
+    return db
+  }
+  const db = await openStore()
+  try {
+    await assertKeyDrift(
+      loc,
+      db,
+      openStore,
+      'unique',
+      async (ddl) => {
+        await db.exec('DROP INDEX catalog_entry__title')
+        await db.exec(ddl)
+      },
+      'CREATE UNIQUE INDEX catalog_entry__title ON catalog_entry (title)',
+      [
+        [
+          'CREATE UNIQUE INDEX catalog_entry__title ON catalog_entry (title COLLATE NOCASE)',
+          /index catalog_entry__title uses a non-default key collation/,
+        ],
+      ],
+    )
   } finally {
     await db.close()
     loc.close()
@@ -782,6 +891,50 @@ test('live PostgreSQL baseline and readiness refuse generated columns in model f
     loc.close()
   }
 })
+
+test(
+  'live PostgreSQL baseline and readiness require the committed unique keys and null semantics',
+  live,
+  async () => {
+    const loc = scratch('postgres')
+    try {
+      await withPostgresDatabase(async (db, url) => {
+        const openStore = async () => {
+          const store = postgresAdapter(url.toString())
+          await store.open()
+          return store
+        }
+        await assertKeyDrift(
+          loc,
+          db,
+          openStore,
+          'compound',
+          async (ddl) => {
+            await db.exec('DROP INDEX catalog_entry__title')
+            await db.exec(ddl)
+          },
+          'CREATE UNIQUE INDEX catalog_entry__title ON catalog_entry (title, price)',
+          [
+            [
+              'CREATE UNIQUE INDEX catalog_entry__title ON catalog_entry (title) INCLUDE (price)',
+              /index catalog_entry__title covers \(title\); expected \(title, price\)/,
+            ],
+            [
+              'CREATE UNIQUE INDEX catalog_entry__title ON catalog_entry (title, price) NULLS NOT DISTINCT',
+              /index catalog_entry__title treats NULL values as equal/,
+            ],
+            [
+              'CREATE UNIQUE INDEX catalog_entry__title ON catalog_entry (title text_pattern_ops, price)',
+              /index catalog_entry__title uses non-default index operators/,
+            ],
+          ],
+        )
+      })
+    } finally {
+      loc.close()
+    }
+  },
+)
 
 test(
   'live PostgreSQL refuses legacy writers without access to the artifact history table',

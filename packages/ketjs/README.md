@@ -22,7 +22,8 @@ Set `migration: { mode: 'artifact', dialect, directory }` on a deployment to gen
 offline without loading a database driver with `ket migrate generate`. Run `ket migrate apply` before
 HTTP, worker or provisioning access. The CLI records a verified history on each SQLite or PostgreSQL
 database, including each tenant. PostgreSQL artifact connections must have `public` as their only
-effective application schema, and model columns must be writable.
+effective application schema. On both dialects, model columns must be writable and the catalog must
+match the model's primary key and named index semantics.
 Deployments without this setting keep legacy migration. See [Migrations and adapters](../docs/content/docs/migrations.md#committed-sql-artifacts).
 
 ## Create an application
