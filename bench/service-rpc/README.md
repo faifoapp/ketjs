@@ -23,7 +23,7 @@ source against the built package exports. They are outside the producer TypeScri
 npm ci --ignore-scripts
 npm run build
 node bench/service-rpc/run.mjs
-node --test bench/service-rpc/smoke.test.mjs
+node --test bench/service-rpc/smoke.test.mjs bench/service-rpc/summary.test.mjs
 ```
 
 Defaults are three repetitions per protocol and workload at 200, 1,500 and 12,000 offered calls/s,

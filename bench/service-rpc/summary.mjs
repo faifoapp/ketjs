@@ -16,7 +16,7 @@ for (const trial of report.trials) {
 }
 
 const p99TargetMs = 25
-const lossTarget = 0.01
+const lossTargetPercent = 1
 const fmt = (value) => (Number.isInteger(value) ? String(value) : value.toFixed(1))
 function spread(items, select) {
   const values = items
@@ -29,7 +29,7 @@ function spread(items, select) {
   return `${fmt(median)} [${fmt(values[0])}–${fmt(values.at(-1))}]`
 }
 console.log(
-  `Illustrative SLO: p99 ≤ ${p99TargetMs} ms and loss ≤ ${lossTarget * 100}% in every repeat. ` +
+  `Illustrative SLO: p99 ≤ ${p99TargetMs} ms and loss ≤ ${lossTargetPercent}% in every repeat. ` +
     'Loss includes unsent slots, RPC errors and replies outside the offered window. Cells show median [min–max].\n',
 )
 console.log(
@@ -38,9 +38,12 @@ console.log(
 console.log('| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | --- |')
 for (const group of rows.values()) {
   const { workload, rate, protocol } = group[0]
-  const loss = ({ summary }) => 1 - summary.successInWindow / summary.offered
+  const lossPercent = ({ summary }) => ((summary.offered - summary.successInWindow) * 100) / summary.offered
+  // Compare integer counts so equality at the inclusive percentage threshold passes.
+  const exceedsLossTarget = ({ summary }) =>
+    (summary.offered - summary.successInWindow) * 100 > summary.offered * lossTargetPercent
   const enough = group.every(({ summary }) => !summary.p99InsufficientSamples)
-  const tests = group.some((trial) => loss(trial) > lossTarget)
+  const tests = group.some(exceedsLossTarget)
     ? 'miss (loss)'
     : !enough
       ? 'weak p99'
@@ -50,7 +53,7 @@ for (const group of rows.values()) {
   console.log(
     `| ${workload} | ${rate} | ${protocol} | ${spread(group, ({ summary }) => summary.successPerSecond)} | ` +
       `${spread(group, ({ summary }) => summary.endToEndMs.p99)}${enough ? '' : ' *'} | ` +
-      `${spread(group, (trial) => loss(trial) * 100)} | ` +
+      `${spread(group, lossPercent)} | ` +
       `${spread(group, ({ summary }) => summary.timeouts + summary.otherCallErrors)} | ` +
       `${spread(group, ({ server }) => (100 * server.cpuMs) / server.elapsedMs)} | ${tests} |`,
   )
