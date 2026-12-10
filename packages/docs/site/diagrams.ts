@@ -14,20 +14,7 @@ export function attachDiagrams(lifetime: AbortSignal) {
   const viewer = attachDiagramViewer(lifetime)
   let revision = 0
   let queue = Promise.resolve()
-  const probe = document.createElement('span')
-  probe.hidden = true
-  document.body.append(probe)
-  const colorCanvas = document.createElement('canvas')
-  colorCanvas.width = colorCanvas.height = 1
-  const colorContext = colorCanvas.getContext('2d')!
-  const token = (name: string) => {
-    probe.style.color = `var(${name})`
-    colorContext.fillStyle = getComputedStyle(probe).color
-    colorContext.clearRect(0, 0, 1, 1)
-    colorContext.fillRect(0, 0, 1, 1)
-    const channels = Array.from(colorContext.getImageData(0, 0, 1, 1).data).slice(0, 3)
-    return '#' + channels.map((channel) => Math.round(Number(channel)).toString(16).padStart(2, '0')).join('')
-  }
+  const media = matchMedia('(prefers-color-scheme: dark)')
   const refresh = () => {
     const current = ++revision
     queue = queue
@@ -48,7 +35,8 @@ export function attachDiagrams(lifetime: AbortSignal) {
         }))
         await document.fonts.ready
         if (lifetime.aborted || current !== revision) return
-        mermaid.initialize(diagramTheme(token))
+        const preference = document.documentElement.dataset.theme
+        mermaid.initialize(diagramTheme(preference === 'dark' || (!preference && media.matches)))
         for (const figure of figures) {
           const source = figure.querySelector('code')?.textContent ?? ''
           const canvas = figure.querySelector<HTMLElement>('.mermaid-canvas')!
@@ -82,15 +70,6 @@ export function attachDiagrams(lifetime: AbortSignal) {
   }
   document.addEventListener('ketjs:doc-navigation', refresh, { signal: lifetime })
   document.addEventListener('ketjs:theme-change', refresh, { signal: lifetime })
-  const media = matchMedia('(prefers-color-scheme: dark)')
   media.addEventListener('change', refresh, { signal: lifetime })
-  lifetime.addEventListener(
-    'abort',
-    () => {
-      revision++
-      probe.remove()
-    },
-    { once: true },
-  )
   refresh()
 }

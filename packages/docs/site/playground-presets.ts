@@ -5,7 +5,7 @@ export const presets = [
     label: 'Counter · signals',
     lesson: '/learn/counter/',
     code: `// File: src/islands/counter.tsx
-import { signal } from '@ketvietlab/ketjs-view'
+import { signal } from '@faifoapp/ketjs-view'
 
 export default function Counter() {
   const count = signal(0)
@@ -22,7 +22,7 @@ export default function Counter() {
     label: 'Todo · keyed lists',
     lesson: '/learn/todo/',
     code: `// File: src/islands/todo.tsx
-import { signal, each } from '@ketvietlab/ketjs-view'
+import { signal, each } from '@faifoapp/ketjs-view'
 
 export default function Todo() {
   const tasks = signal([{ id: 1, title: 'Learn signals', done: false }])
@@ -57,7 +57,7 @@ export default function Todo() {
 export default function Website() {
   const features = ['Pure TSX views', 'Static generation', 'Islands for interaction']
   return () => <main>
-    <p>BUILT WITH KETJS-VIEW</p>
+    <p>BUILT WITH ketjs-VIEW</p>
     <h1>Ship a small website.</h1>
     <p>This view uses no signals or browser effects. The same TSX can render at build time.</p>
     <ul>{features.map(feature => <li>{feature}</li>)}</ul>
@@ -71,7 +71,7 @@ export default function Website() {
     label: 'Form · shared validation',
     lesson: '/learn/forms/',
     code: `// File: src/islands/signup.tsx
-import { signal, defineFormSchema, validateForm } from '@ketvietlab/ketjs-view'
+import { signal, defineFormSchema, validateForm } from '@faifoapp/ketjs-view'
 
 export default function Signup() {
   const schema = defineFormSchema({ fields: { email: { type: 'text', required: true, trim: true, pattern: /^[^@]+@[^@]+$/ } }, unknown: 'reject' })

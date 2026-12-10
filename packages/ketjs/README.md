@@ -20,7 +20,7 @@ Redirected or changed destinations keep their own URL and never inherit the orig
 
 ```bash
 # Run from: /path/to/projects
-npx -y @ketvietlab/ketjs@latest new notes
+npx -y @faifoapp/ketjs@latest new notes
 cd notes
 npm install
 npm run dev
@@ -49,7 +49,7 @@ The current coordinated release includes the auth starter. Keep the CLI and runt
 
 ```bash
 # Run from: /path/to/projects
-npx @ketvietlab/ketjs@latest new notes --auth=session
+npx @faifoapp/ketjs@latest new notes --auth=session
 cd notes
 npm install
 npm run user:add
@@ -105,12 +105,12 @@ When updating a deployment with an existing datastore, follow the
 
 ```bash
 # Run from: notes
-npm install @ketvietlab/ketjs
+npm install @faifoapp/ketjs
 ```
 
 ```ts
 // File: notes/ket.workspace.ts
-import { defineDeployment, defineModule, defineWorkspace } from '@ketvietlab/ketjs'
+import { defineDeployment, defineModule, defineWorkspace } from '@faifoapp/ketjs'
 ```
 
 ## Start a deployment
@@ -151,7 +151,7 @@ queries and job attempts. Incoming W3C trace context follows function calls into
 and is restored by the worker. See the [logging guide](https://ketjs.dev/docs/logging/#lifecycle-tracing)
 for the event contract and an OpenTelemetry attachment.
 
-For outbound email, use `smtpTransport()` from `@ketvietlab/ketjs/smtp` in `serve.openTransport`.
+For outbound email, use `smtpTransport()` from `@faifoapp/ketjs/smtp` in `serve.openTransport`.
 It supports STARTTLS and implicit TLS without adding dependencies. See the
 [SMTP transport guide](../docs/content/docs/integrations.md#smtp-transport) for configuration and receipts.
 
@@ -162,7 +162,7 @@ workspace without starting a server or database. Use `--profile` when the contra
 deployment name and `--options FILE` for JSON metadata and security definitions. See the
 [HTTP contracts and OpenAPI guide](https://ketjs.dev/ketjs/openapi/#generating-openapi) for protected operations.
 
-Documentation and source: [github.com/ketvietlab/ketjs](https://github.com/ketvietlab/ketjs)
+Documentation and source: [github.com/faifoapp/ketjs](https://github.com/faifoapp/ketjs)
 
 The `agentTools`, `agentDescriptor`, and `compositionSchema` exports are experimental. See the
 [compatibility policy](../docs/content/docs/api.md#compatibility-policy) for upgrade expectations.
@@ -188,7 +188,7 @@ covered by [Forms and edit sessions](../docs/content/docs/view-forms.md).
 
 ## PDF table layout
 
-The `@ketvietlab/ketjs/pdf` renderer wraps table cells using embedded font metrics,
+The `@faifoapp/ketjs/pdf` renderer wraps table cells using embedded font metrics,
 keeps ordinary rows together when possible and repeats wrapped column headings
 within page bounds. Long identifiers and oversized rows preserve their text while
 continuing across lines/pages. See [Reports and PDF](../docs/content/docs/reports.md)

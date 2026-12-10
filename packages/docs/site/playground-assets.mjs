@@ -14,7 +14,7 @@ export function preparePlayground() {
   })
   buildSync({
     stdin: {
-      contents: `import * as view from '@ketvietlab/ketjs-view'; import * as jsx from '@ketvietlab/ketjs-view/jsx-runtime'; export {view, jsx};`,
+      contents: `import * as view from '@faifoapp/ketjs-view'; import * as jsx from '@faifoapp/ketjs-view/jsx-runtime'; export {view, jsx};`,
       resolveDir: process.cwd(),
     },
     bundle: true,

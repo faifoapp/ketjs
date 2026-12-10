@@ -2,15 +2,15 @@
 title: HTML first, islands where interaction belongs
 description: Choose static rendering, server rendering and interactive islands deliberately, and keep browser behavior separate from pure ketjs-view templates.
 category: Frontend
-author: KetJS team
+author: ketjs team
 date: "2026-09-09"
 order: 4
 ---
 A documentation page and a shopping cart do not need the same browser runtime. The first mostly presents text; the second owns changing state and user actions. Treating both as one large interactive application makes it harder to see where behavior belongs.
 
-ketjs-view lets an application start with HTML and add explicit islands where interaction is needed. It can also be used independently of the KetJS server framework. The useful distinction is ownership: which work produces a document, and which work must remain alive in the browser?
+ketjs-view lets an application start with HTML and add explicit islands where interaction is needed. It can also be used independently of the ketjs server framework. The useful distinction is ownership: which work produces a document, and which work must remain alive in the browser?
 
-These are the current **KetJS 0.2.0 Preview** contracts, not a guarantee that a particular rendering strategy wins for every product.
+These are the current **ketjs 0.2.0 Preview** contracts, not a guarantee that a particular rendering strategy wins for every product.
 
 ## A static site still has a rendering pipeline
 
@@ -36,7 +36,7 @@ An island factory creates instance state and returns its view and optional lifec
 
 ```tsx
 // File: src/islands/counter.tsx
-import { signal, type IslandFactory } from '@ketvietlab/ketjs-view'
+import { signal, type IslandFactory } from '@faifoapp/ketjs-view'
 
 type CounterProps = { initial: number }
 

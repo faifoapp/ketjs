@@ -11,8 +11,8 @@ import {
   migrateOne,
   sqliteAdapter,
   json,
-} from '@ketvietlab/ketjs'
-import type { Adapter, Ctx, Manifest, Scope } from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
+import type { Adapter, Ctx, Manifest, Scope } from '@faifoapp/ketjs'
 
 /**
  * Reads span a set of companies, writes go to exactly one.

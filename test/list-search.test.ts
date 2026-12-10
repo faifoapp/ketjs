@@ -9,8 +9,8 @@ import {
   eq,
   parseListState,
   table,
-} from '@ketvietlab/ketjs'
-import type { FilterNode, ListState } from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
+import type { FilterNode, ListState } from '@faifoapp/ketjs'
 
 const model = defineModule({
   name: 'searchable',

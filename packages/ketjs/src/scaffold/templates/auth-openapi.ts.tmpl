@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { compose, httpOpenApiDocument, SESSION_COOKIE } from '@ketvietlab/ketjs'
+import { compose, httpOpenApiDocument, SESSION_COOKIE } from '@faifoapp/ketjs'
 import { deployment } from '../ket.workspace.ts'
 
 const manifest = compose(deployment.modules, { headless: true, companies: deployment.companies })

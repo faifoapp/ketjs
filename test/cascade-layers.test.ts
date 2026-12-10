@@ -18,8 +18,8 @@ import {
   page,
   renderToString,
   tokensToCss,
-} from '@ketvietlab/ketjs'
-import { LAYER_ORDER_CSS } from '@ketvietlab/ketjs/theme'
+} from '@faifoapp/ketjs'
+import { LAYER_ORDER_CSS } from '@faifoapp/ketjs/theme'
 
 const memory = { KET_LOG: 'null', KET_SQLITE: ':memory:', KET_COMPANY: 'acme', KET_DEV: '0' }
 const LIBRARY_BELOW = ['ui', ...LAYER_ORDER]

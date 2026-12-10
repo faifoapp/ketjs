@@ -1,11 +1,11 @@
 ---
 title: HTTP routes and responses
-description: Serve KetJS functions, module routes, dynamic paths, HTML, JSON, binary data, and streamed responses.
+description: Serve ketjs functions, module routes, dynamic paths, HTML, JSON, binary data, and streamed responses.
 group: Request execution
 order: 3
 ---
 
-KetJS provides a Node HTTP runtime around the composed application. The framework mounts function,
+ketjs provides a Node HTTP runtime around the composed application. The framework mounts function,
 asset, island, and agent endpoints; modules and the app may add routes through declared factories.
 
 ## Module-owned routes
@@ -14,7 +14,7 @@ Declare reusable routes on the module that owns them:
 
 ```ts
 // File: src/modules/sales/index.ts
-import { defineModule, json } from '@ketvietlab/ketjs'
+import { defineModule, json } from '@faifoapp/ketjs'
 
 export const sales = defineModule({
   name: 'sales',
@@ -36,7 +36,7 @@ routes instead of leaving stale handlers mounted.
 ## Reserved API prefixes
 
 A contract-owning module can reserve a static prefix such as `/api/customer/v1/`. Routes below a reserved
-prefix must come from the owner or from a dependent extension using the owner's route factory. KetJS records
+prefix must come from the owner or from a dependent extension using the owner's route factory. ketjs records
 the route method, request schema, response schemas, capability, and idempotency behavior in the manifest so
 OpenAPI can be generated from the deployed composition rather than maintained as a separate document.
 
@@ -83,7 +83,7 @@ and `/_ket/health/ready` for platform liveness and readiness checks.
 
 ```ts
 // File: src/app.ts
-import { defineDeployment, json } from '@ketvietlab/ketjs'
+import { defineDeployment, json } from '@faifoapp/ketjs'
 
 const app = defineDeployment({
   name: 'orders_api',
@@ -104,14 +104,14 @@ orchestration in `serve.routes`.
 
 ## Cross-origin browser access
 
-KetJS emits CORS headers only for routes that declare a policy. Use `cors` on a module route or on
+ketjs emits CORS headers only for routes that declare a policy. Use `cors` on a module route or on
 the `{ handler, cors }` form of an app route. An HTTP binding can inherit `cors` from its
 `httpRoutes()` group, replace it on an endpoint, or use `cors: false` to opt that endpoint out.
 
 ```ts
 // File: examples/catalogue/modules/catalogue-api.ts
-import { httpRoutes, json } from '@ketvietlab/ketjs'
-import type { RouteEntry } from '@ketvietlab/ketjs'
+import { httpRoutes, json } from '@faifoapp/ketjs'
+import type { RouteEntry } from '@faifoapp/ketjs'
 
 const countries: RouteEntry = {
   anonymous: true,
@@ -142,7 +142,7 @@ export const routes = {
   method receives no CORS grant. A session-authenticated HTTP binding still requires same-origin
   writes. Use the deployment's explicit request identity mechanism for a cross-origin binding write.
 - Configured routes vary by `Origin`, and preflight also varies by requested method and headers.
-  Manage CORS through the policy on those routes. KetJS ignores `Access-Control-*` headers returned by
+  Manage CORS through the policy on those routes. ketjs ignores `Access-Control-*` headers returned by
   their handlers.
 
 ## `ServeContext`
@@ -205,11 +205,11 @@ type it was given and never guesses HTML.
 
 ## Safe HTML
 
-Write TSX with the `ketjs-view` automatic JSX runtime, then return `page` or `fragment` from `@ketvietlab/ketjs`:
+Write TSX with the `ketjs-view` automatic JSX runtime, then return `page` or `fragment` from `@faifoapp/ketjs`:
 
 ```tsx
 // File: src/modules/order/routes.tsx
-import { page } from '@ketvietlab/ketjs'
+import { page } from '@faifoapp/ketjs'
 
 routes: {
   '/orders/{id}': (ctx) => async (url, request, params) => {
@@ -234,7 +234,7 @@ Use `navigablePage()` when one GET route can return either a complete document o
 
 ```tsx
 // File: src/modules/order/routes.tsx
-import { navigablePage } from '@ketvietlab/ketjs'
+import { navigablePage } from '@faifoapp/ketjs'
 
 return navigablePage(request, {
   title: 'Orders',
@@ -404,7 +404,7 @@ Use `TestClient.call()` or `ket call` instead of manually constructing this tran
 cookies, identity headers, dry-run, idempotency keys, and error parsing.
 
 The generic transport buffers at most 1 MiB of JSON by default. Configure `serve.maxJsonBodyBytes` (or
-`maxJsonBodyBytes` on `createKetServer`) when a deployment needs a smaller boundary. KetJS checks both
+`maxJsonBodyBytes` on `createKetServer`) when a deployment needs a smaller boundary. ketjs checks both
 `Content-Length` and streamed bytes before it runs scope, permission, or actor resolvers, so an
 unauthenticated request cannot make those paths retain an unbounded body first.
 
@@ -451,9 +451,9 @@ limit.
 decisions and messages for diagnostics. Unexpected errors remain server failures; do not convert every
 exception into a successful JSON body.
 
-Malformed request URLs, `Host` headers, percent encoding, and JSON bodies are client errors. KetJS
+Malformed request URLs, `Host` headers, percent encoding, and JSON bodies are client errors. ketjs
 answers them with HTTP `400` inside the normal JSON error boundary; they never escape from the async
-server listener. As an origin server, KetJS accepts only origin-form request targets (`/path?...`) and
+server listener. As an origin server, ketjs accepts only origin-form request targets (`/path?...`) and
 a `Host` authority without userinfo, path, query, fragment, encoded delimiters, or whitespace. Absolute
 and scheme-relative request targets are rejected before tenant resolution. Function bodies must be
 JSON objects rather than arrays or scalar values.

@@ -9,5 +9,12 @@
     "rewriteRelativeImportExtensions": true
   },
   "include": ["packages/*/src/**/*", "test/**/*", "tools/**/*.ts", "bench/**/*"],
-  "exclude": [".build", "packages/*/dist", "node_modules", "bench/form-comparison", "bench/mirror-comparison"]
+  "exclude": [
+    ".build",
+    "packages/*/dist",
+    "node_modules",
+    "bench/form-comparison",
+    "bench/mirror-comparison",
+    "test/fixtures/persisted-0.9.0"
+  ]
 }

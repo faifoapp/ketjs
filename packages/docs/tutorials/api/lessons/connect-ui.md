@@ -19,7 +19,7 @@ For a first integration, keep the UI's request function independent of rendering
 
 ```tsx
 // File: learn-view/src/islands/api-todo.tsx
-// Inside the island factory; import signal from @ketvietlab/ketjs-view.
+// Inside the island factory; import signal from @faifoapp/ketjs-view.
 const pending = signal(false)
 const error = signal('')
 async function createTask(title: string) {

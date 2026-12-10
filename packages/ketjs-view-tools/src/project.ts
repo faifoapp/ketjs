@@ -15,7 +15,7 @@ import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 import type { Plugin } from 'esbuild'
 import { ketJsxPlugin } from './jsx-compiler.ts'
-import { escapeHtml, renderToStaticString } from '@ketvietlab/ketjs-view'
+import { escapeHtml, renderToStaticString } from '@faifoapp/ketjs-view'
 import type {
   BuildResult,
   ClientIslandDefinition,
@@ -215,7 +215,7 @@ const clientSource = (config: ResolvedViewConfig, dev: boolean): string => {
   for (const style of config.styles) imports.push(`import ${quoted(slash(resolve(config.root, style)))}`)
   if (registry.length)
     imports.push(
-      `import { domHost, hydrateIslands } from '@ketvietlab/ketjs-view'`,
+      `import { domHost, hydrateIslands } from '@faifoapp/ketjs-view'`,
       // Development fails loudly on a hydration mismatch; a built site renders the island on the client.
       `hydrateIslands(domHost(document), document, { ${registry.join(', ')} }${dev ? `, { hydrationMismatch: 'throw' }` : ''})`,
     )

@@ -1,4 +1,4 @@
-import { effect, signal, each, type IslandFactory } from '@ketvietlab/ketjs-view'
+import { effect, signal, each, type IslandFactory } from '@faifoapp/ketjs-view'
 import { fetchTodos, type Todo } from '../data/todos.ts'
 
 type Props = { endpoint: string; initial?: Todo[] }

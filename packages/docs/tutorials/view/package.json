@@ -13,10 +13,10 @@
     "check": "tsc --noEmit && ket-view check"
   },
   "dependencies": {
-    "@ketvietlab/ketjs-view": "1.0.0-rc.2"
+    "@faifoapp/ketjs-view": "1.0.0-rc.2"
   },
   "devDependencies": {
-    "@ketvietlab/ketjs-view-tools": "1.0.0-rc.2",
+    "@faifoapp/ketjs-view-tools": "1.0.0-rc.2",
     "typescript": "^7.0.2"
   }
 }

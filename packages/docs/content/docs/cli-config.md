@@ -1,6 +1,6 @@
 ---
 title: CLI and configuration
-description: Inspect, build, run, migrate, and configure KetJS applications from the ket command line.
+description: Inspect, build, run, migrate, and configure ketjs applications from the ket command line.
 group: API and tooling
 order: 2
 ---
@@ -147,7 +147,7 @@ require `--tenant KEY` for provisioning and job operations.
 
 ```bash
 # Run from: /path/to/projects
-npx -y @ketvietlab/ketjs@{{VERSION}} new inventory --dir ./inventory
+npx -y @faifoapp/ketjs@{{VERSION}} new inventory --dir ./inventory
 cd inventory
 npm install
 npm run dev
@@ -170,8 +170,8 @@ an OpenAPI generator (`npm run openapi`), TypeScript build, and development watc
 | `KET_SQLITE` | `.ket/deployment.db` | SQLite file when no external datastore is configured. |
 | `KET_MIGRATE` | enabled | Set to `0` to disable migration on boot. |
 
-KetJS ships `sqliteStore`. An app using `DATABASE_URL` must provide `serve.openStore`, typically with
-`postgresAdapter()` from `@ketvietlab/ketjs-postgres`.
+ketjs ships `sqliteStore`. An app using `DATABASE_URL` must provide `serve.openStore`, typically with
+`postgresAdapter()` from `@faifoapp/ketjs-postgres`.
 
 ### Identity and localization
 
@@ -234,7 +234,7 @@ Use defaults for embedded runtimes or tests without mutating `process.env`:
 
 ```ts
 // File: ket.workspace.ts
-import { readConfig } from '@ketvietlab/ketjs'
+import { readConfig } from '@faifoapp/ketjs'
 
 const config = readConfig(process.env, {
   host: '0.0.0.0',

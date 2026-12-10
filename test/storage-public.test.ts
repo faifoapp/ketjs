@@ -10,7 +10,7 @@ import {
   readConfig,
   storageFromConfig,
   withPublicStorage,
-} from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
 
 const body = async function* (value: string) {
   yield Buffer.from(value)

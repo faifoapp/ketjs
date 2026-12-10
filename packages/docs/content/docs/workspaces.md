@@ -1,6 +1,6 @@
 ---
 title: Workspaces and deployments
-description: Define immutable KetJS deployments, shared datastores, themes, HTTP roles, and workers.
+description: Define immutable ketjs deployments, shared datastores, themes, HTTP roles, and workers.
 group: Application composition
 order: 2
 ---
@@ -13,7 +13,7 @@ HTTP role, and worker role.
 
 ```ts
 // File: ket.workspace.ts
-import { defineDeployment, defineWorkspace } from '@ketvietlab/ketjs'
+import { defineDeployment, defineWorkspace } from '@faifoapp/ketjs'
 import { catalog, checkout, storefrontTheme } from './modules/index.ts'
 
 const storefront = defineDeployment({
@@ -73,7 +73,7 @@ flowchart LR
 Deployments sharing a datastore must agree about every common model and column, including nullability,
 reference targets and scope: a model that is `company` in one deployment and `shared` in another would be
 read without tenant isolation by the second. Indexes contributed by only one deployment join the union
-schema; indexes with the same name must agree about fields, uniqueness, and provenance. KetJS reports
+schema; indexes with the same name must agree about fields, uniqueness, and provenance. ketjs reports
 `E_DATASTORE_MODEL_CLASH`, `E_DATASTORE_SCOPE_CLASH`, `E_DATASTORE_COLUMN_CLASH`, or
 `E_DATASTORE_INDEX_CLASH` during composition.
 
@@ -120,7 +120,7 @@ ket worker --deployment orders --workspace dist/ket.workspace.js
 
 ```ts
 // File: tools/inspect-workspace.ts
-import { composeWorkspace, explainWorkspace, resolveWorkspace } from '@ketvietlab/ketjs'
+import { composeWorkspace, explainWorkspace, resolveWorkspace } from '@faifoapp/ketjs'
 
 const resolved = await resolveWorkspace(declaration, {
   baseUrl: new URL('../dist/ket.workspace.js', import.meta.url),

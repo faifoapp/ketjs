@@ -1,6 +1,6 @@
 ---
 title: Contributing
-description: Work on KetJS with explicit package ownership and focused verification.
+description: Work on ketjs with explicit package ownership and focused verification.
 group: Project evolution
 order: 5
 ---
@@ -11,7 +11,7 @@ Framework changes belong here. KetSuite modules, its public design system and pr
 
 ## Work from a feature branch
 
-Use `feat/` or `fix/` branches from the integration line. Write source, commit messages and public technical documentation in English. See the canonical [AGENTS.md](https://github.com/ketvietlab/ketjs/blob/integration/AGENTS.md) for the full contribution rules.
+Use `feat/` or `fix/` branches from the integration line. Write source, commit messages and public technical documentation in English. See the canonical [AGENTS.md](https://github.com/faifoapp/ketjs/blob/integration/AGENTS.md) for the full contribution rules.
 
 ## Verify the affected deployment
 
@@ -21,4 +21,4 @@ Do not substitute a successful package build for a test, browser check or deploy
 
 ## Document the contract
 
-Update public guides and the affected package README with behavior changes. Shared views stay render-pure; browser effects live in disposable runtimes. The private documentation site has its own [development instructions](https://github.com/ketvietlab/ketjs/blob/integration/packages/docs/README.md).
+Update public guides and the affected package README with behavior changes. Shared views stay render-pure; browser effects live in disposable runtimes. The private documentation site has its own [development instructions](https://github.com/faifoapp/ketjs/blob/integration/packages/docs/README.md).

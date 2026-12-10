@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createServer, request, Agent } from 'node:http'
 import express from 'express'
 import Fastify from 'fastify'
-import { compose, createKetServer, defineModule, json } from '@ketvietlab/ketjs'
+import { compose, createKetServer, defineModule, json } from '@faifoapp/ketjs'
 import { frameworkVersion, openDatabase, sqlFor } from './database.mjs'
 
 const manifest = compose([defineModule({ name: 'server_bench' })], { headless: true })
@@ -33,7 +33,7 @@ for (const engine of ['SQLite', 'PostgreSQL'])
         const app = await createKetServer({
           manifest,
           // openDatabase(engine, true) opened a KetJS adapter.
-          adapter: /** @type {import('@ketvietlab/ketjs').Adapter} */ (database.adapter),
+          adapter: /** @type {import('@faifoapp/ketjs').Adapter} */ (database.adapter),
           queueNotify: false,
           routes: Object.fromEntries(
             Object.entries(handlers).map(([path, handler]) => [path, async () => json(await handler())]),

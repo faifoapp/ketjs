@@ -17,7 +17,7 @@ The completed View project uses this configuration:
 
 ```ts
 // File: learn-view/ket-view.config.ts
-import { defineConfig } from '@ketvietlab/ketjs-view-tools'
+import { defineConfig } from '@faifoapp/ketjs-view-tools'
 
 export default defineConfig({
   pages: 'src/pages',
@@ -34,7 +34,7 @@ export default defineConfig({
 
 ## Understand what generation produces
 
-Pages render during `ket-view build`. The result includes HTML, styles, browser entries and assets. A static host serves those files; it does not run the KetJS server for every request. Islands add behavior after the initial HTML loads.
+Pages render during `ket-view build`. The result includes HTML, styles, browser entries and assets. A static host serves those files; it does not run the ketjs server for every request. Islands add behavior after the initial HTML loads.
 
 Keep code that reads Markdown or filesystem data in build-time page modules. Only serializable props and browser code should cross into an island. Never send the entire content collection as an island identity key.
 

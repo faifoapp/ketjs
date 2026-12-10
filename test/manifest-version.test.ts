@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { compose, defineModule } from '@ketvietlab/ketjs'
+import { compose, defineModule } from '@faifoapp/ketjs'
 
 /**
  * manifest.ket said 0.0.0 in every release, so the agent descriptor reported a

@@ -1,13 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  compose,
-  defineModule,
-  httpContracts,
-  httpOpenApiDocument,
-  httpRoutes,
-  json,
-} from '@ketvietlab/ketjs'
+import { compose, defineModule, httpContracts, httpOpenApiDocument, httpRoutes, json } from '@faifoapp/ketjs'
 
 /**
  * The document is generated from the composed manifest, so it holds exactly the

@@ -1,20 +1,20 @@
 ---
 title: What a framework benchmark actually tells you
-description: Read KetJS database, HTTP and SSR comparisons by workload, durability settings and measured boundary instead of treating a chart as a universal ranking.
+description: Read ketjs database, HTTP and SSR comparisons by workload, durability settings and measured boundary instead of treating a chart as a universal ranking.
 category: Performance
-author: KetJS team
+author: ketjs team
 date: "2026-10-02"
 order: 7
 ---
 A bar chart can make a framework comparison look definitive. One bar is longer, so the decision seems obvious. But a point lookup, an HTTP JSON response and a transaction that validates business state are different operations, even when all three are reported as “performance.”
 
-The KetJS [benchmark page](/docs/benchmarks/) separates database, server and rendering measurements. Its charts are useful evidence when read with their fixtures and limitations. They are not a claim that KetJS wins every workload or that a Preview release has proven production capacity.
+The ketjs [benchmark page](/docs/benchmarks/) separates database, server and rendering measurements. Its charts are useful evidence when read with their fixtures and limitations. They are not a claim that ketjs wins every workload or that a Preview release has proven production capacity.
 
 This article explains how to interpret those measurements and how to design a follow-up benchmark for an actual application.
 
 ## Name the measured boundary first
 
-A raw database driver baseline measures a lower-level path. A KetJS adapter adds its adapter behavior. An HTTP endpoint adds request handling and serialization. A domain operation may further include validation, scope, permissions and several statements.
+A raw database driver baseline measures a lower-level path. A ketjs adapter adds its adapter behavior. An HTTP endpoint adds request handling and serialization. A domain operation may further include validation, scope, permissions and several statements.
 
 Before comparing numbers, ask which of those layers is inside timing. A fast raw lookup cannot establish the throughput of a full payment approval, and a slow HTTP result cannot automatically identify the database as the bottleneck.
 
@@ -62,7 +62,7 @@ The published summaries use medians across independent Node processes and balanc
 
 Read the spread where reported. Close medians with overlapping ranges should not be presented as a decisive victory. Background load, warm-up and machine configuration can influence short local runs.
 
-When the code changes, rerun the applicable fixture and record the version and environment. Do not carry an old release's result into new documentation just because the label still says “KetJS.” The maintained [benchmark reference](/docs/benchmarks/) is the place for current values; this article deliberately explains interpretation rather than duplicating numbers that will age.
+When the code changes, rerun the applicable fixture and record the version and environment. Do not carry an old release's result into new documentation just because the label still says “ketjs.” The maintained [benchmark reference](/docs/benchmarks/) is the place for current values; this article deliberately explains interpretation rather than duplicating numbers that will age.
 
 ## Benchmark the decision you are about to make
 

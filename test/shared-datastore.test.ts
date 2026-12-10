@@ -12,8 +12,8 @@ import {
   migrateOne,
   sqliteAdapter,
   verifyPhysicalSchema,
-} from '@ketvietlab/ketjs'
-import type { DeploymentSpec, KetModule } from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
+import type { DeploymentSpec, KetModule } from '@faifoapp/ketjs'
 
 /**
  * Two deployments bound to one datastore. The workspace promised a checked union

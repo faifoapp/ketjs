@@ -1,4 +1,4 @@
-// Render-count benchmark for @ketvietlab/ketjs-view/mirror against hand-written
+// Render-count benchmark for @faifoapp/ketjs-view/mirror against hand-written
 // readers and TanStack Query core. Node + countingHost: it counts work, it does not
 // time a browser DOM. Run from this directory: node run.ts
 import { batch, countingHost, each, html, mount, signal } from '../../packages/ketjs-view/src/index.ts'

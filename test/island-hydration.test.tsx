@@ -9,8 +9,8 @@ import {
   renderIsland,
   signal,
   trustedMarkup,
-} from '@ketvietlab/ketjs-view'
-import type { HydratedIsland, IslandElement, IslandFactory, Signal } from '@ketvietlab/ketjs-view'
+} from '@faifoapp/ketjs-view'
+import type { HydratedIsland, IslandElement, IslandFactory, Signal } from '@faifoapp/ketjs-view'
 import { document, parseFragment } from './helpers/dom.ts'
 
 type Page = ReturnType<typeof parseFragment>

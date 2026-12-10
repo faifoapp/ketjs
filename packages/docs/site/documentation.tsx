@@ -1,4 +1,4 @@
-import { signal, type IslandFactory } from '@ketvietlab/ketjs-view'
+import { signal, type IslandFactory } from '@faifoapp/ketjs-view'
 import { createNavigation } from './navigation.ts'
 import { DocLayout } from './docs-view.tsx'
 import { updatePageHead } from './seo.ts'

@@ -1,6 +1,6 @@
 import { createCodeEditor } from './code-editor.ts'
-import { Button, Select, Text, Surface, WorkspacePage } from '@ketvietlab/design-system'
-import type { IslandFactory } from '@ketvietlab/ketjs-view'
+import { Button, Select, Text, Surface, WorkspacePage } from 'faifo-design'
+import type { IslandFactory } from '@faifoapp/ketjs-view'
 import { presets } from './playground-presets.ts'
 import { previewDocument } from './playground-frame.mjs'
 import { frameworkVersion } from './release.ts'
@@ -32,7 +32,7 @@ const playground: IslandFactory<Record<string, never>> = () => ({
             <div class="playground-intro">
               <p>Edit TSX. Run it with the real ketjs-view runtime. No account required.</p>
               <p class="metadata">
-                Browser lab · KetJS {frameworkVersion} preview ·{' '}
+                Browser lab · ketjs {frameworkVersion} preview ·{' '}
                 <a href="/learn/">Follow the learning path</a> ·{' '}
                 <a href="/learn/server-project/">Run server / database labs locally</a>
               </p>
@@ -117,7 +117,7 @@ const playground: IslandFactory<Record<string, never>> = () => ({
       probe.style.setProperty('transition', 'none', 'important')
       probe.style.setProperty('animation', 'none', 'important')
       root.append(probe)
-      const colors = ['--kv-page-bg', '--kv-text-main', '--kv-border-default', '--kv-accent'].map((token) => {
+      const colors = ['--faifo-page-bg', '--faifo-text-main', '--faifo-border-default', '--faifo-accent'].map((token) => {
         probe.style.color = `var(${token})`
         return getComputedStyle(probe).color
       })
@@ -144,7 +144,7 @@ const playground: IslandFactory<Record<string, never>> = () => ({
           loader: 'tsx',
           format: 'cjs',
           jsx: 'automatic',
-          jsxImportSource: '@ketvietlab/ketjs-view',
+          jsxImportSource: '@faifoapp/ketjs-view',
           target: 'es2022',
           sourcefile: 'app.tsx',
         })

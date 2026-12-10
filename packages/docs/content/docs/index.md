@@ -1,17 +1,17 @@
 ---
 title: Documentation
-description: Find KetJS contracts by responsibility, from module composition and request execution to data, rendering and runtime operations.
-group: Set up KetJS
+description: Find ketjs contracts by responsibility, from module composition and request execution to data, rendering and runtime operations.
+group: Set up ketjs
 order: 0
 ---
 
 ## Find your entry point
 
-:::note[KetJS {{VERSION}} is in preview]
+:::note[ketjs {{VERSION}} is in preview]
 The project is in active review. Use it for evaluation and feedback, expect API and data-format changes before 1.0, and avoid production workloads for now.
 :::
 
-For step-by-step projects, follow [Learn KetJS](/learn/). These Docs explain the contracts behind those projects and provide a reference when you are building your own application. To run a first application, read:
+For step-by-step projects, follow [Learn ketjs](/learn/). These Docs explain the contracts behind those projects and provide a reference when you are building your own application. To run a first application, read:
 
 1. [Installation and quick start](/docs/quick-start/) — scaffold and run a working SQLite application.
 2. [Directory structure](/docs/project-structure/) — locate module declarations, workspace configuration and emitted artifacts.
@@ -19,15 +19,15 @@ For step-by-step projects, follow [Learn KetJS](/learn/). These Docs explain the
 
 For a browsable API reference and request console, use [Spec](/spec/). It turns your OpenAPI contract into a standalone static site.
 
-## Browse by KetJS responsibility
+## Browse by ketjs responsibility
 
-Find the contract you need below. Each group follows one KetJS responsibility, with its guides listed in reading order. Start with composition, then follow a request through data, identity and rendering; verification and deployment bring those contracts together.
+Find the contract you need below. Each group follows one ketjs responsibility, with its guides listed in reading order. Start with composition, then follow a request through data, identity and rendering; verification and deployment bring those contracts together.
 
 <div class="docs-topic-index">
 
-<section class="docs-topic" aria-label="Set up KetJS">
+<section class="docs-topic" aria-label="Set up ketjs">
 
-### Set up KetJS
+### Set up ketjs
 
 Create a runnable project and understand its files and settings.
 
@@ -148,7 +148,7 @@ Look up an exported API, CLI command or configuration field once you know which 
 Check the current package boundaries and upgrade requirements. Review design decisions and unresolved questions before contributing or publishing framework packages.
 
 1. [Release notes](/docs/release-notes/)
-2. [Upgrading KetJS](/docs/upgrading/)
+2. [Upgrading ketjs](/docs/upgrading/)
 3. [Architecture decisions](/docs/architecture-decisions/)
 4. [Open questions](/docs/open-questions/)
 5. [Contributing](/docs/contributing/)
@@ -174,6 +174,6 @@ Check the current package boundaries and upgrade requirements. Review design dec
 
 ## Framework and ecosystem
 
-This site documents KetJS. KetSuite, its design system, Flow and product clients use the framework but have their own source, releases and documentation. See [Release notes](/docs/release-notes/) for the package boundaries.
+This site documents ketjs. KetSuite, its design system, Flow and product clients use the framework but have their own source, releases and documentation. See [Release notes](/docs/release-notes/) for the package boundaries.
 
-Use [Learn KetJS](/learn/) for guided exercises, the [Playground](/playground/) for browser experiments, and the [Blog](/blog/) for explanations of the engineering choices behind these contracts.
+Use [Learn ketjs](/learn/) for guided exercises, the [Playground](/playground/) for browser experiments, and the [Blog](/blog/) for explanations of the engineering choices behind these contracts.
