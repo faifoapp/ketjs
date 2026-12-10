@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { Code, ConnectError, createContextKey, createContextValues } from '@connectrpc/connect'
-import type { HandlerContext } from '@connectrpc/connect'
-import { connectNodeAdapter } from '@connectrpc/connect-node'
+import {
+  Code,
+  ConnectError,
+  createConnectRouter,
+  createContextKey,
+  createContextValues,
+} from '@connectrpc/connect'
+import { universalRequestFromNodeRequest, universalResponseToNodeResponse } from '@connectrpc/connect-node'
+import type { connectNodeAdapter } from '@connectrpc/connect-node'
 import {
   serviceRpcFailure,
   validServiceRpcCredential,
@@ -53,7 +59,13 @@ const singleHeaders = new Set([
   'x-ket-correlation-id',
 ])
 
-const metadata = createContextKey<{ duplicate: boolean; saturated: boolean } | undefined>(undefined)
+type RequestState = {
+  duplicate: boolean
+  saturated: boolean
+  upload?: { signal: AbortSignal; requestId: string }
+}
+
+const metadata = createContextKey<RequestState | undefined>(undefined)
 const normalized = createContextKey<
   | {
       requestId: string
@@ -70,10 +82,70 @@ function wireError({ error }: ServiceRpcFailure): ConnectError {
   })
 }
 
-function abortCode(context: HandlerContext): ServiceRpcCode {
-  return context.signal.reason instanceof ConnectError && context.signal.reason.code === Code.DeadlineExceeded
+function abortCode(signal: AbortSignal): ServiceRpcCode {
+  const reason: unknown = signal.reason
+  return (reason instanceof ConnectError && reason.code === Code.DeadlineExceeded) ||
+    (reason instanceof DOMException && reason.name === 'TimeoutError')
     ? 'deadline_exceeded'
     : 'cancelled'
+}
+
+type NodeRequest = Parameters<ReturnType<typeof connectNodeAdapter>>[0]
+
+function hasDuplicateHeaders(req: NodeRequest): boolean {
+  const seen = new Set<string>()
+  for (let i = 0; i < req.rawHeaders.length; i += 2) {
+    const name = req.rawHeaders[i]!.toLowerCase()
+    if (!singleHeaders.has(name)) continue
+    if (seen.has(name)) return true
+    seen.add(name)
+  }
+  return false
+}
+
+async function* readUpload(req: NodeRequest, state: RequestState): AsyncIterable<Uint8Array> {
+  // Both protocol handlers run the gate before pulling bytes. Stop a pending
+  // read without destroying the Node request so the error can still be sent.
+  if (!state.upload) throw new ConnectError('The operation failed', Code.Internal)
+  const { signal, requestId } = state.upload
+  for (;;) {
+    const chunk = await new Promise<Uint8Array | null>((resolve, reject) => {
+      const cleanup = () => {
+        req.off('readable', readable)
+        req.off('end', end)
+        req.off('error', failed)
+        signal.removeEventListener('abort', aborted)
+      }
+      const failed = () => {
+        cleanup()
+        reject(wireError(serviceRpcFailure('cancelled', requestId)))
+      }
+      const aborted = () => {
+        cleanup()
+        reject(wireError(serviceRpcFailure(abortCode(signal), requestId)))
+      }
+      const end = () => {
+        cleanup()
+        resolve(null)
+      }
+      const readable = () => {
+        if (signal.aborted) return aborted()
+        const bytes = req.read() as Buffer | null
+        if (bytes !== null) {
+          cleanup()
+          resolve(bytes)
+        } else if (req.readableEnded) end()
+        else if (req.destroyed) failed()
+      }
+      req.on('readable', readable)
+      req.once('end', end)
+      req.once('error', failed)
+      signal.addEventListener('abort', aborted, { once: true })
+      readable()
+    })
+    if (chunk === null) return
+    yield chunk
+  }
 }
 
 /** @experimental Serve Connect and native gRPC without changing the regular ketjs listener. */
@@ -88,8 +160,10 @@ export function createServiceRpcConnect(
   const entries = compileServiceRpcProtobuf(dispatcher.contracts, bindings)
   const { maxBodyBytes, maxInFlight, maxTimeoutMs } = dispatcher.limits
   let inFlight = 0
-  const saturatedRequests = new WeakSet<object>()
-  const handler = connectNodeAdapter({
+  // The serializers also accept a decoder, but the router types only expose
+  // the underlying Protobuf JSON options. Use the same fatal UTF-8 as HTTP/JSON.
+  const jsonOptions = { ignoreUnknownFields: false, textDecoder: new TextDecoder('utf-8', { fatal: true }) }
+  const router = createConnectRouter({
     grpc: true,
     grpcWeb: false,
     connect: true,
@@ -98,18 +172,7 @@ export function createServiceRpcConnect(
     maxTimeoutMs,
     requireConnectProtocolHeader: true,
     binaryOptions: { readUnknownFields: true },
-    jsonOptions: { ignoreUnknownFields: false },
-    contextValues(req) {
-      const seen = new Set<string>()
-      let duplicate = false
-      for (let i = 0; i < req.rawHeaders.length; i += 2) {
-        const name = req.rawHeaders[i]!.toLowerCase()
-        if (!singleHeaders.has(name)) continue
-        if (seen.has(name)) duplicate = true
-        seen.add(name)
-      }
-      return createContextValues().set(metadata, { duplicate, saturated: saturatedRequests.has(req) })
-    },
+    jsonOptions,
     requestGate(context) {
       const headers = context.requestHeader
       const correlation = headers.get('x-ket-correlation-id')
@@ -122,65 +185,75 @@ export function createServiceRpcConnect(
       if (state.saturated) return fail('resource_exhausted')
       const credential = /^Bearer (.+)$/i.exec(headers.get('authorization') ?? '')?.[1]
       if (!validServiceRpcCredential(credential)) return fail('unauthenticated')
-      if (context.signal.aborted) return fail(abortCode(context))
-      const remaining = Math.min(maxTimeoutMs, context.timeoutMs() ?? Infinity)
+      if (context.signal.aborted) return fail(abortCode(context.signal))
+      const wireRemaining = context.timeoutMs()
+      const remaining = Math.min(maxTimeoutMs, wireRemaining ?? Infinity)
       if (remaining <= 0) return fail('deadline_exceeded')
       context.values.set(normalized, { requestId, credential, deadlineAt: Date.now() + remaining })
-      context.responseHeader.set('x-ket-correlation-id', requestId)
-    },
-    routes(router) {
-      for (const { method, name, version, decode, encode } of entries) {
-        router.rpc(method, async (request, context) => {
-          const values = context.values.get(normalized)
-          if (!values) throw new ConnectError('The operation failed', Code.Internal)
-          const { requestId, credential, deadlineAt } = values
-          let input: unknown
-          try {
-            input = decode(request)
-          } catch {
-            throw wireError(serviceRpcFailure('invalid_argument', requestId))
-          }
-          const result = await dispatcher.dispatch({
-            name,
-            version,
-            input,
-            credential,
-            deadlineAt,
-            correlationId: requestId,
-            idempotencyKey: context.requestHeader.get('idempotency-key') ?? undefined,
-            traceparent: context.requestHeader.get('traceparent') ?? undefined,
-            signal: context.signal,
-          })
-          if (!result.ok) {
-            if (result.error.code === 'cancelled' && abortCode(context) === 'deadline_exceeded')
-              throw wireError(serviceRpcFailure('deadline_exceeded', requestId))
-            throw wireError(result)
-          }
-          try {
-            return encode(result.value)
-          } catch {
-            throw wireError(serviceRpcFailure('internal', requestId))
-          }
-        })
+      state.upload = {
+        signal:
+          wireRemaining === undefined
+            ? AbortSignal.any([context.signal, AbortSignal.timeout(remaining)])
+            : context.signal,
+        requestId,
       }
     },
   })
-  const paths = new Set(entries.map(({ path }) => path))
+  for (const { method, name, version, decode, encode } of entries) {
+    router.rpc(method, async (request, context) => {
+      const values = context.values.get(normalized)
+      if (!values) throw new ConnectError('The operation failed', Code.Internal)
+      const { requestId, credential, deadlineAt } = values
+      let input: unknown
+      try {
+        input = decode(request)
+      } catch {
+        throw wireError(serviceRpcFailure('invalid_argument', requestId))
+      }
+      if (Date.now() >= deadlineAt) throw wireError(serviceRpcFailure('deadline_exceeded', requestId))
+      if (context.signal.aborted) throw wireError(serviceRpcFailure(abortCode(context.signal), requestId))
+      const result = await dispatcher.dispatch({
+        name,
+        version,
+        input,
+        credential,
+        deadlineAt,
+        correlationId: requestId,
+        idempotencyKey: context.requestHeader.get('idempotency-key') ?? undefined,
+        traceparent: context.requestHeader.get('traceparent') ?? undefined,
+        signal: context.signal,
+      })
+      if (!result.ok) {
+        if (result.error.code === 'cancelled' && abortCode(context.signal) === 'deadline_exceeded')
+          throw wireError(serviceRpcFailure('deadline_exceeded', requestId))
+        throw wireError(result)
+      }
+      try {
+        const output = encode(result.value)
+        context.responseHeader.set('x-ket-correlation-id', requestId)
+        return output
+      } catch {
+        throw wireError(serviceRpcFailure('internal', requestId))
+      }
+    })
+  }
+  const paths = new Map(router.handlers.map((handler) => [handler.requestPath, handler]))
   return (req, res) => {
     res.setHeader('cache-control', 'no-store')
     const reply = (code: number) => {
       res.statusCode = code
       res.end()
     }
-    if (!req.url || !paths.has(req.url)) return reply(404)
+    const handler = req.url && paths.get(req.url)
+    if (!handler) return reply(404)
     if (req.method !== 'POST') {
       res.setHeader('allow', 'POST')
       return reply(405)
     }
     if (req.httpVersionMajor !== 2 && /^application\/grpc(?:\+|;|$)/i.test(req.headers['content-type'] ?? ''))
       return reply(415)
-    if (inFlight >= maxInFlight) saturatedRequests.add(req)
-    else {
+    const state = { duplicate: hasDuplicateHeaders(req), saturated: inFlight >= maxInFlight }
+    if (!state.saturated) {
       inFlight++
       const release = () => {
         res.off('finish', release)
@@ -191,7 +264,24 @@ export function createServiceRpcConnect(
       res.once('close', release)
     }
     try {
-      handler(req, res)
+      const values = createContextValues().set(metadata, state)
+      const call = universalRequestFromNodeRequest(req, res, undefined, values)
+      call.body = readUpload(req, state)
+      void handler(call)
+        .then((output) => {
+          // The Node writer otherwise drains unread HTTP/1 bodies before it
+          // replies. Close this connection instead of waiting past a deadline.
+          if (req.httpVersionMajor === 1 && !req.complete) {
+            output.header ??= new Headers()
+            output.header.set('connection', 'close')
+          }
+          return universalResponseToNodeResponse(output, res)
+        })
+        .catch(() => {
+          if (res.destroyed || res.writableEnded) return
+          if (res.headersSent) res.end()
+          else reply(500)
+        })
     } catch {
       // For example, a malformed HTTP authority can fail before Connect has a
       // request context. Do not expose the raw parser exception on the wire.

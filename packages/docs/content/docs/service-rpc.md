@@ -229,7 +229,8 @@ export async function close() {
 
 The compiler rejects duplicate operations and method paths, streaming, version and cardinality
 mismatches, implicit scalar presence, and missing or unmapped fields. Binary and ProtoJSON request
-fields that the bound schema does not recognize are rejected. Use these mappings for each member.
+fields that the bound schema does not recognize are rejected. ProtoJSON rejects invalid UTF-8
+instead of replacing malformed bytes. Use these mappings for each member.
 
 | Operation shape | Protobuf shape |
 | --- | --- |
@@ -238,7 +239,7 @@ fields that the bound schema does not recognize are rejected. Use these mappings
 | `bool`, `float` | `optional bool`, `optional double`. Non-finite doubles fail shared validation. |
 | `int` | `optional int64`, `sint64`, or `sfixed64`. Bigints outside the JS safe integer range are rejected, never rounded. |
 | `json` | `optional string` containing JSON text. Input must decode to an object or list. Encode precision-sensitive values inside JSON as strings. |
-| Nullable operation field `T?` | Singular wrapper message with one `oneof` containing a value and `google.protobuf.NullValue`. Absent wrapper means omit, null case means explicit null, and an empty wrapper is invalid. |
+| Nullable operation field `T?` | Singular wrapper message with one `oneof` containing a value and `google.protobuf.NullValue` at distinct field numbers. Absent wrapper means omit, null case means explicit null, and an empty wrapper is invalid. |
 | `one`, `optional`, `many`, `none` result | Row message, wrapper with one singular row field, wrapper with one repeated row field, or empty response, respectively. |
 
 Send `POST` to `/<protobuf-package>.<service>/<method>`. Connect uses unary
@@ -280,9 +281,10 @@ timeouts. The adapter applies the deployment's `maxBodyBytes` per incoming messa
 `maxInFlight` at admission, and the dispatcher still limits active operations across listeners.
 Set a proxy body limit too because a per-message limit is not a total HTTP/2 stream budget.
 Connect uses `Connect-Timeout-Ms` and gRPC uses `grpc-timeout`. Out-of-range client timeouts are
-rejected by Connect for Node. The call propagates the remaining deadline and disconnect signal
-to the dispatcher. The Node listener or ingress must bound slow request uploads, including calls
-without a wire deadline. Neither cancellation nor a transport timeout implies rollback.
+rejected by Connect for Node. The deadline also stops a pending body read and frees its admission
+slot before dispatch. Without a wire deadline, the deployment's `maxTimeoutMs` applies from
+admission. The dispatcher receives the remaining deadline and disconnect signal. Neither
+cancellation nor a transport timeout implies rollback.
 
 Withdraw the listener from readiness and stop admitting connections on shutdown. Close HTTP/2
 sessions gracefully, and close the booted deployment to stop dispatch and wait for started commands

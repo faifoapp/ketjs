@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process'
 import { once } from 'node:events'
 import { cp, mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { createServer, request } from 'node:http'
-import { createServer as createHttp2Server } from 'node:http2'
+import { connect as connectHttp2, createServer as createHttp2Server } from 'node:http2'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import test from 'node:test'
@@ -110,6 +110,22 @@ test('Experiment validates explicit descriptors before exposing any listener', a
       createServiceRpcConnect({ ...spec, bindings: [{ ...bindings[0], input: { limit: { number: 5 } } }] }),
     /wrapper/,
   )
+  const dispatcher = running.serviceRpc!
+  const list = dispatcher.contracts.find(({ name }) => name === 'items.list')!
+  assert.throws(
+    () =>
+      createServiceRpcConnect({
+        ...spec,
+        dispatcher: { ...dispatcher, contracts: [{ ...list, input: { limit: 'text?' } }] },
+        bindings: [
+          {
+            ...bindings[0],
+            input: { limit: { number: 5, nullable: { value: 9, null: 9 }, enum: { 0: 'a value' } } },
+          },
+        ],
+      }),
+    /wrapper/,
+  )
   assert.equal(
     (await fetch(`http://127.0.0.1:${running.port}${prefix}ListItems`, { method: 'POST' })).status,
     404,
@@ -192,8 +208,11 @@ test('generated Connect and independent gRPC clients share scope, projection, li
     assert.deepEqual(await nativeCall(native, 'ListItems', {}, spoofed).promise, {})
   }
   await assert.rejects(
-    client.listItems({}, { headers: bearer(tokens.denied) }),
-    connectCode(Code.PermissionDenied, 'permission_denied'),
+    client.listItems({}, { headers: { ...bearer(tokens.denied), 'x-ket-correlation-id': 'review-42' } }),
+    (error: ConnectError) => {
+      assert.equal(error.metadata.get('x-ket-correlation-id'), 'review-42')
+      return connectCode(Code.PermissionDenied, 'permission_denied')(error)
+    },
   )
   await assert.rejects(
     nativeCall(native, 'ListItems', {}, bearer(tokens.unknownTenant)).promise,
@@ -222,11 +241,29 @@ test('generated Connect and independent gRPC clients share scope, projection, li
   )
   const json = await fetch(origin + prefix + 'ListItems', {
     method: 'POST',
-    headers: { ...readHeaders, 'content-type': 'application/json', 'connect-protocol-version': '1' },
+    headers: {
+      ...readHeaders,
+      'content-type': 'application/json',
+      'connect-protocol-version': '1',
+      'x-ket-correlation-id': 'review-42',
+    },
     body: '{"limit":{"value":"1"}}',
   })
   assert.equal(json.status, 200)
+  assert.equal(json.headers.get('x-ket-correlation-id'), 'review-42')
   assert.deepEqual(await json.json(), { items: [{ id: 'one', name: 'Visible' }] })
+  const invalidUtf8 = await fetch(origin + prefix + 'CreateItem', {
+    method: 'POST',
+    headers: {
+      ...bearer(tokens.north, 'invalid-utf8'),
+      'content-type': 'application/json',
+      'connect-protocol-version': '1',
+    },
+    body: Buffer.from('{"id":"invalid-utf8","name":"Café","cost":"1"}', 'latin1'),
+  })
+  assert.equal(invalidUtf8.status, 400)
+  assert.equal((await invalidUtf8.json()).code, 'invalid_argument')
+  assert.equal(writes, 1)
   const duplicate = await new Promise<number | undefined>((resolve, reject) => {
     const duplicated = request(
       origin + prefix + 'ListItems',
@@ -317,6 +354,84 @@ test('native deadline and Connect disconnect propagate to the service auth hook'
   await cancelStarted.promise
   cancel.abort()
   await Promise.all([cancelAborted.promise, rejected])
+})
+
+test('wire deadlines interrupt partial uploads before dispatch and free the sole admission slot', async (t) => {
+  const { receiver } = rpcFixture({ serviceRpc: { maxInFlight: 1, maxTimeoutMs: 2000 } })
+  const running = await bootDeployment(receiver, { env, port: 0 })
+  const base = running.serviceRpc!
+  let dispatches = 0
+  const dispatcher = {
+    ...base,
+    dispatch: (input: Parameters<typeof base.dispatch>[0]) => {
+      dispatches++
+      return base.dispatch(input)
+    },
+  }
+  const handler = createServiceRpcConnect({ experiment: true, dispatcher, bindings })
+  const http = createServer(handler)
+  const http2 = createHttp2Server(handler)
+  const origin = `http://${await listen(http)}`
+  const session = connectHttp2(`http://${await listen(http2)}`)
+  t.after(async () => {
+    session.destroy()
+    http.closeAllConnections()
+    await Promise.all([
+      new Promise<void>((done) => http.close(() => done())),
+      new Promise<void>((done) => http2.close(() => done())),
+      running.close(),
+    ])
+  })
+
+  const headers = bearer(tokens.north)
+  const [status, body] = await new Promise<[number | undefined, string]>((resolve, reject) => {
+    const upload = request(
+      origin + prefix + 'ListItems',
+      {
+        method: 'POST',
+        headers: {
+          ...headers,
+          'connect-protocol-version': '1',
+          'connect-timeout-ms': '250',
+          'content-type': 'application/json',
+          'content-length': '2',
+        },
+      },
+      (response) => {
+        const chunks: Buffer[] = []
+        response.on('data', (bytes: Buffer) => chunks.push(bytes))
+        response.once('error', reject)
+        response.once('end', () => resolve([response.statusCode, Buffer.concat(chunks).toString('utf8')]))
+      },
+    )
+    upload.once('error', reject)
+    upload.setTimeout(1500, () => upload.destroy(new Error('Timed out waiting for the Connect response')))
+    upload.write('{')
+    // Leave advertising two bytes, with no more data and no upload EOF.
+  })
+  assert.equal(status, 504)
+  assert.equal(JSON.parse(body).code, 'deadline_exceeded')
+  assert.equal(dispatches, 0)
+
+  const client = createClient(Inventory, createConnectTransport({ baseUrl: origin, httpVersion: '1.1' }))
+  assert.equal((await client.listItems({}, { headers })).items.length, 0)
+  const stream = session.request({
+    ...headers,
+    ':path': prefix + 'ListItems',
+    ':method': 'POST',
+    'content-type': 'application/grpc',
+    'grpc-timeout': '250m',
+    te: 'trailers',
+  })
+  const trailer = once(stream, 'trailers', { signal: AbortSignal.timeout(1500) })
+  stream.resume()
+  stream.write(Buffer.from([0]))
+  // Leave the other envelope header bytes and stream EOF unsent.
+  const [trailers] = await trailer
+  assert.equal(trailers['grpc-status'], String(grpc.status.DEADLINE_EXCEEDED))
+  assert.equal(dispatches, 1)
+  assert.equal((await client.listItems({}, { headers })).items.length, 0)
+  assert.equal(dispatches, 2)
 })
 
 test('core and its HTTP/JSON receiver run with all Connect and Protobuf packages absent', async () => {

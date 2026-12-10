@@ -136,6 +136,7 @@ function compileRow(
       field.message.fields.length !== 2 ||
       !valueField?.oneof ||
       nullField?.oneof !== valueField.oneof ||
+      valueField === nullField ||
       nullField.fieldKind !== 'enum' ||
       nullField.enum.typeName !== 'google.protobuf.NullValue'
     )
