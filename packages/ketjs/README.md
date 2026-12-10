@@ -165,6 +165,14 @@ For outbound email, use `smtpTransport()` from `@ketvietlab/ketjs/smtp` in `serv
 It supports STARTTLS and implicit TLS without adding dependencies. See the
 [SMTP transport guide](../docs/content/docs/integrations.md#smtp-transport) for configuration and receipts.
 
+## Service RPC (Experiment)
+
+Service RPC is off unless a deployment explicitly publishes operations and configures service
+authentication and authorization. It uses the same function validator, projection, and transactional
+receipts as the runtime. Use `serviceRpcContracts`, `serviceRpcContractSource`, and the server-side
+`createServiceRpcClient` as described in the [Service RPC guide](../docs/content/docs/service-rpc.md).
+The experimental APIs and wire format are not stable.
+
 ## Generate API contracts
 
 `ket openapi --deployment NAME --out openapi/NAME.json` generates an OpenAPI 3.1 document from the compiled

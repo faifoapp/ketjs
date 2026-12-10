@@ -115,6 +115,7 @@ Run durable work outside the request, connect storage and transports, and record
 1. [Durable jobs and workers](/docs/jobs/)
 2. [Storage, transport, and streams](/docs/integrations/)
 3. [Operational logging](/docs/logging/)
+4. [Service RPC (Experiment)](/docs/service-rpc/)
 
 </section>
 

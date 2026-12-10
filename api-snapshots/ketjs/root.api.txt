@@ -72,6 +72,7 @@ export type BootedDeployment = {
     adapter: Adapter | null;
     tenants: Tenants;
     config: RuntimeConfig;
+    serviceRpc?: ServiceRpcDispatcher;
     streams: Streams;
     logger: Logger;
     port: number;
@@ -424,6 +425,7 @@ export type DeploymentSpec = {
         roleTemplates?: Record<string, RoleTemplateDef>;
     };
     serve?: ServeSpec;
+    serviceRpc?: ServiceRpcSpec;
     worker?: WorkerSpec;
     navigation?: NavigationSpec;
 };
@@ -2624,6 +2626,112 @@ export type ServeSpec = {
     defaults?: RuntimeDefaults;
 };
 
+## ServiceRpcBinding (type, experimental)
+export type ServiceRpcBinding = Readonly<{
+    name: string;
+    version: number;
+    fn: string;
+    kind: 'query' | 'command';
+}>;
+
+## ServiceRpcCallOptions (type, experimental)
+export type ServiceRpcCallOptions = Readonly<{
+    idempotencyKey?: string;
+    deadlineAt?: number;
+    correlationId?: string;
+    traceparent?: string;
+    signal?: AbortSignal;
+}>;
+
+## ServiceRpcClient (type, experimental)
+export type ServiceRpcClient<Operations extends OperationsShape<Operations>> = Readonly<{
+    call<Key extends Extract<keyof Operations, string>>(service: string, operation: Key, input: Operations[Key]['input'], ...options: CallOptions<Operations[Key]['kind']>): Promise<{
+        ok: true;
+        value: Operations[Key]['output'];
+    } | ServiceRpcFailure>;
+}>;
+
+## ServiceRpcCode (type, experimental)
+export type ServiceRpcCode = keyof typeof SERVICE_RPC_MESSAGES;
+
+## ServiceRpcContract (type, experimental)
+export type ServiceRpcContract = Readonly<{
+    name: string;
+    version: number;
+    kind: ServiceRpcBinding['kind'];
+    input: Readonly<Record<string, string>>;
+    output: Readonly<Record<string, string>>;
+    returns: FnReturns;
+}>;
+
+## ServiceRpcDispatcher (type, experimental)
+export type ServiceRpcDispatcher = Readonly<{
+    contracts: readonly ServiceRpcContract[];
+    dispatch(request: ServiceRpcRequest): Promise<ServiceRpcResult>;
+}>;
+
+## ServiceRpcFailure (type, experimental)
+export type ServiceRpcFailure = Readonly<{
+    ok: false;
+    error: Readonly<{
+        code: ServiceRpcCode;
+        message: string;
+        requestId: string;
+    }>;
+}>;
+
+## ServiceRpcGrant (type, experimental)
+export type ServiceRpcGrant = Readonly<{
+    tenant: string | null;
+    company: string | null;
+    branch?: string | null;
+    allow: readonly string[];
+}>;
+
+## ServiceRpcIdentity (type, experimental)
+export type ServiceRpcIdentity = Readonly<{
+    id: string;
+}>;
+
+## ServiceRpcRemote (type, experimental)
+export type ServiceRpcRemote = Readonly<{
+    url: string | URL;
+    credential: string | ((signal: AbortSignal) => string | Promise<string>);
+    allowInsecureHttp?: true;
+    timeoutMs?: number;
+    maxResponseBytes?: number;
+}>;
+
+## ServiceRpcRequest (type, experimental)
+export type ServiceRpcRequest = Readonly<{
+    name: string;
+    version: number;
+    credential: string | null;
+    input: unknown;
+    idempotencyKey?: string;
+    correlationId?: string;
+    traceparent?: string;
+    deadlineAt?: number;
+    signal?: AbortSignal;
+}>;
+
+## ServiceRpcResult (type, experimental)
+export type ServiceRpcResult = Readonly<{
+    ok: true;
+    value: unknown;
+}> | ServiceRpcFailure;
+
+## ServiceRpcSpec (type, experimental)
+export type ServiceRpcSpec = Readonly<{
+    experiment: true;
+    operations: readonly ServiceRpcBinding[];
+    authenticate: (credential: string, signal: AbortSignal) => ServiceRpcIdentity | null | Promise<ServiceRpcIdentity | null>;
+    authorize: (identity: ServiceRpcIdentity, operation: Pick<ServiceRpcContract, 'name' | 'version'>, signal: AbortSignal) => ServiceRpcGrant | null | Promise<ServiceRpcGrant | null>;
+    maxInFlight?: number;
+    maxTimeoutMs?: number;
+    maxBodyBytes?: number;
+}>;
+
 ## SessionContext (type)
 export type SessionContext = Pick<SessionRecord, 'companies' | 'company' | 'branches' | 'branch' | 'securityVersion'>;
 
@@ -3241,6 +3349,9 @@ export declare function createQueue(adapter: Adapter, options?: {
 ## createRoot (value)
 export declare function createRoot(host: Host, container: HostNode): Root;
 
+## createServiceRpcClient (value, experimental)
+export declare function createServiceRpcClient<Operations extends OperationsShape<Operations>>(services: Readonly<Record<string, ServiceRpcRemote>>): ServiceRpcClient<Operations>;
+
 ## createSessions (value)
 export declare function createSessions(o?: SessionOptions): Promise<Sessions>;
 
@@ -3806,6 +3917,15 @@ export declare function serveDeployment(spec: DeploymentSpec, o?: BootDeployment
 ## serveWorker (value)
 export declare function serveWorker(spec: DeploymentSpec, options?: Parameters<typeof bootWorker>[1]): Promise<BootedWorker>;
 
+## serviceRpcContractSource (value, experimental)
+export declare function serviceRpcContractSource(contracts: readonly ServiceRpcContract[]): string;
+
+## serviceRpcContracts (value, experimental)
+export declare function serviceRpcContracts(spec: {
+    name: string;
+    serviceRpc?: ServiceRpcSpec;
+}, manifest: Manifest): readonly ServiceRpcContract[];
+
 ## sha256 (value)
 const sha256: (value: string | Uint8Array) => string;
 
@@ -4225,6 +4345,37 @@ type RuntimeOptions = {
     port?: number;
     role?: LogProcess;
     openLog?: OpenLog;
+};
+
+### packages/ketjs/dist/server/service-rpc-client.d.ts — CallOptions
+type CallOptions<Kind> = Kind extends 'command' ? [options: ServiceRpcCallOptions & {
+    idempotencyKey: string;
+}] : [options?: Omit<ServiceRpcCallOptions, 'idempotencyKey'>];
+
+### packages/ketjs/dist/server/service-rpc-client.d.ts — OperationsShape
+type OperationsShape<Operations> = {
+    [Key in keyof Operations]: {
+        kind: 'query' | 'command';
+        input: Record<string, unknown>;
+        output: unknown;
+    };
+};
+
+### packages/ketjs/dist/server/service-rpc.d.ts — SERVICE_RPC_MESSAGES
+const SERVICE_RPC_MESSAGES: {
+    readonly unauthenticated: 'Service credentials are required or invalid';
+    readonly permission_denied: 'This service cannot call that operation';
+    readonly invalid_argument: 'Request does not match the operation contract';
+    readonly method_not_allowed: 'Use POST for this operation';
+    readonly unsupported_media_type: 'Use application/json without content encoding';
+    readonly payload_too_large: 'Request body exceeds the configured limit';
+    readonly resource_exhausted: 'Service RPC has reached its concurrency limit';
+    readonly idempotency_conflict: 'This idempotency key was used with different input';
+    readonly idempotency_in_flight: 'A command with this idempotency key is still running';
+    readonly deadline_exceeded: 'The call deadline was exceeded';
+    readonly cancelled: 'The call was cancelled';
+    readonly unavailable: 'Service RPC is not accepting calls';
+    readonly internal: 'The operation failed';
 };
 
 ### packages/ketjs/dist/server/stream.d.ts — Chunk

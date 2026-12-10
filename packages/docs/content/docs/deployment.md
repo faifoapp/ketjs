@@ -341,6 +341,10 @@ Configure the platform termination grace period longer than both `serve.shutdown
 deployment worker's `shutdownGraceMs`, or the process is killed before its records of the shutdown are
 written.
 
+For deployments that opt in to [Service RPC (Experiment)](/docs/service-rpc/#operate-the-receiver),
+shutdown also stops new RPC dispatches. A command that has already started retains its datastore
+lease until it finishes even if the HTTP socket closes.
+
 ## Rollback strategy
 
 Code rollback is safe only while the previous release understands the current schema and durable payloads.

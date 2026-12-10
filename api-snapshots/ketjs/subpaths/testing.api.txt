@@ -484,6 +484,48 @@ export type MenuNode = {
 ### packages/ketjs/dist/kernel/routes.d.ts — RouteParams
 export type RouteParams = Readonly<Record<string, string>>;
 
+### packages/ketjs/dist/kernel/service-rpc.d.ts — ServiceRpcBinding
+export type ServiceRpcBinding = Readonly<{
+    name: string;
+    version: number;
+    fn: string;
+    kind: 'query' | 'command';
+}>;
+
+### packages/ketjs/dist/kernel/service-rpc.d.ts — ServiceRpcContract
+export type ServiceRpcContract = Readonly<{
+    name: string;
+    version: number;
+    kind: ServiceRpcBinding['kind'];
+    input: Readonly<Record<string, string>>;
+    output: Readonly<Record<string, string>>;
+    returns: FnReturns;
+}>;
+
+### packages/ketjs/dist/kernel/service-rpc.d.ts — ServiceRpcGrant
+export type ServiceRpcGrant = Readonly<{
+    tenant: string | null;
+    company: string | null;
+    branch?: string | null;
+    allow: readonly string[];
+}>;
+
+### packages/ketjs/dist/kernel/service-rpc.d.ts — ServiceRpcIdentity
+export type ServiceRpcIdentity = Readonly<{
+    id: string;
+}>;
+
+### packages/ketjs/dist/kernel/service-rpc.d.ts — ServiceRpcSpec
+export type ServiceRpcSpec = Readonly<{
+    experiment: true;
+    operations: readonly ServiceRpcBinding[];
+    authenticate: (credential: string, signal: AbortSignal) => ServiceRpcIdentity | null | Promise<ServiceRpcIdentity | null>;
+    authorize: (identity: ServiceRpcIdentity, operation: Pick<ServiceRpcContract, 'name' | 'version'>, signal: AbortSignal) => ServiceRpcGrant | null | Promise<ServiceRpcGrant | null>;
+    maxInFlight?: number;
+    maxTimeoutMs?: number;
+    maxBodyBytes?: number;
+}>;
+
 ### packages/ketjs/dist/kernel/workspace.d.ts — DeploymentSpec
 export type DeploymentSpec = {
     name: string;
@@ -503,6 +545,7 @@ export type DeploymentSpec = {
         roleTemplates?: Record<string, RoleTemplateDef>;
     };
     serve?: ServeSpec;
+    serviceRpc?: ServiceRpcSpec;
     worker?: WorkerSpec;
     navigation?: NavigationSpec;
 };
@@ -542,6 +585,7 @@ export type BootedDeployment = {
     adapter: Adapter | null;
     tenants: Tenants;
     config: RuntimeConfig;
+    serviceRpc?: ServiceRpcDispatcher;
     streams: Streams;
     logger: Logger;
     port: number;
@@ -926,6 +970,61 @@ export type SequenceOptions = {
     start?: number;
     shared?: boolean;
 };
+
+### packages/ketjs/dist/server/service-rpc.d.ts — SERVICE_RPC_MESSAGES
+const SERVICE_RPC_MESSAGES: {
+    readonly unauthenticated: 'Service credentials are required or invalid';
+    readonly permission_denied: 'This service cannot call that operation';
+    readonly invalid_argument: 'Request does not match the operation contract';
+    readonly method_not_allowed: 'Use POST for this operation';
+    readonly unsupported_media_type: 'Use application/json without content encoding';
+    readonly payload_too_large: 'Request body exceeds the configured limit';
+    readonly resource_exhausted: 'Service RPC has reached its concurrency limit';
+    readonly idempotency_conflict: 'This idempotency key was used with different input';
+    readonly idempotency_in_flight: 'A command with this idempotency key is still running';
+    readonly deadline_exceeded: 'The call deadline was exceeded';
+    readonly cancelled: 'The call was cancelled';
+    readonly unavailable: 'Service RPC is not accepting calls';
+    readonly internal: 'The operation failed';
+};
+
+### packages/ketjs/dist/server/service-rpc.d.ts — ServiceRpcCode
+export type ServiceRpcCode = keyof typeof SERVICE_RPC_MESSAGES;
+
+### packages/ketjs/dist/server/service-rpc.d.ts — ServiceRpcDispatcher
+export type ServiceRpcDispatcher = Readonly<{
+    contracts: readonly ServiceRpcContract[];
+    dispatch(request: ServiceRpcRequest): Promise<ServiceRpcResult>;
+}>;
+
+### packages/ketjs/dist/server/service-rpc.d.ts — ServiceRpcFailure
+export type ServiceRpcFailure = Readonly<{
+    ok: false;
+    error: Readonly<{
+        code: ServiceRpcCode;
+        message: string;
+        requestId: string;
+    }>;
+}>;
+
+### packages/ketjs/dist/server/service-rpc.d.ts — ServiceRpcRequest
+export type ServiceRpcRequest = Readonly<{
+    name: string;
+    version: number;
+    credential: string | null;
+    input: unknown;
+    idempotencyKey?: string;
+    correlationId?: string;
+    traceparent?: string;
+    deadlineAt?: number;
+    signal?: AbortSignal;
+}>;
+
+### packages/ketjs/dist/server/service-rpc.d.ts — ServiceRpcResult
+export type ServiceRpcResult = Readonly<{
+    ok: true;
+    value: unknown;
+}> | ServiceRpcFailure;
 
 ### packages/ketjs/dist/server/session.d.ts — SessionOptions
 export type SessionOptions = {

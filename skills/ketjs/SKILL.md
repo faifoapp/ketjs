@@ -81,6 +81,12 @@ the optional `serve.readiness` check and shutdown behavior.
 `/_ket/agent` and `/_ket/manifest` are available only with `KET_DEV=1`. Production `/_ket/health`
 returns only `{ "ok": true }`. Use `ket agent` and `ket manifest` to inspect the workspace in any mode.
 
+For **Service RPC (Experiment)**, enable it on the receiver only when the deployment needs a
+service-to-service surface. Publish versioned operations, verify credentials before picking a tenant
+and company, generate the caller types, and keep origins and credentials in server configuration.
+Use the same idempotency key on explicit command retries. A deadline does not prove rollback.
+See `service-rpc.md` for the wire and lifecycle contract.
+
 For `ket new` containers, follow **Containerize a scaffolded application** in `deployment.md`.
 Build one image from the npm lockfile for both roles. The generated image defaults to `serve` and
 sets `HOST=0.0.0.0`. Override the command for `worker` and disable the HTTP readiness check.
