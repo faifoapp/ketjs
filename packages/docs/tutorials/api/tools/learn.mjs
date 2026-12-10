@@ -45,7 +45,7 @@ const fingerprint = () => {
 try {
   if (command === 'help') {
     console.log(
-      'KetJS learning lab · ' +
+      'ketjs learning lab · ' +
         frameworkVersion +
         ' preview\n\nCommands:\n  doctor                 Check Node, SQLite and local dependencies\n  list                   List lessons and their execution environment\n  lesson <slug>          Read a bundled lesson\n  check <api|isolation|jobs>  Build and run one behavioral checkpoint\n  status                 Show checkpoint results and detect changed source\n  serve                  Start the local development API at 127.0.0.1:3711\n  worker                 Run the learning queue against the same lab database\n\nRun with: npm run learn -- <command>\nLessons without an automated checkpoint have a manual acceptance checklist.\nThe dev identity is for local learning; this lab is not a production auth setup.',
     )
@@ -65,7 +65,7 @@ try {
       db.close()
     }
     console.log(
-      `Ready: Node ${process.versions.node}, native SQLite, local KetJS dependencies.\nProject: ${root}`,
+      `Ready: Node ${process.versions.node}, native SQLite, local ketjs dependencies.\nProject: ${root}`,
     )
   } else if (command === 'list') {
     for (const lesson of course)

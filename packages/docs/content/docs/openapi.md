@@ -1,21 +1,21 @@
 ---
 title: HTTP contracts and OpenAPI
-description: Publish server functions as HTTP operations, record transport-neutral HTTP contracts in the KetJS manifest, and generate deployment-specific OpenAPI documents.
+description: Publish server functions as HTTP operations, record transport-neutral HTTP contracts in the ketjs manifest, and generate deployment-specific OpenAPI documents.
 group: Request execution
 order: 6
 ---
 
-KetJS owns the contract substrate, not a product API. A module route can carry machine-readable HTTP metadata,
+ketjs owns the contract substrate, not a product API. A module route can carry machine-readable HTTP metadata,
 either derived from a server function by `httpRoutes()` or written by hand; composition validates it and preserves
 it in the deployment manifest. An application or facade can then generate OpenAPI from the routes that actually
 shipped.
 
-KetJS does not choose a public API prefix, authentication scheme, documentation UI, or `/openapi.json` endpoint.
+ketjs does not choose a public API prefix, authentication scheme, documentation UI, or `/openapi.json` endpoint.
 Those are application decisions. This separation lets the same framework support a storefront API, an internal
 service API, or no public HTTP API at all.
 
 Use [Spec](/spec/) to render an exported document as a static API reference and request console.
-The current KetJS {{VERSION}} release scaffolds the exporter and Spec build commands in new applications.
+The current ketjs {{VERSION}} release scaffolds the exporter and Spec build commands in new applications.
 
 ## Function bindings
 
@@ -534,7 +534,7 @@ This runs the project's OpenAPI generator, then builds the reference in `.ket/ap
 with your static host. Its try-it console uses the document's `servers`; without a server it uses the page's
 origin. Generate the public server address before hosting documentation on a different origin.
 
-The application owns the document and hosting. KetJS does not mount a documentation route or require Spec at
+The application owns the document and hosting. ketjs does not mount a documentation route or require Spec at
 runtime; another OpenAPI renderer can consume the same file.
 
 ## Generic function transport is separate

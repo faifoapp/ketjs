@@ -1,11 +1,11 @@
 ---
 title: Modules and manifest
-description: Build composable KetJS modules and understand the immutable manifest derived from a deployment.
+description: Build composable ketjs modules and understand the immutable manifest derived from a deployment.
 group: Application composition
 order: 1
 ---
 
-A module is KetJS's unit of ownership and composition. It declares a capability's data, operations,
+A module is ketjs's unit of ownership and composition. It declares a capability's data, operations,
 presentation contracts, background work, assets, and messages in one object. `defineModule()` has no
 side effects; a `DeploymentSpec` explicitly selects which modules exist in a running system.
 
@@ -52,11 +52,11 @@ Local keys are qualified during composition. `Warehouse` becomes `inventory.Ware
 | Printable documents | `reports` |
 | Static resources | `assets`, `styles` |
 
-Unknown keys fail with `E_MODULE_UNKNOWN_KEY`. Module names must be snake_case and stable. KetJS has
+Unknown keys fail with `E_MODULE_UNKNOWN_KEY`. Module names must be snake_case and stable. ketjs has
 no module install state, module group catalogue, or runtime enable/disable lifecycle.
 
 String entries in `styles` resolve inside the module's `assets` directory. A module consuming a
-stylesheet owned by another installed package passes the resolved file URL instead; KetJS serves
+stylesheet owned by another installed package passes the resolved file URL instead; ketjs serves
 that package directory directly, so relative CSS imports continue to work and the consumer does not
 keep a copied bundle. In this example, `@your-org/design-system` stands for the installed package
 that owns the stylesheet:

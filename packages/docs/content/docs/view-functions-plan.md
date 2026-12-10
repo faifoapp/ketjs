@@ -1,6 +1,6 @@
 ---
 title: 'Plan: calling functions from Mirror'
-description: Proposal for a browser client that calls KetJS server functions through Mirror, with types, parsers and cache tags generated from the manifest.
+description: Proposal for a browser client that calls ketjs server functions through Mirror, with types, parsers and cache tags generated from the manifest.
 group: Project evolution
 order: 8
 ---
@@ -11,7 +11,7 @@ in the current release.
 
 ## Goal
 
-An island that reads or writes through a KetJS function today writes its own `fetch()` and its own
+An island that reads or writes through a ketjs function today writes its own `fetch()` and its own
 parser:
 
 ```ts
@@ -93,7 +93,7 @@ flowchart TD
   G --> D["ket.client.ts<br/>descriptors + types"]
   D --> R["ketjs-view/fn"]
   R --> MI["Mirror read / write"]
-  R -->|"POST /_ket/fn"| S["KetJS server"]
+  R -->|"POST /_ket/fn"| S["ketjs server"]
 ```
 
 - **`ket client`** reads the composed manifest and writes one TypeScript file of function descriptors. A
@@ -231,7 +231,7 @@ the client calls an `onSkew` callback once. It never reloads the page on its own
 
 ## Prior art
 
-- **tRPC** shares types by importing the server router's type. KetJS functions are declared in a field DSL with
+- **tRPC** shares types by importing the server router's type. ketjs functions are declared in a field DSL with
   no type inference, and the browser package cannot see server code.
 - **OpenAPI generators** produce types and fetchers for bindings, but know nothing of Mirror, effects or kind.
 - **TanStack Query key factories** organize keys by hand. Here the key and its tags come from the descriptor.

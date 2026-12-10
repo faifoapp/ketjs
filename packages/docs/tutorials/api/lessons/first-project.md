@@ -7,7 +7,7 @@ lab: "Terminal + browser"
 order: 2
 ---
 
-Before you start: complete [Choose your route through KetJS](/learn/orientation/), or make sure you can pass its checkpoint.
+Before you start: complete [Choose your route through ketjs](/learn/orientation/), or make sure you can pass its checkpoint.
 
 ## Create the project
 
@@ -37,7 +37,7 @@ Open `package.json`: the standalone project depends on View and View Tools. It d
 
 ## Make the first change
 
-Change the homepage heading to “My KetJS learning journal.” Save and verify that the browser updates. Then change `head.title`; inspect the browser tab separately. Visible headings and document titles have different owners.
+Change the homepage heading to “My ketjs learning journal.” Save and verify that the browser updates. Then change `head.title`; inspect the browser tab separately. Visible headings and document titles have different owners.
 
 ## Check and build
 

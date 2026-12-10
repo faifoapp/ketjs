@@ -8,10 +8,10 @@ import { frameworkVersion } from '../site/release.ts'
 const markdown = (body) => `---\ntitle: A guide\ndescription: A useful guide\n---\n${body}`
 test('VERSION expands metadata, code and release links before Markdown parsing', () => {
   const page = parseContent(
-    `---\ntitle: KetJS {{VERSION}}\ndescription: Install {{VERSION}}\n---\n## Current {{VERSION}}\n\n[Release](https://github.com/faifoapp/ketjs/releases/tag/v{{VERSION}})\n\n\`\`\`bash\n# Run from: projects\nnpx @faifoapp/ketjs@{{VERSION}} new demo\n\`\`\``,
+    `---\ntitle: ketjs {{VERSION}}\ndescription: Install {{VERSION}}\n---\n## Current {{VERSION}}\n\n[Release](https://github.com/faifoapp/ketjs/releases/tag/v{{VERSION}})\n\n\`\`\`bash\n# Run from: projects\nnpx @faifoapp/ketjs@{{VERSION}} new demo\n\`\`\``,
     { slug: 'release' },
   )
-  assert.equal(page.title, `KetJS ${frameworkVersion}`)
+  assert.equal(page.title, `ketjs ${frameworkVersion}`)
   assert.equal(page.description, `Install ${frameworkVersion}`)
   assert.ok(page.html.includes(`/tag/v${frameworkVersion}`))
   assert.ok(page.text.includes(`@faifoapp/ketjs@${frameworkVersion}`))

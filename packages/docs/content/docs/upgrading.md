@@ -1,20 +1,20 @@
 ---
-title: Upgrading KetJS
-description: Audit compatibility, physical schemas, queries, and tenant sessions before changing a KetJS version.
+title: Upgrading ketjs
+description: Audit compatibility, physical schemas, queries, and tenant sessions before changing a ketjs version.
 group: Project evolution
 order: 2
 ---
 
-Treat a KetJS version change as an application and datastore upgrade. Pin an exact released version or
+Treat a ketjs version change as an application and datastore upgrade. Pin an exact released version or
 commit, read the changed contracts, and rehearse the deployment against a recent production copy before
 moving the application lock. Include the [persisted format contracts](#persisted-format-contracts) in the rehearsal.
 
 ## Current package line
 
-The current coordinated release is `{{VERSION}}`. Use the same exact version for the KetJS packages your
+The current coordinated release is `{{VERSION}}`. Use the same exact version for the ketjs packages your
 application needs. KetSuite and its design system have their own release process.
 
-KetJS `{{VERSION}}` requires Node.js 24.22.3 or later on 24.x, or 26.13.1 or later.
+ketjs `{{VERSION}}` requires Node.js 24.22.3 or later on 24.x, or 26.13.1 or later.
 Update development, CI and production images before upgrading. See [Changes in 1.0](#changes-in-1-0)
 for the affected contracts, or [Changes in 0.9.0](#changes-in-0-9-0) for the previous line.
 
@@ -85,7 +85,7 @@ Use this checklist when upgrading from 0.9.0 to the 1.0 release candidate.
 | [Persisted formats](#persisted-format-contracts) | The contract records migration metadata, signed sessions, jobs, idempotency records and stream cursors from 0.9.0. The upgrade test exercises datastore reuse on SQLite and PostgreSQL. | Rehearse on a staging copy, keep the session signing secret and tenant binding, and use framework APIs to access these records. |
 | [Support policy](/docs/support-policy/) | The stable 1.x line follows SemVer, with a documented migration path and at least one minor release for deprecations. The support matrix covers Node.js 24 and 26, Linux for production, macOS for development, and PostgreSQL 17. The policy also defines when Node.js security fixes can raise the minimum patch version. | Check the runtime matrix and deprecation guidance before upgrading your application and deployment images. |
 | [HTTP listener](/docs/deployment/#run-separate-roles) | `ket serve` binds to `127.0.0.1` by default. | Set `HOST=0.0.0.0` in containers or pods that must accept traffic from outside their network namespace. |
-| [HTTP headers](/docs/deployment/#http-security-headers) and [CORS](/docs/http/#cross-origin-browser-access) | KetJS denies framing by default, sends HSTS for HTTPS, and applies a nonce-based CSP and `Cache-Control: no-store` to markup with KetJS-managed CSP. CORS is opt-in per route or HTTP binding group. | Add the nonce to application-authored scripts, configure a framing policy where necessary, list trusted TLS proxies if KetJS handles HSTS behind them, and declare the origins allowed on each cross-origin route. |
+| [HTTP headers](/docs/deployment/#http-security-headers) and [CORS](/docs/http/#cross-origin-browser-access) | ketjs denies framing by default, sends HSTS for HTTPS, and applies a nonce-based CSP and `Cache-Control: no-store` to markup with ketjs-managed CSP. CORS is opt-in per route or HTTP binding group. | Add the nonce to application-authored scripts, configure a framing policy where necessary, list trusted TLS proxies if ketjs handles HSTS behind them, and declare the origins allowed on each cross-origin route. |
 | [Liveness and readiness](/docs/deployment/#health-and-graceful-shutdown) | `/_ket/health/live` checks whether the process answers HTTP. `/_ket/health/ready` checks boot and readiness and returns 503 when a readiness check fails or shutdown begins. | Point platform probes at the matching endpoint and configure a readiness check if the deployment needs to verify a shared dependency. |
 | [Framework diagnostics](/docs/http/#framework-diagnostics) | `/_ket/agent` and `/_ket/manifest` require `KET_DEV=1` and return 404 in production. Production `/_ket/health` returns only `{ "ok": true }`. | Use `ket agent` and `ket manifest` for inspection and switch platform probes to the live and ready endpoints. Remove dependencies on the old production health response fields. |
 | [Lifecycle tracing](/docs/logging/#lifecycle-tracing) | Node.js diagnostics channels cover requests, functions, queries and job attempts. Queue schema setup adds nullable `ket_job.traceparent` on SQLite and PostgreSQL and preserves existing rows. Workers restore the stored W3C trace context across attempts. | Review the queue schema change before deploying HTTP and worker roles together. Subscribe to the lifecycle channels if your application collects traces. |
@@ -99,7 +99,7 @@ Use this checklist when upgrading from 0.9.0 to the 1.0 release candidate.
 | Area | What changes | What to do |
 | --- | --- | --- |
 | Development command | New projects use `ket dev --source` with project-local TypeScript and `tsx`. The artifact watcher remains available through `ket dev`. | Existing projects can opt into source development by updating their dev script. |
-| Browser islands | `ket.dev.json` declares entries and browser-only source paths. View Tools builds the affected entries and KetJS remounts changed browser-only islands. | Keep shared rendering sources outside `browserOnly`. Use `ket-view islands` to emit production bundles and deploy them with the server. |
+| Browser islands | `ket.dev.json` declares entries and browser-only source paths. View Tools builds the affected entries and ketjs remounts changed browser-only islands. | Keep shared rendering sources outside `browserOnly`. Use `ket-view islands` to emit production bundles and deploy them with the server. |
 | Runtime startup | The HTTP and worker CLI commands reuse the selected workspace manifest. | Upgrade the server and worker packages together using normal deployment procedures. |
 
 See [Development islands](/ketjs/quick-start/#development-islands) for configuration and build commands.
@@ -197,7 +197,7 @@ currently empty. Model fields do not carry SQL defaults that could make the tran
 
 ## Persisted format contracts
 
-KetJS 1.0 preserves the existing identifiers and encodings from 0.9.0 and adds nullable job trace
+ketjs 1.0 preserves the existing identifiers and encodings from 0.9.0 and adds nullable job trace
 context on SQLite and PostgreSQL.
 When a future release changes a persisted format, it must still read the existing data or migrate it
 explicitly. Use the supported runtime and migration APIs to work with these records.
@@ -251,7 +251,7 @@ aggregates, and pagination boundaries.
 
 Shared session stores bind every session to its tenant key. Legacy unbound rows fail closed and users must
 sign in again. Keep the session signing secret, cookie policy, anonymous scope, tenant binding, and backing
-store identity stable when a pooled tenant adapter is evicted and recreated; KetJS rejects policy drift
+store identity stable when a pooled tenant adapter is evicted and recreated; ketjs rejects policy drift
 rather than silently changing authentication behavior.
 
 `AdapterPool.close()` is terminal and idempotent. Create a new pool after shutdown; queued, concurrent,

@@ -1,6 +1,6 @@
 import { frameworkVersion } from './release.ts'
 import { trustedMarkup } from '@faifoapp/ketjs-view'
-import { LinkButton } from '@ketvietlab/design-system'
+import { LinkButton } from 'faifo-design'
 import type { ContentPage, DocNavItem } from './model.ts'
 import { BenchmarkCharts, type BenchmarkReport } from './benchmark-charts.tsx'
 
@@ -72,7 +72,7 @@ export function DocLayout({ page, content }: { page: ContentPage; content: DocNa
             >
               View source on GitHub ↗
             </a>
-            <span>KetJS {frameworkVersion} preview</span>
+            <span>ketjs {frameworkVersion} preview</span>
           </div>
           <nav class="page-pagination" aria-label="Previous and next pages">
             {previous ? (

@@ -1,11 +1,11 @@
 ---
 title: Deployment
-description: Build, migrate, release, scale, and operate KetJS HTTP and worker processes safely.
+description: Build, migrate, release, scale, and operate ketjs HTTP and worker processes safely.
 group: Verify and deploy
 order: 3
 ---
 
-A KetJS release is an emitted JavaScript workspace plus the packages, migrations, configuration, and
+A ketjs release is an emitted JavaScript workspace plus the packages, migrations, configuration, and
 external services selected by that workspace. The HTTP server and durable worker are separate process roles
 over the same composed manifest and datastore.
 
@@ -156,16 +156,16 @@ storage or choose external services.
 
 ## HTTP security headers
 
-KetJS adds `X-Content-Type-Options: nosniff` and `X-Frame-Options: DENY` to HTTP responses.
+ketjs adds `X-Content-Type-Options: nosniff` and `X-Frame-Options: DENY` to HTTP responses.
 HTTPS responses also get `Strict-Transport-Security: max-age=31536000`. If a reverse proxy terminates
 TLS, have it replace any client-supplied `X-Forwarded-Proto` with a single value and list its immediate
-socket peer IP in `serve.securityHeaders.trustedProxies`. KetJS only accepts `https` from a listed peer.
-Alternatively, let the TLS terminator own HSTS and set `hsts: false` in KetJS.
+socket peer IP in `serve.securityHeaders.trustedProxies`. ketjs only accepts `https` from a listed peer.
+Alternatively, let the TLS terminator own HSTS and set `hsts: false` in ketjs.
 
 The default Content Security Policy (CSP) on rendered markup restricts resources to the same origin,
 blocks plugins and base URLs, prevents framing, and permits same-origin native form submissions.
 It allows inline styles and same-origin, `data:` and `blob:` images. Each response carries a fresh
-128-bit nonce. KetJS puts that nonce on its island bootstrap so the bootstrap can load its modules.
+128-bit nonce. ketjs puts that nonce on its island bootstrap so the bootstrap can load its modules.
 The server adds `Cache-Control: no-store` to responses using this policy so caches cannot replay nonces.
 
 Use `cspNonce(req)` on trusted script elements authored by an application, including external script
@@ -198,8 +198,8 @@ approved cross-origin framing. `hsts` takes an HSTS header value or `false`. `co
 merges directive overrides with the defaults and preserves the nonce source on `script-src` and any
 configured `script-src-elem`, unless the directive is explicitly `'none'`. Set `contentSecurityPolicy: false`
 to let a deployment manage its own policy. The low-level `createKetServer()` accepts the same options.
-A markup route can set its own `Content-Security-Policy` response header. KetJS preserves that
-policy and the route's cache header. If the policy uses the nonce returned by `cspNonce(req)`, KetJS
+A markup route can set its own `Content-Security-Policy` response header. ketjs preserves that
+policy and the route's cache header. If the policy uses the nonce returned by `cspNonce(req)`, ketjs
 puts that nonce on its island bootstrap and applies `Cache-Control: no-store`. A route-level
 `frame-ancestors` directive replaces the framework's default frame protection. Any `X-Frame-Options`
 set by the route or explicitly configured for the deployment remains in effect.
@@ -235,23 +235,23 @@ export const erp = defineDeployment({
 ```
 
 Install both `@faifoapp/ketjs-postgres` and its optional `postgres` peer dependency. The application owns the driver
-dependency, opens the adapter in `openStore`, and returns it ready for use; KetJS core owns only the
+dependency, opens the adapter in `openStore`, and returns it ready for use; ketjs core owns only the
 `Adapter` contract. Graceful shutdown closes the returned adapter.
 
 ## S3-compatible storage
 
-Configure `KET_STORAGE=s3` plus endpoint, region, bucket, and credentials. KetJS signs requests directly;
+Configure `KET_STORAGE=s3` plus endpoint, region, bucket, and credentials. ketjs signs requests directly;
 provider networking and credential distribution remain deployment responsibilities. Prefer workload
 identity or a secret manager over credentials in an image or repository.
 
 Object storage is namespaced per app or tenant at runtime. Preserve the namespace contract when moving
 data between environments.
 
-`KET_STORAGE` defaults to `local`, and KetJS does not refuse it in production. On pods without a
+`KET_STORAGE` defaults to `local`, and ketjs does not refuse it in production. On pods without a
 persistent volume, local storage loses every upload when the pod restarts. Set `KET_STORAGE=s3` for
 containerised deployments, or mount a durable volume at `KET_STORAGE_DIR` for a single host.
 
-KetJS provides storage, not an upload route. When an application accepts uploads, write the object to
+ketjs provides storage, not an upload route. When an application accepts uploads, write the object to
 storage before committing the database row that refers to it, and enqueue any follow-up work in that same
 transaction; a job reading the object back from storage can then run on any worker pod. If a pod stops
 between the two writes, the object has no row, so pair uploads with a sweep that removes unreferenced
@@ -296,9 +296,9 @@ serve: {
 `serve.readiness.check` receives the adapter and an `AbortSignal`. In a tenant fleet, `adapter` is
 `null`. Check a shared dependency through a deployment-owned client in that case. Return `true`
 when ready. A `false` result, a thrown error, or a timeout produces the same 503 response. The
-timeout defaults to 1000 ms. KetJS aborts the signal on timeout and shutdown so a supporting
+timeout defaults to 1000 ms. ketjs aborts the signal on timeout and shutdown so a supporting
 driver can cancel its query. Concurrent probes share a check, and a timed-out check must settle
-before KetJS starts another. Keep the probe interval and the cost of the query low enough to
+before ketjs starts another. Keep the probe interval and the cost of the query low enough to
 handle repeated health checks during a datastore outage.
 
 On shutdown:

@@ -1,11 +1,11 @@
 ---
 title: Publishing packages
-description: Prepare, verify, and publish a coordinated KetJS release to npm.
+description: Prepare, verify, and publish a coordinated ketjs release to npm.
 group: Project evolution
 order: 6
 ---
 
-KetJS releases five public packages with one version:
+ketjs releases five public packages with one version:
 
 1. `@faifoapp/ketjs-view`
 2. `@faifoapp/ketjs-view-tools`
@@ -142,7 +142,7 @@ The `CHANGE_LOG` validation and the consumer reruns run when a pull request chan
 `CHANGE_LOG`: from the first package change after a release, the published version's evidence and the
 consumers' candidate locks are stale until the next version records new ones.
 
-The KetJS package has a 1.2 MB packed-size ceiling. Its baseline includes the three licensed Inter font faces
+The ketjs package has a 1.2 MB packed-size ceiling. Its baseline includes the three licensed Inter font faces
 embedded by the deterministic PDF renderer. A release that crosses a ceiling must inspect the tarball
 contents before changing the budget.
 
@@ -162,7 +162,7 @@ No publish command is part of either local script.
 2. Update `VERSION`, synchronize mirrors and commit executable `CHANGE_LOG` evidence, then open the release pull request into `master` and let the required
    checks pass. Feature pull requests are verified locally by their authors, so a failure here is fixed on
    `develop` before the release is retried.
-3. Merge the release pull request into `master`. The resulting `master` commit is the immutable KetJS source
+3. Merge the release pull request into `master`. The resulting `master` commit is the immutable ketjs source
    used by downstream applications; `develop` must never be used as a production dependency pin.
 4. Create and publish GitHub release `v{{VERSION}}` at that exact `master` commit. For a version with a
    prerelease suffix, select **Set as a pre-release** before publishing the GitHub release.
@@ -192,7 +192,7 @@ flag matches `VERSION`.
 
 Prereleases publish all five packages to npm under `next`, leaving the stable `latest` tag in place.
 Verify both dist-tags after publishing. Consumers can opt in with `@next` or pin the exact prerelease
-version across their KetJS dependencies. Stable releases continue to use npm's default `latest` tag.
+version across their ketjs dependencies. Stable releases continue to use npm's default `latest` tag.
 The documentation and learning downloads follow the coordinated version deployed from `master`, which
 can be a prerelease.
 

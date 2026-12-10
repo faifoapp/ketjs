@@ -1,6 +1,6 @@
 ---
 title: Contributing
-description: Work on KetJS with explicit package ownership and focused verification.
+description: Work on ketjs with explicit package ownership and focused verification.
 group: Project evolution
 order: 5
 ---

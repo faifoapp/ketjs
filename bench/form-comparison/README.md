@@ -1,6 +1,6 @@
 # Browser form comparison
 
-An independently installed, private benchmark deployment for the current KetJS form session and
+An independently installed, private benchmark deployment for the current ketjs form session and
 native adapter. React 19.3.0, React Hook Form 7.89.0 and Formik 2.4.9 are pinned in this directory's
 lockfile. They are not dependencies of any published framework package.
 The framework TypeScript projects exclude this private React consumer; esbuild validates and bundles
@@ -40,9 +40,9 @@ documentation site. The maintained summary lives in
   Formik uses memoized field groups and `FastField`. Nested fixtures initialize real `useFieldArray`
   and `FieldArray`; Formik's array wrapper disables its additional validation pass while the form's
   `validateOnChange` remains enabled. Independent fields make `FastField` appropriate here.
-- KetJS uses its native adapter. Flat forms use its default reader, writer and issue lookup.
+- ketjs uses its native adapter. Flat forms use its default reader, writer and issue lookup.
   Nested forms use an explicit structured reader, equality-guarded writer and a pre-indexed
-  `control(issue)` lookup. All KetJS field mirrors use primitive `computed` selectors over the
+  `control(issue)` lookup. All ketjs field mirrors use primitive `computed` selectors over the
   whole `session.values()` signal and effects writing existing native nodes. It does not render
   a TSX component tree on each edit. The custom nested adapter is consumer code, not a claim about
   the default adapter's nested-path support.
@@ -73,7 +73,7 @@ reporting are outside timed regions. Failure aborts the run and prevents saving 
 The four focused Node tests check fixture validation, structured issue paths, normalization,
 instrumentation and percentile calculations.
 
-API submit includes validation, a mock accepted receipt and baseline reset. KetJS also locks
+API submit includes validation, a mock accepted receipt and baseline reset. ketjs also locks
 native controls, snapshots mutation identity and checks its receipt. RHF calls `handleSubmit`
 and `reset`; Formik calls `submitForm`, projects the accepted values through the shared schema
 and calls `resetForm`. These are application flows with different library semantics, not a
@@ -82,7 +82,7 @@ comparison of equally capable server transactions. There is no HTTP or database 
 Render and DOM counters use separate fresh diagnostic mounts, never timed mounts. Wrappers are
 installed before React mounts so its native input tracker sees them. The counters distinguish:
 
-- Field-view executions, executions for unedited fields, form/status renders, KetJS selector reads
+- Field-view executions, executions for unedited fields, form/status renders, ketjs selector reads
   and busy-attribute writes. A signal effect and a React render are different operations. The legacy
   raw key `adapterEffects` counts `form.setAttribute('aria-busy')` calls; guarded writes mean it no
   longer represents the number of adapter effects.
@@ -94,7 +94,7 @@ installed before React mounts so its native input tracker sees them. The counter
   mean the rest of the adapter did no work. React can update `defaultValue` or attributes without
   assigning `input.value`; the value-write counter alone does not describe all DOM work.
 
-A separate 100-field KetJS probe removes the primitive `computed` selectors and reads
+A separate 100-field ketjs probe removes the primitive `computed` selectors and reads
 `session.values()` inside each field effect, exposing the cost of coarse subscriptions.
 
 ## Limits

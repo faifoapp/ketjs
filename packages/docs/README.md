@@ -1,12 +1,12 @@
-# KetJS website and documentation
+# ketjs website and documentation
 
 The private site for **https://ketjs.dev**, built with native ketjs-view TSX, Markdown content and
 `ket-view build`. Its deployment artifact is `dist/`; it requires no application server or database.
-Home, Docs, Spec, Learn, Examples and Blog use the public Két Design System from npm.
+Home, Docs, Spec, Learn, Examples and Blog use the public Faifo Design system from npm.
 
 ## Local development
 
-The site has its own lockfile and consumes the published KetJS version materialized from the root `VERSION` and Két Design System 0.1.41.
+The site has its own lockfile and consumes the published ketjs version materialized from the root `VERSION` and Faifo Design 0.5.6.
 
 ## Version source and release audit
 
@@ -74,7 +74,7 @@ so keep it secret and recreate it if it leaks.
 
 - `content/home.md` supplies homepage copy and feature data. Other Markdown collections supply
   docs, the `/spec/` introduction, learning content, runnable examples and project posts. Docs use explicit frontmatter group/order
-  following KetJS responsibilities; the overview explains each group and links task-specific paths.
+  following ketjs responsibilities; the overview explains each group and links task-specific paths.
   Each file requires title and description frontmatter; filename determines its slug.
 - Form documentation has three entry points: [Form validation](content/docs/form-validation.md)
   covers shared schemas and issues; [Forms and edit sessions](content/docs/view-forms.md) belongs to
@@ -97,7 +97,7 @@ so keep it secret and recreate it if it leaks.
 ## Design ownership
 
 Public DS components own controls, labels, typography and card mechanics. The editorial recipe owns
-the hero, prose, sticky documentation columns and diagrams; these use public Két tokens. Header background and
+the hero, prose, sticky documentation columns and diagrams; these use public Faifo tokens. Header background and
 horizontal section hairlines span the viewport; header content and reading regions stay centered. Page/card gaps
 use `--kv-layout-gap` once (12px desktop, 8px mobile). Inter is self-hosted, icons are Lucide via the
 public DS and the original geometric K logo uses the accent token. SVG assets use its pinned light color. The site lifts primary within the public Két palette:
@@ -127,7 +127,7 @@ Article reading uses a 42rem maximum measure and a named editorial 16px/28px pro
 14rem sticky section navigation at widths >=1024px. Below that width, a native details/summary
 provides the same anchors. Metadata uses UTC-formatted publication dates and reading time calculated
 from complete plain text at 230 words/minute. Missing dates are omitted, missing category/author
-use Engineering/KetJS team, and an empty journal offers a Learn recovery link. Titles wrap fully.
+use Engineering/ketjs team, and an empty journal offers a Learn recovery link. Titles wrap fully.
 The content is public, read-only English SSG with eight articles; translated/RTL routes are not
 provided. Permission, mutation, disabled,
 filtered-empty, pagination, realtime and 10,000-item states do not apply. No loading spinner or
@@ -148,21 +148,21 @@ Code comments use the secondary text tone for the same contrast requirement.
 
 ## Verification scope
 
-This deployment is the KetJS documentation site. Check its content tests, types, native static build,
+This deployment is the ketjs documentation site. Check its content tests, types, native static build,
 local links/anchors, canonical URLs, singleton keys and JSON payloads. The build verifies its installed
 runtime/tool versions against the site's pins and checks Spec's desktop/mobile menu links and active state.
 No local framework producer build is needed when consuming the released npm packages. Browser review
 covers desktop/mobile, light/dark, island navigation, search and theme controls. These checks do not
 replace the repository's broad develop gate.
 
-Mermaid uses the self-hosted official Tiny 12.1.0 engine, loaded on demand. All diagram colors resolve
-from the current DS tokens; it redraws after article navigation and theme changes. Source remains
-available without JavaScript or after a rendering failure. The engine contract follows the
-[official theme API](https://mermaid.js.org/config/theming); Tiny supports the flowchart, sequence and
-state diagrams used here, but excludes mindmap, architecture diagrams, KaTeX and ELK.
+Mermaid uses the self-hosted official Tiny 12.4.1 engine, loaded on demand. Flowchart, sequence and
+state diagrams follow [Mermaid Live](https://mermaid.live/) with the `redux-color` and
+`redux-dark-color` themes and the `neo` look. Diagrams redraw after article navigation and theme
+changes. Source remains available without JavaScript or after a rendering failure. Tiny excludes
+mindmap, architecture diagrams, KaTeX and ELK.
 
-Documentation navigation follows KetJS's own composition and execution boundaries. Its ordered groups
-are Set up KetJS, Application composition, Request execution, Data contracts, Identity and access,
+Documentation navigation follows ketjs's own composition and execution boundaries. Its ordered groups
+are Set up ketjs, Application composition, Request execution, Data contracts, Identity and access,
 ketjs-view and KTL, Runtime services, Verify and deploy, API and tooling, and Project evolution.
 Start with a runnable project, then understand the modules and deployment manifest before following
 requests, data and identity into rendering. Runtime services follow those application contracts;
@@ -235,7 +235,7 @@ previous/next navigation and the same static HTML fallback as Docs. Lesson front
 
 `/playground/` runs editable TSX through a self-hosted esbuild WASM compiler. CodeMirror owns
 the specialized code-editing surface (gutter, selection, scrolling, syntax and undo history);
-public DS Surface and controls own its surroundings. JetBrains Mono is self-hosted for code,
+public DS Surface and controls own its surroundings. Porto Faifo Mono is supplied by Faifo Design for code,
 while interface text stays Inter. Markdown Shiki and editor highlighting share semantic DS
 syntax tokens. Tab leaves the editor; Cmd/Ctrl+Enter runs code. Example drafts survive switching
 within the mounted playground, and undo can restore a reset. Drafts do not survive a reload.
@@ -246,7 +246,7 @@ This is a learning playground, not a resource-isolated server sandbox: an infini
 freeze its browser context. Node, database and worker exercises run locally.
 
 `site/learning-assets.mjs` packages explicit source roots into two ZIP downloads, excluding
-node_modules, build output and local databases. Both projects pin the coordinated KetJS version from `VERSION` rather
+node_modules, build output and local databases. Both projects pin the coordinated ketjs version from `VERSION` rather
 than workspace aliases. The View project includes counter, todo and cancellable data-loading
 examples. The API project includes a local learning CLI and three executable checkpoints:
 HTTP/validation, company isolation and durable jobs. Advanced lessons are guided extensions;

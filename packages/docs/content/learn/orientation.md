@@ -1,5 +1,5 @@
 ---
-title: "Choose your route through KetJS"
+title: "Choose your route through ketjs"
 description: "Understand the packages, set up your tools, and see how the projects in this course fit together."
 stage: "Start here"
 duration: 15
@@ -25,7 +25,7 @@ You need basic JavaScript, HTML, and terminal familiarity. TypeScript knowledge 
 | `@faifoapp/ketjs` | Modules, models, functions, permissions, HTTP, SQLite and durable jobs |
 | `@faifoapp/ketjs-postgres` | A PostgreSQL adapter for the server framework |
 
-A standalone static website does not need the server framework. The browser exercises use the actual ketjs-view runtime. Backend lessons use Node on your computer, where SQLite files and worker processes behave as they do in a normal KetJS application.
+A standalone static website does not need the server framework. The browser exercises use the actual ketjs-view runtime. Backend lessons use Node on your computer, where SQLite files and worker processes behave as they do in a normal ketjs application.
 
 ## Prepare a workspace
 
@@ -47,7 +47,7 @@ The backend lab includes `npm run learn -- list`, lesson text, and selected exec
 
 ## Read the preview contract
 
-This course targets **KetJS {{VERSION}} preview**. Pin that version while following the examples. The project is under active review and APIs can change before 1.0. Treat deployment exercises as evaluation environments. Keep generated lockfiles so another learner can reproduce your setup.
+This course targets **ketjs {{VERSION}} preview**. Pin that version while following the examples. The project is under active review and APIs can change before 1.0. Treat deployment exercises as evaluation environments. Keep generated lockfiles so another learner can reproduce your setup.
 
 ## Checkpoint
 

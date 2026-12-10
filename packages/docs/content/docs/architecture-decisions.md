@@ -20,7 +20,7 @@ the others:
 | Superseded | D13 | History only; the later decision named in the entry is current. |
 | Partly superseded | D28, D50, D57 | D67 replaced the module lifecycle portion; the rest still applies. |
 | Partly superseded | D23 | D78 made company scoping opt-in; D23 applies to a deployment with `companies: true`. |
-| KetSuite domain | D25, D26, D34, D45, D49, D51, D52, D56–D65 | A decision about KetSuite modules, kept as history. KetSuite owns and documents those modules; none of it is a KetJS contract. |
+| KetSuite domain | D25, D26, D34, D45, D49, D51, D52, D56–D65 | A decision about KetSuite modules, kept as history. KetSuite owns and documents those modules; none of it is a ketjs contract. |
 | Accepted, not built | D79 | The contracts are decided and no code exists yet. [Plan: installing modules](/docs/module-installation-plan/) tracks the phases. |
 | Accepted, not built | D80 | The split is decided; `ket check --strict` exists, the rule pack and `ket lint` do not yet. |
 | Accepted, unreleased | D81 | `@faifoapp/ketjs-view/mirror` is built and first ships in 0.8.0. |
@@ -104,7 +104,7 @@ outputs.
 runtime still produces Ket's existing `TemplateResult`; there is no React or VDOM.
 The explicit build also makes published package contents identical to what was
 tested locally.
-Browser islands follow the same rule. In source development KetJS keeps an esbuild graph per entry
+Browser islands follow the same rule. In source development ketjs keeps an esbuild graph per entry
 and serves changed browser bundles through its development asset endpoint. The production island
 build writes ESM under the owning module's asset root.
 The browser build keeps `@faifoapp/ketjs-view` external and resolves it to the framework copy served at
@@ -702,7 +702,7 @@ and unencoded forms, tested.
 
 ## D29 — HTML is a value, templates are files, and removal has a boundary too
 **The premise was wrong in an interesting way.** "We cannot write HTML as strings"
-sounded like KetJS had no template engine. It has two: TSX through `ketjs-view` for first-party
+sounded like ketjs had no template engine. It has two: TSX through `ketjs-view` for first-party
 screens, KTL for third-party themes — and that split is right, because the two
 audiences differ in exactly one way that matters, whether their code may run. What
 was actually string concatenation was narrower and worse placed: the document
@@ -876,7 +876,7 @@ The first version here copied the arithmetic and missed the storage — quantiti
 went into `DOUBLE PRECISION`, where 0.1 comes back as 0.1000000000000000055 and
 every trip through the database puts back the error the rounding just took out.
 
-- Postgres: `NUMERIC`; KetJS applies the same 4096-character public value budget as SQLite.
+- Postgres: `NUMERIC`; ketjs applies the same 4096-character public value budget as SQLite.
 - SQLite: `TEXT`. SQLite has no exact decimal at all — `NUMERIC` affinity silently
   becomes `REAL` — so text is the only storage that returns what it was given.
 - Both adapters hand ordinary selected values back as exact strings. Arithmetic stays an
@@ -1818,7 +1818,7 @@ dedupe tombstones.
 ## D56 — OAuth belongs to KetSuite; provider policy belongs to the deployment
 **Status:** KetSuite domain decision, kept as history. KetSuite owns and documents these modules.
 
-KetJS remains an application-neutral framework. Its signed sessions, actor,
+ketjs remains an application-neutral framework. Its signed sessions, actor,
 function allow-list, transaction and compare-and-set primitives are enough for an
 application to build identity, but the framework does not own issuer discovery,
 external subjects or account provisioning. The open-source `oauth` and
@@ -1843,7 +1843,7 @@ the existing live session and Role/Grant rules remain authoritative.
 **Status:** KetSuite domain decision, kept as history; D67 also replaced its module lifecycle portion.
 
 KetSuite owns one `address` module, not one source module per country and not a
-country registry inside KetJS. Bundled data is organized by ISO 3166-1 alpha-2 and
+country registry inside ketjs. Bundled data is organized by ISO 3166-1 alpha-2 and
 catalog version. The server reads no administrative dataset at boot: a small index
 is opened on first discovery and complete chunks only on explicit installation.
 Every manifest, policy and chunk is checksum-verified before a transaction can move
@@ -2100,7 +2100,7 @@ operator mechanism without expressing the product decision that actually matters
 
 **Chosen:** `DeploymentSpec.modules` is the only composition list. Every selected module is composed,
 migrated, served, and run by workers. Every tenant of that deployment receives the same immutable
-manifest. KetJS no longer defines application/group metadata, bootstrap modules, install policies,
+manifest. ketjs no longer defines application/group metadata, bootstrap modules, install policies,
 runtime install state, or an App List management screen.
 
 Product-specific arrays may still be ordinary TypeScript constants in a private repository. They are
@@ -2112,7 +2112,7 @@ shipping a new artifact. This is intentional: the deployment owner, not an end u
 product shape.
 
 **Reversible:** by adding a separate plugin/lifecycle product later, without weakening the deployment
-contract or restoring hidden state to every KetJS runtime.
+contract or restoring hidden state to every ketjs runtime.
 
 ## D68 — Staff identity is transport-neutral; native Bearer is a server session
 
@@ -2135,7 +2135,7 @@ Bearer-authenticated requests do not require CSRF, but remain subject to rate li
 authorization, live security-version checks, expiry, refresh reuse detection, and revocation. Credential
 precedence must fail closed when multiple presentations are supplied.
 
-**Ownership:** KetJS owns the `StaffIdentity` presentation union, resolver-composition seam, CSRF behavior,
+**Ownership:** ketjs owns the `StaffIdentity` presentation union, resolver-composition seam, CSRF behavior,
 and OpenAPI schemes. The private deployment owns token persistence, exchange, refresh, revocation, IdP
 integration, and membership resolution. Mobile owns PKCE and secure token storage.
 
@@ -2613,7 +2613,7 @@ importer's `depends` closure, three of them against a declared dependency. Consu
 source-side rules with regular-expression audits that needed a build, ran late in CI and once read a
 `<br>` inside a string as markup.
 
-**Chosen:** a rule that the syntax of one file decides runs in Biome, which KetJS and its consumers already
+**Chosen:** a rule that the syntax of one file decides runs in Biome, which ketjs and its consumers already
 pin for formatting and linting: Biome's own rules first, GritQL plugins for the rest. One configuration
 then serves the editor, the pre-commit hook and CI. `@faifoapp/ketjs` ships the framework's plugins in
 `lint/`; the first is `raw-no-interpolation`, because an interpolated `raw()` body is an injection path
@@ -2631,7 +2631,7 @@ module path owns its descriptor directory, and a module passed as an object is m
 root given with `--modules DIR`, one directory per module named as the module. All 110 KetSuite modules
 already follow that layout.
 
-**The runtime graph, not a parser.** KetJS has no dependencies, and a hand-written import scanner is the
+**The runtime graph, not a parser.** ketjs has no dependencies, and a hand-written import scanner is the
 regular-expression audit this replaces. The resolver records the edges the deployment actually loads,
 resolved the way Node resolves them; for KetSuite that takes about two seconds. Type-only imports do not
 survive the build, so they are not edges: a type is not runtime coupling.
@@ -2670,10 +2670,10 @@ retries, patches optimistically, rolls back unless something newer replaced the 
 by tag. `pages()` follows a cursor. `snapshot()`/`restore()` hand answers from a server render to the
 browser.
 
-**Rules that keep it inside KetJS's boundaries:**
+**Rules that keep it inside ketjs's boundaries:**
 
 - **No I/O of its own.** Every load and write is an application function, so the transport may be any
-  HTTP, GraphQL or SDK client, and the server need not be KetJS.
+  HTTP, GraphQL or SDK client, and the server need not be ketjs.
 - **Render-pure until attached.** Nothing loads, polls or listens before `attach(lifetime)`; only an
   explicit `prefetch()` or `refetch()` does. Reads can be created during a server render.
 - **`parse` is required.** A response is untrusted input. Restored server data passes the same `parse`,
@@ -2709,14 +2709,14 @@ wholesale.
   Mirror does not depend on it.
 - **A normalised entity cache or persistence.** Tags invalidate across keys without a schema, and
   persisting answers outlives the scope that made them safe to show.
-- **A KetJS-specific client.** Generating a typed client from the OpenAPI document can build on Mirror
+- **A ketjs-specific client.** Generating a typed client from the OpenAPI document can build on Mirror
   later without changing it.
 
 **Cost:** a second data path beside server-rendered pages and native forms, which remain the default.
 Applications must dispose readings with the view that owns them, and must set `scope` when answers
 depend on the user.
 
-**Reversible:** yes until 1.0. The subpath is additive and nothing else in KetJS depends on it.
+**Reversible:** yes until 1.0. The subpath is additive and nothing else in ketjs depends on it.
 
 ## D82 — Island stores: one pure factory per island instance, read-only from outside
 
@@ -2725,7 +2725,7 @@ simplest choice. A large island, though, grows dozens of signals that any handle
 hand-written loading/error pairs and `AbortController`s, and cleanup that someone has to remember. KetSuite's
 Flow workspace writes one shared data signal from 41 places in a 6,500-line island.
 
-A global store in the Redux style does not fit KetJS. Islands are isolated instances, and an island factory
+A global store in the Redux style does not fit ketjs. Islands are isolated instances, and an island factory
 also runs during a server render, where module-level state would be shared between requests.
 
 **Chosen:** `@faifoapp/ketjs-view/store`, a subpath of the browser-safe package.
@@ -2735,7 +2735,7 @@ also runs during a server render, where module-level state would be shared betwe
 - The setup declares state, derived values, actions, tasks, browser wiring (`connect`) and owned children.
 - The store exposes what the setup returns. Its top-level state is read-only.
 
-**Rules that keep it inside KetJS's boundaries:**
+**Rules that keep it inside ketjs's boundaries:**
 
 - **No global store.** A store belongs to one island instance. Islands share state through the URL, events or
   a browser Mirror passed in `deps`.
@@ -2795,13 +2795,13 @@ Each of these fails at least one of those tests when it is removed:
 - **Written values become immutable.** A value written to state is frozen, so code that mutates it
   afterwards fails with a `TypeError`.
 
-**Reversible:** yes until 1.0. The subpath is additive and nothing else in KetJS depends on it.
+**Reversible:** yes until 1.0. The subpath is additive and nothing else in ketjs depends on it.
 
 ## D83 — A function client for Mirror, generated from the manifest
 
-An island that loads through a KetJS function writes its own `fetch()` to `/_ket/fn`, its own parser and its
+An island that loads through a ketjs function writes its own `fetch()` to `/_ket/fn`, its own parser and its
 own cache tags. The manifest already holds what those three need: the function's input and output fields,
-`returns`, `idempotent` and its declared effects. D81 left a KetJS-specific client for later so that Mirror
+`returns`, `idempotent` and its declared effects. D81 left a ketjs-specific client for later so that Mirror
 could stay free of any transport.
 
 **Proposed:** two pieces that keep that separation. [Plan: calling functions from Mirror](/docs/view-functions-plan/)
@@ -2813,7 +2813,7 @@ records the contracts and phases.
 - **`ket client`**, which writes descriptors and types for an explicit list of functions from the composed
   manifest, with `--check` for CI.
 
-**Rules that keep it inside KetJS's boundaries:**
+**Rules that keep it inside ketjs's boundaries:**
 
 - **The server decides.** The client calls the generic transport with same-origin credentials and adds no
   authority. Permissions, tenant scope, CSRF, exposure and identity-bound inputs stay server checks.
@@ -2832,7 +2832,7 @@ records the contracts and phases.
   browser package cannot see server code, and Mirror requires a runtime parser that types do not provide.
 - **A generic OpenAPI generator.** It knows nothing of kinds, effects or Mirror, and covers bindings rather than
   the transport an island already uses.
-- **Making Mirror aware of KetJS.** D81 keeps Mirror usable with any backend.
+- **Making Mirror aware of ketjs.** D81 keeps Mirror usable with any backend.
 
 **Cost:** a generated file to keep in step with the manifest, coarse model-level reloads by default, and the
 names of the listed functions in a public bundle.

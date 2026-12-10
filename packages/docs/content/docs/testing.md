@@ -1,6 +1,6 @@
 ---
 title: Testing
-description: Exercise KetJS applications through real HTTP, isolated datastores, sessions, tenants, and durable workers.
+description: Exercise ketjs applications through real HTTP, isolated datastores, sessions, tenants, and durable workers.
 group: Verify and deploy
 order: 1
 ---
@@ -217,7 +217,7 @@ ket test dist/test --coverage
 ket test dist/test --watch
 ```
 
-Authored `.ts` and `.tsx` paths are mapped to `--out-dir`, `.build`, and then `dist`. KetJS reports a
+Authored `.ts` and `.tsx` paths are mapped to `--out-dir`, `.build`, and then `dist`. ketjs reports a
 build-first error when an artifact is absent; production-style tests never execute TypeScript implicitly.
 Pass additional Node test arguments after `--`.
 

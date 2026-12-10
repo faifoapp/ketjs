@@ -1,11 +1,11 @@
 ---
 title: Queries and changesets
-description: Read and write KetJS data with immutable queries, validated changesets, and transactions.
+description: Read and write ketjs data with immutable queries, validated changesets, and transactions.
 group: Data contracts
 order: 3
 ---
 
-KetJS exposes data access only through an operation context. Queries are immutable values that can be
+ketjs exposes data access only through an operation context. Queries are immutable values that can be
 inspected before execution; changesets cast and validate untrusted input before persistence.
 
 ## Build a query
@@ -132,7 +132,7 @@ ascending puts nulls last, while descending puts nulls first on both adapters.
 
 For decimal fields, SQLite predicates and ordering compare exact normalized parts instead of coercing
 through `REAL`. Group keys and `countDistinct` use numeric equivalence, so `1.0` and `1.00` belong to
-one canonical `1` group. Decimal `sum`, `min`, and `max` use exact string/`BigInt` aggregates. KetJS
+one canonical `1` group. Decimal `sum`, `min`, and `max` use exact string/`BigInt` aggregates. ketjs
 canonicalizes computed decimal group keys and aggregates on both adapters; ordinary selected fields
 still decode byte for byte as stored.
 
@@ -153,9 +153,9 @@ from(Orders)
   })
 ```
 
-KetJS then performs exact decimal arithmetic on SQLite and renders PostgreSQL `NUMERIC` rounding with
+ketjs then performs exact decimal arithmetic on SQLite and renders PostgreSQL `NUMERIC` rounding with
 the same tie-breaking rule. Request `sum` and `count` and divide in the domain instead when another
-rounding policy is required. These guarantees apply to KetJS queries; raw SQLite SQL keeps SQLite's
+rounding policy is required. These guarantees apply to ketjs queries; raw SQLite SQL keeps SQLite's
 native type/coercion rules.
 
 Column handles from `table()`/`ctx.table()` are opaque manifest-backed values carrying runtime `base`
@@ -194,7 +194,7 @@ await ctx.db.commit(changes)
 ```
 
 Only fields named in `cast()` can enter `changes`. Other input keys appear in `changes.dropped` and
-are never written. This allow-list is KetJS's mass-assignment boundary.
+are never written. This allow-list is ketjs's mass-assignment boundary.
 
 `put()` sets a server-controlled value after casting. Do not cast a field and then assume the client
 could not control it.
@@ -297,7 +297,7 @@ await ctx.tx(async (tx) => {
 })
 ```
 
-The callback receives a context bound to one adapter transaction. On PostgreSQL, KetJS reserves a
+The callback receives a context bound to one adapter transaction. On PostgreSQL, ketjs reserves a
 connection so `BEGIN`, the body, and `COMMIT` cannot land on different pool connections.
 
 Jobs enqueued through the transaction commit atomically with business rows. A rollback removes both

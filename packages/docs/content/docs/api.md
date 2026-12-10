@@ -1,11 +1,11 @@
 ---
 title: Public API
-description: Supported KetJS, theme, testing, view, and PostgreSQL package entrypoints.
+description: Supported ketjs, theme, testing, view, and PostgreSQL package entrypoints.
 group: API and tooling
 order: 1
 ---
 
-KetJS {{VERSION}} is a preview release; public names may change until 1.0. A composed manifest records the
+ketjs {{VERSION}} is a preview release; public names may change until 1.0. A composed manifest records the
 framework release it was composed with as `manifest.ket`, which the agent descriptor reports. Import only
 from documented package entrypoints; deep imports into `dist/` or `src/` are implementation details.
 
@@ -325,14 +325,14 @@ import { postgresAdapter, type PostgresOptions } from '@faifoapp/ketjs-postgres'
 ```
 
 The app installs the optional `postgres` peer dependency and owns its connection configuration. The adapter
-implements KetJS's public `Adapter` contract; core does not import a PostgreSQL driver.
+implements ketjs's public `Adapter` contract; core does not import a PostgreSQL driver.
 
 ## Compatibility policy
 
 - Use ESM and Node.js 24.22.3 or later on 24.x, or 26.13.1 or later.
 - Depend on package entrypoints, not file layout.
 - Generate types from the exact composed app with `ket types`.
-- Pin versions while KetJS remains pre-release. `ket new` writes the exact release, and overrides the
+- Pin versions while ketjs remains pre-release. `ket new` writes the exact release, and overrides the
   view runtime used by Spec so one renderer is installed.
 - Review manifest and migration diffs when upgrading.
 - Treat identifiers persisted in databases, queues, storage, and cookies as compatibility contracts even

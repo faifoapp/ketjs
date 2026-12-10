@@ -1,11 +1,11 @@
 ---
 title: Operational logging
-description: Drivers, the event catalogue, redaction, and how KetJS records what a deployment is doing.
+description: Drivers, the event catalogue, redaction, and how ketjs records what a deployment is doing.
 group: Runtime services
 order: 3
 ---
 
-KetJS writes structured operational records: what a request did, how long a function took, which
+ketjs writes structured operational records: what a request did, how long a function took, which
 call was refused, why a job was discarded. Records leave the process immediately and the
 application can never read them back.
 
@@ -217,7 +217,7 @@ handler: async (ctx, args) => {
 
 Context is bound, never ambient. There is no `AsyncLocalStorage` here: `ctx` exists so that "the
 call forgot its context" cannot be written down, and a module-scope logger picking up its tenant
-from ambient state is the pattern that rule rejects. Everything in KetJS is already handed a `ctx`,
+from ambient state is the pattern that rule rejects. Everything in ketjs is already handed a `ctx`,
 so ambient propagation would buy nothing and cost the invariant.
 
 Logging is deliberately **not** an effect. Effects exist to make a side effect that would corrupt
@@ -288,7 +288,7 @@ quantile_over_time(0.95, {process="http"} | json | unwrap durationMs [5m]) by (f
 ## Lifecycle tracing
 
 Subscribe to Node's [`node:diagnostics_channel`](https://nodejs.org/api/diagnostics_channel.html)
-in each HTTP or worker process to build traces from KetJS lifecycle events. KetJS allocates
+in each HTTP or worker process to build traces from ketjs lifecycle events. ketjs allocates
 event payloads and measures elapsed time only when the operation's channel has a subscriber.
 The application owns any span creation, sampling and export. Operational logs keep their own
 keyed `trace` field, and log configuration has no effect on tracing.
@@ -308,16 +308,16 @@ The published payload types are available from `@faifoapp/ketjs`.
 | Phase | Payload |
 | --- | --- |
 | `start` | `TraceSpan`, with `kind` (`request`, `function`, `query` or `job`), `traceparent` (string or `null`), `parent` (the nearest traced operation's `TraceSpan` in this process or `null`), and the fields listed above. |
-| `error` | `TraceError` with `span` (the same object given to `start`) and `code` (a KetJS error code or `E_INTERNAL`). HTTP responses with status 5xx and no thrown error use `E_HTTP_STATUS`. An aborted request can report `E_REQUEST_ABORTED`. Job timeouts and cancellations use `E_JOB_TIMEOUT` and `E_JOB_CANCELLED`. |
+| `error` | `TraceError` with `span` (the same object given to `start`) and `code` (a ketjs error code or `E_INTERNAL`). HTTP responses with status 5xx and no thrown error use `E_HTTP_STATUS`. An aborted request can report `E_REQUEST_ABORTED`. Job timeouts and cancellations use `E_JOB_TIMEOUT` and `E_JOB_CANCELLED`. |
 | `end` | `TraceEnd` with the same `span`, `durationMs` (number), `route` (HTTP route pattern or category, otherwise `null`) and `statusCode` (HTTP status when available, otherwise `null`). `end` follows `error` on failures. |
 
 Events omit raw request paths, bodies, SQL, bind values, job arguments and exception messages.
 Direct adapter calls, internal service queries and Node's `asyncStart` and `asyncEnd` phases
 are outside this lifecycle contract.
 
-KetJS validates incoming [W3C `traceparent`](https://www.w3.org/TR/trace-context/#traceparent-header)
+ketjs validates incoming [W3C `traceparent`](https://www.w3.org/TR/trace-context/#traceparent-header)
 headers, ignores malformed values and normalizes usable higher versions to version `00`. Functions
-and queries inherit that context. On enqueue, KetJS stores it as queue metadata, including when no
+and queries inherit that context. On enqueue, ketjs stores it as queue metadata, including when no
 subscriber is active. Workers restore it per attempt, including on retries and subsequent enqueues.
 Each attempt starts a new local tree with the stored upstream trace context. Unique enqueue keeps
 the context of the row that was first inserted. Existing rows and scheduled jobs can have a

@@ -1,6 +1,6 @@
 ---
 title: Functions and effects
-description: Define KetJS operations with checked signatures, explicit effects, permissions, dry-run, and idempotency.
+description: Define ketjs operations with checked signatures, explicit effects, permissions, dry-run, and idempotency.
 group: Request execution
 order: 2
 ---
@@ -8,7 +8,7 @@ order: 2
 A server function is a named business operation. Its input, output, data reach, external effects,
 exposure, and safety properties are declared beside its handler and composed into the manifest.
 
-KetJS accepts a `Record<string, FnSpec>` and does not require one source file per registry. A module
+ketjs accepts a `Record<string, FnSpec>` and does not require one source file per registry. A module
 with many functions can keep named handlers in files grouped by capability and assemble them in one
 `functions/index.ts`; the compact examples below show the runtime contract, not a required layout.
 
@@ -280,11 +280,11 @@ const replay = await client.call('sales.createOrder', input, {
 })
 ```
 
-KetJS claims the key before work begins and stores the completed result in the database. A later call
+ketjs claims the key before work begins and stores the completed result in the database. A later call
 returns the first result with `replayed: true`; a concurrent call receives
 `E_IDEMPOTENCY_IN_FLIGHT`. Passing a key to a non-idempotent function fails with `E_NOT_IDEMPOTENT`.
 
-Keys are isolated by function, actor, company and branch scope. KetJS also fingerprints the validated
+Keys are isolated by function, actor, company and branch scope. ketjs also fingerprints the validated
 input: reusing a key with different arguments receives `E_IDEMPOTENCY_CONFLICT` instead of replaying an
 unrelated result or executing a second operation.
 

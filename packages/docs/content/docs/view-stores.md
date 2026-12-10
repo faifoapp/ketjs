@@ -141,7 +141,7 @@ export const members: IslandFactory<{ organizationId: string; query: string }> =
 
 The factory runs during the server render as well. There the store is created, nothing connects, and the Mirror reading stays `idle`. Render that state as loading markup, or restore a [Mirror snapshot](/docs/view-mirror/#hand-off-a-server-render) before the store is created.
 
-In the browser, `mount` attaches both. When the island is removed, KetJS aborts `lifetime`, which ends `connect()` wiring and tasks in flight, and then calls `dispose()`.
+In the browser, `mount` attaches both. When the island is removed, ketjs aborts `lifetime`, which ends `connect()` wiring and tasks in flight, and then calls `dispose()`.
 
 This mirror lives and dies with the island. To share answers between islands, pass one browser mirror in `deps` instead, with a `scope`.
 

@@ -1,6 +1,6 @@
 ---
 title: Benchmarks
-description: Historical KetJS 0.2.0 measurements of database, HTTP, SSR and browser form workloads, with exact versions and reproduction steps.
+description: Historical ketjs 0.2.0 measurements of database, HTTP, SSR and browser form workloads, with exact versions and reproduction steps.
 group: Verify and deploy
 order: 2
 # Maintained chart summaries; generated raw runs live outside the website.
@@ -9,21 +9,21 @@ benchmarkReports:
     date: "2026-10-07T04:08:14.899Z"
     processes: 4
     measurements:
-      - {"framework": "KetJS adapter", "version": "0.2.0", "medianPerSecond": 169577.36721044034, "engine": "SQLite", "databaseVersion": "3.51.2", "operation": "point", "title": "Primary-key lookup", "minPerSecond": 164903.57263590128, "maxPerSecond": 176349.48178470388}
-      - {"framework": "KetJS adapter", "version": "0.2.0", "medianPerSecond": 56770.960366397834, "engine": "SQLite", "databaseVersion": "3.51.2", "operation": "range", "title": "Indexed tenant read: 20 rows", "minPerSecond": 53386.28493527304, "maxPerSecond": 59478.32512684445}
-      - {"framework": "KetJS adapter", "version": "0.2.0", "medianPerSecond": 16239.764840819584, "engine": "SQLite", "databaseVersion": "3.51.2", "operation": "insert", "title": "Single committed insert", "minPerSecond": 15022.778362806483, "maxPerSecond": 16674.876820183697}
-      - {"framework": "KetJS adapter", "version": "0.2.0", "medianPerSecond": 5637.3923167880885, "engine": "SQLite", "databaseVersion": "3.51.2", "operation": "batch", "title": "Transaction: 25 inserts", "minPerSecond": 5322.687957418506, "maxPerSecond": 6276.839766843003}
-      - {"framework": "KetJS adapter", "version": "0.2.0", "medianPerSecond": 21061.489245486613, "engine": "SQLite", "databaseVersion": "3.51.2", "operation": "transfer", "title": "Transaction: two balance updates", "minPerSecond": 4593.97932915112, "maxPerSecond": 21972.870667881027}
+      - {"framework": "ketjs adapter", "version": "0.2.0", "medianPerSecond": 169577.36721044034, "engine": "SQLite", "databaseVersion": "3.51.2", "operation": "point", "title": "Primary-key lookup", "minPerSecond": 164903.57263590128, "maxPerSecond": 176349.48178470388}
+      - {"framework": "ketjs adapter", "version": "0.2.0", "medianPerSecond": 56770.960366397834, "engine": "SQLite", "databaseVersion": "3.51.2", "operation": "range", "title": "Indexed tenant read: 20 rows", "minPerSecond": 53386.28493527304, "maxPerSecond": 59478.32512684445}
+      - {"framework": "ketjs adapter", "version": "0.2.0", "medianPerSecond": 16239.764840819584, "engine": "SQLite", "databaseVersion": "3.51.2", "operation": "insert", "title": "Single committed insert", "minPerSecond": 15022.778362806483, "maxPerSecond": 16674.876820183697}
+      - {"framework": "ketjs adapter", "version": "0.2.0", "medianPerSecond": 5637.3923167880885, "engine": "SQLite", "databaseVersion": "3.51.2", "operation": "batch", "title": "Transaction: 25 inserts", "minPerSecond": 5322.687957418506, "maxPerSecond": 6276.839766843003}
+      - {"framework": "ketjs adapter", "version": "0.2.0", "medianPerSecond": 21061.489245486613, "engine": "SQLite", "databaseVersion": "3.51.2", "operation": "transfer", "title": "Transaction: two balance updates", "minPerSecond": 4593.97932915112, "maxPerSecond": 21972.870667881027}
       - {"framework": "Raw driver baseline", "version": "v24.14.1", "medianPerSecond": 174264.48927780823, "engine": "SQLite", "databaseVersion": "3.51.2", "operation": "point", "title": "Primary-key lookup", "minPerSecond": 145193.72472721722, "maxPerSecond": 190668.67504337712}
       - {"framework": "Raw driver baseline", "version": "v24.14.1", "medianPerSecond": 57155.948614646586, "engine": "SQLite", "databaseVersion": "3.51.2", "operation": "range", "title": "Indexed tenant read: 20 rows", "minPerSecond": 52810.35496990593, "maxPerSecond": 58640.42182010091}
       - {"framework": "Raw driver baseline", "version": "v24.14.1", "medianPerSecond": 16956.33611973333, "engine": "SQLite", "databaseVersion": "3.51.2", "operation": "insert", "title": "Single committed insert", "minPerSecond": 16371.557875863708, "maxPerSecond": 17134.31436535605}
       - {"framework": "Raw driver baseline", "version": "v24.14.1", "medianPerSecond": 5889.975721789828, "engine": "SQLite", "databaseVersion": "3.51.2", "operation": "batch", "title": "Transaction: 25 inserts", "minPerSecond": 4253.011663884481, "maxPerSecond": 6906.633980791127}
       - {"framework": "Raw driver baseline", "version": "v24.14.1", "medianPerSecond": 22713.143443360215, "engine": "SQLite", "databaseVersion": "3.51.2", "operation": "transfer", "title": "Transaction: two balance updates", "minPerSecond": 21431.61379923317, "maxPerSecond": 23909.81237898495}
-      - {"framework": "KetJS adapter", "version": "0.2.0", "medianPerSecond": 948.9643097110734, "engine": "PostgreSQL", "databaseVersion": "17.10", "operation": "point", "title": "Primary-key lookup", "minPerSecond": 821.3405857172634, "maxPerSecond": 953.6069427065095}
-      - {"framework": "KetJS adapter", "version": "0.2.0", "medianPerSecond": 927.5312984560967, "engine": "PostgreSQL", "databaseVersion": "17.10", "operation": "range", "title": "Indexed tenant read: 20 rows", "minPerSecond": 883.8020300032916, "maxPerSecond": 1082.8959886123985}
-      - {"framework": "KetJS adapter", "version": "0.2.0", "medianPerSecond": 309.9748237374366, "engine": "PostgreSQL", "databaseVersion": "17.10", "operation": "insert", "title": "Single committed insert", "minPerSecond": 228.15939658622332, "maxPerSecond": 427.3059466274766}
-      - {"framework": "KetJS adapter", "version": "0.2.0", "medianPerSecond": 34.13669594562573, "engine": "PostgreSQL", "databaseVersion": "17.10", "operation": "batch", "title": "Transaction: 25 inserts", "minPerSecond": 28.74241514610309, "maxPerSecond": 37.6297001737777}
-      - {"framework": "KetJS adapter", "version": "0.2.0", "medianPerSecond": 278.2401747023888, "engine": "PostgreSQL", "databaseVersion": "17.10", "operation": "transfer", "title": "Transaction: two balance updates", "minPerSecond": 214.75328586201786, "maxPerSecond": 286.14895955548707}
+      - {"framework": "ketjs adapter", "version": "0.2.0", "medianPerSecond": 948.9643097110734, "engine": "PostgreSQL", "databaseVersion": "17.10", "operation": "point", "title": "Primary-key lookup", "minPerSecond": 821.3405857172634, "maxPerSecond": 953.6069427065095}
+      - {"framework": "ketjs adapter", "version": "0.2.0", "medianPerSecond": 927.5312984560967, "engine": "PostgreSQL", "databaseVersion": "17.10", "operation": "range", "title": "Indexed tenant read: 20 rows", "minPerSecond": 883.8020300032916, "maxPerSecond": 1082.8959886123985}
+      - {"framework": "ketjs adapter", "version": "0.2.0", "medianPerSecond": 309.9748237374366, "engine": "PostgreSQL", "databaseVersion": "17.10", "operation": "insert", "title": "Single committed insert", "minPerSecond": 228.15939658622332, "maxPerSecond": 427.3059466274766}
+      - {"framework": "ketjs adapter", "version": "0.2.0", "medianPerSecond": 34.13669594562573, "engine": "PostgreSQL", "databaseVersion": "17.10", "operation": "batch", "title": "Transaction: 25 inserts", "minPerSecond": 28.74241514610309, "maxPerSecond": 37.6297001737777}
+      - {"framework": "ketjs adapter", "version": "0.2.0", "medianPerSecond": 278.2401747023888, "engine": "PostgreSQL", "databaseVersion": "17.10", "operation": "transfer", "title": "Transaction: two balance updates", "minPerSecond": 214.75328586201786, "maxPerSecond": 286.14895955548707}
       - {"framework": "Raw driver baseline", "version": "3.4.9", "medianPerSecond": 999.0729997127307, "engine": "PostgreSQL", "databaseVersion": "17.10", "operation": "point", "title": "Primary-key lookup", "minPerSecond": 897.3776560383524, "maxPerSecond": 1096.436356239477}
       - {"framework": "Raw driver baseline", "version": "3.4.9", "medianPerSecond": 962.8526762568525, "engine": "PostgreSQL", "databaseVersion": "17.10", "operation": "range", "title": "Indexed tenant read: 20 rows", "minPerSecond": 922.9342823056834, "maxPerSecond": 1123.6192476505971}
       - {"framework": "Raw driver baseline", "version": "3.4.9", "medianPerSecond": 317.8161261204675, "engine": "PostgreSQL", "databaseVersion": "17.10", "operation": "insert", "title": "Single committed insert", "minPerSecond": 214.76978042682063, "maxPerSecond": 418.7726276225254}
@@ -33,9 +33,9 @@ benchmarkReports:
     date: "2026-10-07T04:09:34.024Z"
     processes: 4
     measurements:
-      - {"framework": "KetJS", "version": "0.2.0", "medianPerSecond": 20758.83104526715, "engine": "SQLite", "databaseVersion": "3.51.2", "path": "/json", "minPerSecond": 16631.534110065477, "maxPerSecond": 21542.861502209053}
-      - {"framework": "KetJS", "version": "0.2.0", "medianPerSecond": 17125.05143689714, "engine": "SQLite", "databaseVersion": "3.51.2", "path": "/db/point", "minPerSecond": 15882.410602501723, "maxPerSecond": 18503.981970182558}
-      - {"framework": "KetJS", "version": "0.2.0", "medianPerSecond": 12298.83041937429, "engine": "SQLite", "databaseVersion": "3.51.2", "path": "/db/range", "minPerSecond": 11879.567234196413, "maxPerSecond": 12421.43606660073}
+      - {"framework": "ketjs", "version": "0.2.0", "medianPerSecond": 20758.83104526715, "engine": "SQLite", "databaseVersion": "3.51.2", "path": "/json", "minPerSecond": 16631.534110065477, "maxPerSecond": 21542.861502209053}
+      - {"framework": "ketjs", "version": "0.2.0", "medianPerSecond": 17125.05143689714, "engine": "SQLite", "databaseVersion": "3.51.2", "path": "/db/point", "minPerSecond": 15882.410602501723, "maxPerSecond": 18503.981970182558}
+      - {"framework": "ketjs", "version": "0.2.0", "medianPerSecond": 12298.83041937429, "engine": "SQLite", "databaseVersion": "3.51.2", "path": "/db/range", "minPerSecond": 11879.567234196413, "maxPerSecond": 12421.43606660073}
       - {"framework": "Node HTTP baseline", "version": "v24.14.1", "medianPerSecond": 23814.927801223588, "engine": "SQLite", "databaseVersion": "3.51.2", "path": "/json", "minPerSecond": 12564.437799008592, "maxPerSecond": 25955.74950268374}
       - {"framework": "Node HTTP baseline", "version": "v24.14.1", "medianPerSecond": 18822.656827664257, "engine": "SQLite", "databaseVersion": "3.51.2", "path": "/db/point", "minPerSecond": 14166.223706559143, "maxPerSecond": 21194.883549812326}
       - {"framework": "Node HTTP baseline", "version": "v24.14.1", "medianPerSecond": 14101.349833690558, "engine": "SQLite", "databaseVersion": "3.51.2", "path": "/db/range", "minPerSecond": 11971.492822858103, "maxPerSecond": 15186.791508294144}
@@ -45,9 +45,9 @@ benchmarkReports:
       - {"framework": "Fastify", "version": "5.12.5", "medianPerSecond": 19270.140422649485, "engine": "SQLite", "databaseVersion": "3.51.2", "path": "/json", "minPerSecond": 17918.9642838644, "maxPerSecond": 22962.359669485526}
       - {"framework": "Fastify", "version": "5.12.5", "medianPerSecond": 17497.158223892686, "engine": "SQLite", "databaseVersion": "3.51.2", "path": "/db/point", "minPerSecond": 15728.828392406971, "maxPerSecond": 18031.352081048473}
       - {"framework": "Fastify", "version": "5.12.5", "medianPerSecond": 13579.371125982052, "engine": "SQLite", "databaseVersion": "3.51.2", "path": "/db/range", "minPerSecond": 11859.835278006572, "maxPerSecond": 14155.403558567588}
-      - {"framework": "KetJS", "version": "0.2.0", "medianPerSecond": 20159.3333652484, "engine": "PostgreSQL", "databaseVersion": "17.10", "path": "/json", "minPerSecond": 15917.784642322376, "maxPerSecond": 22100.274137325574}
-      - {"framework": "KetJS", "version": "0.2.0", "medianPerSecond": 950.0791505791065, "engine": "PostgreSQL", "databaseVersion": "17.10", "path": "/db/point", "minPerSecond": 823.2902818962287, "maxPerSecond": 1187.9024751401028}
-      - {"framework": "KetJS", "version": "0.2.0", "medianPerSecond": 918.0157579137319, "engine": "PostgreSQL", "databaseVersion": "17.10", "path": "/db/range", "minPerSecond": 842.506155966058, "maxPerSecond": 1187.6051135832695}
+      - {"framework": "ketjs", "version": "0.2.0", "medianPerSecond": 20159.3333652484, "engine": "PostgreSQL", "databaseVersion": "17.10", "path": "/json", "minPerSecond": 15917.784642322376, "maxPerSecond": 22100.274137325574}
+      - {"framework": "ketjs", "version": "0.2.0", "medianPerSecond": 950.0791505791065, "engine": "PostgreSQL", "databaseVersion": "17.10", "path": "/db/point", "minPerSecond": 823.2902818962287, "maxPerSecond": 1187.9024751401028}
+      - {"framework": "ketjs", "version": "0.2.0", "medianPerSecond": 918.0157579137319, "engine": "PostgreSQL", "databaseVersion": "17.10", "path": "/db/range", "minPerSecond": 842.506155966058, "maxPerSecond": 1187.6051135832695}
       - {"framework": "Node HTTP baseline", "version": "v24.14.1", "medianPerSecond": 23474.837378597455, "engine": "PostgreSQL", "databaseVersion": "17.10", "path": "/json", "minPerSecond": 18760.93784661934, "maxPerSecond": 27878.0453301539}
       - {"framework": "Node HTTP baseline", "version": "v24.14.1", "medianPerSecond": 1110.5284810044932, "engine": "PostgreSQL", "databaseVersion": "17.10", "path": "/db/point", "minPerSecond": 904.3656197950877, "maxPerSecond": 1170.1300176146913}
       - {"framework": "Node HTTP baseline", "version": "v24.14.1", "medianPerSecond": 931.013526954483, "engine": "PostgreSQL", "databaseVersion": "17.10", "path": "/db/range", "minPerSecond": 789.1764450560561, "maxPerSecond": 1010.5671373830496}
@@ -75,7 +75,7 @@ benchmarkReports:
 
 ## How to read the comparisons
 
-These are **historical KetJS 0.2.0 results**. Most runs used **Node.js 24.14.1**. The SSR renderer
+These are **historical ketjs 0.2.0 results**. Most runs used **Node.js 24.14.1**. The SSR renderer
 comparison used **Node.js 26.7.0**. This documentation update precedes the versioned 1.0 release
 candidate, so the page preserves the original measurements and environments. To measure the
 candidate, use the [existing harnesses](#reproduce) with a [supported Node.js version](/docs/quick-start/#requirements).
@@ -86,13 +86,13 @@ The HTML charts above use maintained summaries of the measured runs, with **data
 
 `bench/ssr-comparison/database.mjs` creates **50,000 products**, a primary key and a composite `(tenant, value, id)` index. It measures an actual primary-key lookup, a tenant-filtered 20-row indexed read, an individually committed insert, a transaction containing 25 inserts and a two-update balance transfer. The unit for transactions is **transactions/s**, not individual statements/s. Seed data and migrations are outside timing; output rows, insert counts, total balances and rollback correctness are checked.
 
-SQLite uses a temporary **on-disk file**, WAL and `synchronous=FULL` (2). Both its KetJS adapter and raw `node:sqlite` baseline prepare each statement, so neither gets an artificial prepared-statement-cache advantage. PostgreSQL uses an owned, disposable **PostgreSQL 17.10** Docker container with `synchronous_commit=on` and a **one-connection** pool for both the KetJS adapter and raw `postgres.js` baseline. Engine and driver versions appear beside the chart values.
+SQLite uses a temporary **on-disk file**, WAL and `synchronous=FULL` (2). Both its ketjs adapter and raw `node:sqlite` baseline prepare each statement, so neither gets an artificial prepared-statement-cache advantage. PostgreSQL uses an owned, disposable **PostgreSQL 17.10** Docker container with `synchronous_commit=on` and a **one-connection** pool for both the ketjs adapter and raw `postgres.js` baseline. Engine and driver versions appear beside the chart values.
 
 The raw driver is a lower-level baseline, not another business framework. These adapter operations do not include model validation, authorization, tenant resolution or a domain-function call. SQLite runs natively on macOS; PostgreSQL includes the Docker VM and local TCP path. Compare the two bars **within one engine and workload**, not SQLite versus PostgreSQL as a universal database ranking. Concurrent writes, lock contention, tenant fleets and production-sized datasets need separate fixtures.
 
 ### HTTP server workloads
 
-`bench/ssr-comparison/server.mjs` compares **KetJS**, **Express 5.2.1**, **Fastify 5.12.5** and a native **Node HTTP** baseline. All four use the same KetJS adapter, schema, SQL and JSON payload; this isolates routing/response overhead from ORM differences. The native KetJS server is created through its public `createKetServer()` API. Routes return a small JSON response, one product, or 20 indexed products.
+`bench/ssr-comparison/server.mjs` compares **ketjs**, **Express 5.2.1**, **Fastify 5.12.5** and a native **Node HTTP** baseline. All four use the same ketjs adapter, schema, SQL and JSON payload; this isolates routing/response overhead from ORM differences. The native ketjs server is created through its public `createKetServer()` API. Routes return a small JSON response, one product, or 20 indexed products.
 
 Each run uses **16 keep-alive HTTP/1.1 clients**, 160 warm-up requests and 1,600 timed requests per route, on loopback. Every response status and result is checked. Timing includes the local load generator, JSON parsing and assertions. The charts report median throughput and observed throughput ranges. The PostgreSQL pool of one connection intentionally bounds concurrency; this is not a saturated production load test. Authentication, permissions, domain functions, TLS, proxies, compression, network distance and startup time are outside this fixture.
 
@@ -106,7 +106,7 @@ The chart was measured on an isolated Linux server (Intel Xeon E5-2680 v4, 28 lo
 
 Raw run files and generated reports are not checked into the repository or served by this site. Chart summaries remain in this page's Markdown frontmatter. Re-run the harnesses below to inspect current raw results locally under `.artifacts/benchmarks/`.
 
-Measured **2026-10-07**, using the **KetJS 0.2.0** source: Node.js **24.14.1**, macOS Darwin **25.2.0**, Apple **M1 Pro**, arm64, **10 logical CPUs** and **32 GiB RAM**. Generated environment/digest records are local artifacts rather than published downloads.
+Measured **2026-10-07**, using the **ketjs 0.2.0** source: Node.js **24.14.1**, macOS Darwin **25.2.0**, Apple **M1 Pro**, arm64, **10 logical CPUs** and **32 GiB RAM**. Generated environment/digest records are local artifacts rather than published downloads.
 
 Node workloads ran **three independent processes, sequentially**. Tables report the median of those runs. Every workload validates its result before reporting it. The generated local reports record the source revision and digest. The database and HTTP code paths measured here are the same in 0.2.0.
 
@@ -186,7 +186,7 @@ The old lit comparison used a different fixture and environment; no current cros
 
 ## Browser form sessions
 
-Measured **2026-10-09**, at KetJS source revision **`d7af51c5`** (ketjs-view 0.2.0), against
+Measured **2026-10-09**, at ketjs source revision **`d7af51c5`** (ketjs-view 0.2.0), against
 **React 19.3.0**, **React Hook Form 7.89.0** and **Formik 2.4.9**. The private
 `bench/form-comparison/` deployment bundles minified production React with esbuild 0.28.2,
 without StrictMode. Environment: Apple M1 Pro, 32 GiB RAM, arm64 macOS Darwin 25.2.0,
@@ -205,10 +205,10 @@ field, and dirty/error/pending status. RHF uses uncontrolled `register` with exa
 subscriptions and memoized components; Formik uses `FastField` for independent fields. Nested
 fixtures initialize `useFieldArray`/`FieldArray` and contain stable row keys, nullable IDs,
 decimal weights, boolean flags and attribute-value records. Three controls per variant plus
-one title produce 31, 301 or 751 controls. KetJS flat forms use the default native adapter;
+one title produce 31, 301 or 751 controls. ketjs flat forms use the default native adapter;
 its nested forms use a custom structured reader, equality-guarded writer and indexed issue
-lookup. KetJS mounts native controls once and updates field mirrors through effects with primitive
-`computed` selectors; the timer does not include a KetJS TSX component-tree render on each edit.
+lookup. ketjs mounts native controls once and updates field mirrors through effects with primitive
+`computed` selectors; the timer does not include a ketjs TSX component-tree render on each edit.
 
 ### Valid input changes
 
@@ -217,7 +217,7 @@ error text and the changed field's value-mirror DOM settle, including asynchrono
 The driver value assignment, preceding animation frame and correctness assertions are excluded.
 This does **not** measure layout, paint or INP. Each cell is **median / p95, in milliseconds**.
 
-| Workload | KetJS | RHF | Formik FastField |
+| Workload | ketjs | RHF | Formik FastField |
 | --- | ---: | ---: | ---: |
 | 10 flat fields | 0.20 / 0.50 | 0.30 / 0.40 | 0.90 / 1.70 |
 | 100 flat fields | 0.60 / 0.70 | 0.40 / 0.60 | 1.80 / 2.10 |
@@ -231,7 +231,7 @@ This does **not** measure layout, paint or INP. Each cell is **median / p95, in 
 The middle field becomes empty (flat) or a malformed decimal (nested). The same settlement
 boundary includes displaying its error. Each cell is **median / p95, in milliseconds**.
 
-| Workload | KetJS | RHF | Formik FastField |
+| Workload | ketjs | RHF | Formik FastField |
 | --- | ---: | ---: | ---: |
 | 10 flat fields | 0.25 / 0.40 | 0.80 / 2.10 | 0.80 / 1.10 |
 | 100 flat fields | 0.60 / 0.70 | 1.35 / 1.70 | 1.70 / 2.00 |
@@ -249,7 +249,7 @@ guards DOM writes and caches baseline validation. The before/after runs have ide
 digests, package versions, viewport and workloads; each revision has two browser runs. Each cell
 is **median / p95, in milliseconds**.
 
-| KetJS operation | Before `756efdf9` | After `d7af51c5` |
+| ketjs operation | Before `756efdf9` | After `d7af51c5` |
 | --- | ---: | ---: |
 | Valid edit, 500 flat fields | 2.70 / 3.00 | 2.30 / 2.60 |
 | One invalid field, 500 flat fields | **64.05 / 65.80** | **2.35 / 3.00** |
@@ -264,13 +264,13 @@ explicit structured reader/writer, so it does not establish default nested-path 
 ### API submit and accepted baseline
 
 These timers include client validation, a mock accepted receipt and baseline reset, with no HTTP
-or database. KetJS additionally snapshots mutation identity, checks receipts and locks native
+or database. ketjs additionally snapshots mutation identity, checks receipts and locks native
 controls; RHF uses `handleSubmit`/`reset`, while Formik uses `submitForm`, projects accepted values
 through the shared schema and calls `resetForm`. These application flows have different library
 semantics, so the figures do not rank equivalent server transactions. Each cell is
 **median / p95, in milliseconds**.
 
-| Workload | KetJS | RHF | Formik FastField |
+| Workload | ketjs | RHF | Formik FastField |
 | --- | ---: | ---: | ---: |
 | 10 flat fields | 0.20 / 0.50 | 0.60 / 1.40 | 0.20 / 0.60 |
 | 100 flat fields | 0.80 / 1.00 | 2.55 / 3.80 | 0.40 / 0.50 |
@@ -284,7 +284,7 @@ semantics, so the figures do not rank equivalent server transactions. Each cell 
 Counters come from separate fresh mounts, with prototype wrappers and MutationObserver;
 timed mounts have neither. For **one valid edit in an already dirty 500-field form after warmup**:
 
-| Counter | KetJS | RHF | Formik FastField |
+| Counter | ketjs | RHF | Formik FastField |
 | --- | ---: | ---: | ---: |
 | Field-view executions | 1 | 1 | 1 |
 | Unedited field-view executions | 0 | 0 | 0 |
@@ -292,7 +292,7 @@ timed mounts have neither. For **one valid edit in an already dirty 500-field fo
 | Status view executions | 1 | 0 | 2 |
 | Completed root refinements | 1 | 1 | 1 |
 | Successful custom field-rule calls | 500 | 500 | 500 |
-| KetJS selector reads | 500 | Not applicable | Not applicable |
+| ketjs selector reads | 500 | Not applicable | Not applicable |
 | Form `aria-busy` setter calls | 0 | 0 | 0 |
 | Input `value` setter calls | 0 | 0 | 0 |
 | Disabled-property writes | 0 | 0 | 0 |
@@ -300,7 +300,7 @@ timed mounts have neither. For **one valid edit in an already dirty 500-field fo
 | Text setter calls | 2 | 1 | 1 |
 | MutationObserver records | 2 | 7 | 8 |
 
-On the invalid/recovery transitions, KetJS executes one field view and RHF/Formik execute the
+On the invalid/recovery transitions, ketjs executes one field view and RHF/Formik execute the
 edited field twice; all three execute **zero unedited field views**. The extra React execution
 reflects the separate value/error updates. Clean-to-dirty status changes are exercised during
 warmup, not represented by the zero RHF status-render count in the valid-edit probe.
@@ -313,7 +313,7 @@ with guarded writes it does not count actual adapter executions. Built-in valida
 represented by custom-rule counters, and a
 malformed structured child can skip the root refinement.
 
-KetJS validates the full draft on each edit and caches baseline validation until the baseline
+ketjs validates the full draft on each edit and caches baseline validation until the baseline
 or a tracked rule dependency changes. Compared with the earlier 500-field probe, this reduces
 custom rule calls from 1,000 to 500 and removes 500 unchanged value/disabled assignments.
 Primitive selectors prevent unchanged field-view effects but still read the whole draft signal.
@@ -382,7 +382,7 @@ Run `node --test bench/form-comparison/workload.test.mjs` for its focused harnes
 
 - Current EJS, Liquid, Knex, Drizzle and lit comparisons need pinned competitor versions and equivalent maintained fixtures.
 - PostgreSQL queue throughput needs an isolated database service and a separately recorded run.
-- Product, pricing, stock, hospitality and storage workloads belong to KetSuite or its deployment repositories. Their old numbers no longer appear as KetJS-framework benchmarks.
+- Product, pricing, stock, hospitality and storage workloads belong to KetSuite or its deployment repositories. Their old numbers no longer appear as ketjs-framework benchmarks.
 - Production HTTP capacity, concurrency/lock contention, layout/paint and full-page versus island timings need dedicated workloads beyond these local fixtures.
 
 Those gaps are explicit; there are no reused historical numbers standing in for fresh measurements.
