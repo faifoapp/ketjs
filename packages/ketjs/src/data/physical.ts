@@ -45,7 +45,7 @@ const expectedType = (adapter: Adapter, column: Column): string => normalizeType
 
 async function inspectSqliteTable(adapter: Adapter, table: string): Promise<PhysicalTable | null> {
   const q = adapter.quoteIdent
-  const rows = await adapter.all(`PRAGMA table_info(${q(table)})`)
+  const rows = await adapter.all(`PRAGMA main.table_xinfo(${q(table)})`)
   if (!rows.length) return null
 
   const columns: PhysicalTable['columns'] = {}
@@ -62,9 +62,9 @@ async function inspectSqliteTable(adapter: Adapter, table: string): Promise<Phys
   }
 
   const indexes: PhysicalTable['indexes'] = {}
-  for (const row of await adapter.all(`PRAGMA index_list(${q(table)})`)) {
+  for (const row of await adapter.all(`PRAGMA main.index_list(${q(table)})`)) {
     const name = String(row.name)
-    const fieldRows = (await adapter.all(`PRAGMA index_info(${q(name)})`)).sort(
+    const fieldRows = (await adapter.all(`PRAGMA main.index_info(${q(name)})`)).sort(
       (a, b) => Number(a.seqno) - Number(b.seqno),
     )
     const expression = fieldRows.some((field) => Number(field.cid) === -2)
@@ -100,6 +100,7 @@ async function inspectPostgresTable(adapter: Adapter, table: string): Promise<Ph
            JOIN information_schema.key_column_usage kcu
              ON kcu.constraint_name = tc.constraint_name
             AND kcu.constraint_schema = tc.constraint_schema
+            AND kcu.table_name = tc.table_name
           WHERE tc.table_schema = 'public'
             AND tc.table_name = $1
             AND tc.constraint_type = 'PRIMARY KEY'
@@ -193,6 +194,23 @@ export async function physicalSchemaIssues(
   previous: Schema,
   target: Schema,
 ): Promise<string[]> {
+  return comparePhysicalSchema(adapter, previous, target, false)
+}
+
+export async function artifactPhysicalSchemaIssues(
+  adapter: Adapter,
+  footprint: Schema,
+  target: Schema,
+): Promise<string[]> {
+  return comparePhysicalSchema(adapter, footprint, target, true)
+}
+
+async function comparePhysicalSchema(
+  adapter: Adapter,
+  previous: Schema,
+  target: Schema,
+  strict: boolean,
+): Promise<string[]> {
   const issues: string[] = []
   const tableNames = new Set([...Object.keys(previous.tables), ...Object.keys(target.tables)])
 
@@ -227,7 +245,7 @@ export async function physicalSchemaIssues(
       if (held.primary !== primary)
         issues.push(`column ${path} is ${held.primary ? '' : 'not '}the expected primary key`)
     }
-    for (const columnName of Object.keys(before?.columns ?? {})) {
+    for (const columnName of Object.keys(strict ? actual.columns : (before?.columns ?? {}))) {
       if (!expected.columns[columnName] && actual.columns[columnName])
         issues.push(`column ${tableName}.${columnName} still exists; expected it to be removed`)
     }
@@ -267,8 +285,17 @@ export async function physicalSchemaIssues(
     }
     for (const name of Object.keys(before?.indexes ?? {})) {
       const physicalName = `${tableName}__${name}`
-      if (!expected.indexes?.[name] && actual.indexes[catalogName(adapter, physicalName)])
+      if (
+        !catalogNames.has(catalogName(adapter, physicalName)) &&
+        actual.indexes[catalogName(adapter, physicalName)]
+      )
         issues.push(`index ${physicalName} still exists; expected it to be removed`)
+    }
+    if (strict) {
+      for (const name of Object.keys(actual.indexes)) {
+        if (name.startsWith(`${tableName}__`) && !catalogNames.has(name))
+          issues.push(`unexpected model index ${name}`)
+      }
     }
   }
   return issues

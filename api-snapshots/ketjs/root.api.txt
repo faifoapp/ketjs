@@ -412,6 +412,9 @@ export type DeploymentSpec = {
     theme?: KetModule;
     themes?: KetModule[];
     datastore?: string;
+    migration?: MigrationArtifactLocation & {
+        mode: 'artifact';
+    };
     requires?: string[];
     headless?: boolean;
     companies?: boolean;
@@ -1649,6 +1652,15 @@ export type Message = string | Partial<Record<Intl.LDMLPluralRule, string>>;
 ## Messages (type)
 export type Messages = Record<string, Catalog>;
 
+## MigrationArtifactLocation (type)
+export type MigrationArtifactLocation = {
+    directory: string;
+    dialect: MigrationDialect;
+};
+
+## MigrationDialect (type)
+export type MigrationDialect = 'sqlite' | 'postgres';
+
 ## MigrationOp (type)
 export type MigrationOp = {
     op: 'CREATE_TABLE';
@@ -2583,6 +2595,7 @@ export type ServeSpec = {
     securityHeaders?: SecurityHeaders;
     routes?: (ctx: ServeContext) => Record<string, HttpRouteEntry>;
     openStore?: OpenStore;
+    openReadStore?: OpenStore;
     openStorage?: OpenStorage;
     openTransport?: OpenTransport;
     openLog?: OpenLog;
@@ -3112,6 +3125,12 @@ export declare function compositionSchema(manifest: Manifest): CompositionSchema
 
 ## computed (value)
 export declare function computed<T>(fn: () => T): Computed<T>;
+
+## confirmArtifactMigration (value)
+export declare function confirmArtifactMigration(adapter: Adapter, options: MigrationArtifactLocation & Options & {
+    datastore: string;
+    id: string;
+}, change: (tx: Adapter) => Promise<void>): Promise<void>;
 
 ## confirmManualMigration (value)
 export declare function confirmManualMigration(adapter: Adapter, manifest: Manifest, o?: DeploymentMigrationOptions & {
@@ -4035,6 +4054,11 @@ export type Table = {
     indexes: Record<string, Index>;
 };
 
+### packages/ketjs/dist/data/migration-runner.d.ts — Options
+type Options = {
+    allowDestructive?: boolean;
+};
+
 ### packages/ketjs/dist/data/query.d.ts — Preload
 export type Preload = {
     name: string;
@@ -4255,6 +4279,7 @@ export type Tenant = {
 export type TenantSpec = {
     resolve: (url: URL, req: IncomingMessage) => string | null;
     open: (key: string, config: RuntimeConfig) => Adapter | Promise<Adapter>;
+    openRead?: (key: string, config: RuntimeConfig) => Adapter | Promise<Adapter>;
     exists?: (key: string, config: RuntimeConfig) => boolean | Promise<boolean>;
     list: () => Promise<string[]>;
     max?: number;

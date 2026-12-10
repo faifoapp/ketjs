@@ -17,7 +17,7 @@ import { KetError } from '../kernel/errors.ts'
 import { createTheme } from '../theme/render.ts'
 import { checkLayerOrder, LAYER_ORDER } from '../theme/tokens.ts'
 import { agentDescriptor } from '../agent/capabilities.ts'
-import { migrateOne } from '../data/fleet.ts'
+import { deploymentModelPreparation } from './model-migrations.ts'
 import { callFn } from './fn.ts'
 import { globalScope, scopesByCompany } from './ctx.ts'
 import { AGENT_PATH, createHttpServer, HEALTH_PATH } from './http.ts'
@@ -332,6 +332,8 @@ export type ServeSpec = {
   routes?: (ctx: ServeContext) => Record<string, HttpRouteEntry>
   /** Anything other than SQLite; the framework cannot depend on a driver. */
   openStore?: OpenStore
+  /** Open an existing custom store for read-only migration inspection, without creating files or a database. */
+  openReadStore?: OpenStore
   /** Override the built-in local/S3 storage selected by RuntimeConfig. */
   openStorage?: OpenStorage
   /** Inject a deployment-owned outbound provider for durable worker jobs. */
@@ -516,11 +518,15 @@ export async function bootDeploymentFromSpec(
 
   // Opened here only when there is one. With tenants there is no single datastore,
   // and a nullable field says that more honestly than a default one would.
+  const prepareModels = deploymentModelPreparation(spec, manifest, config.migrateOnBoot)
   const adapter: Adapter | null = serve.tenants ? null : await (serve.openStore ?? sqliteStore)(config)
   if (adapter) {
-    if (config.migrateOnBoot) {
-      const ops = await migrateOne(adapter, manifest, { deployment: spec.name })
-      if (ops.length) log(`  migrate: ${ops.length} operation(s)`)
+    try {
+      const count = await prepareModels(adapter)
+      if (count) log(`  migrate: ${count} operation(s)`)
+    } catch (error) {
+      await adapter.close().catch(() => {})
+      throw error
     }
   }
 
@@ -618,11 +624,11 @@ export async function bootDeploymentFromSpec(
           ...(serve.tenants.idleMs !== undefined ? { idleMs: serve.tenants.idleMs } : {}),
         }),
         manifest,
-        ...(config.migrateOnBoot
+        ...(spec.migration || config.migrateOnBoot
           ? {
               prepare: async (key, a) => {
-                const ops = await migrateOne(a, manifest, { deployment: spec.name })
-                if (ops.length) log(`  migrate [${key}]: ${ops.length} operation(s)`)
+                const count = await prepareModels(a)
+                if (count) log(`  migrate [${key}]: ${count} operation(s)`)
               },
             }
           : {}),

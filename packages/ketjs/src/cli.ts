@@ -5,10 +5,10 @@
 import { writeFileSync, mkdirSync, existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { serveSourceDev } from './dev.ts'
-import { delimiter, extname, join, normalize, resolve } from 'node:path'
+import { delimiter, dirname, extname, join, normalize, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { composeWorkspace, explainWorkspace } from './kernel/workspace.ts'
-import type { DeploymentSpec, WorkspaceDeclaration } from './kernel/workspace.ts'
+import type { DeploymentSpec, Workspace, WorkspaceDeclaration } from './kernel/workspace.ts'
 import { resolveWorkspace } from './kernel/modules.ts'
 import type { ResolvedModuleInfo } from './kernel/modules.ts'
 import { diffManifests, formatDiff } from './kernel/diff.ts'
@@ -27,10 +27,17 @@ import {
 import { classificationInventory, formatClassification } from './kernel/classification.ts'
 import { readConfig, sqliteStore } from './server/config.ts'
 import { schemaFromManifest, planMigration, renderSql } from './data/migrate.ts'
-import { migrateOne, migrateFleet, formatFleet, verifyPhysicalSchema } from './data/fleet.ts'
+import { migrateFleet, formatFleet, verifyPhysicalSchema } from './data/fleet.ts'
 import type { PhysicalSchemaVerification } from './data/fleet.ts'
 import { createAdapterPool } from './data/pool.ts'
-import { sqliteAdapter } from './data/sqlite.ts'
+import { inspectSqliteFile, sqliteAdapter } from './data/sqlite.ts'
+import { generateMigrationArtifact } from './data/migration-artifacts.ts'
+import {
+  applyMigrationArtifacts,
+  baselineMigrationArtifacts,
+  migrationArtifactStatus,
+} from './data/migration-runner.ts'
+import { deploymentArtifactChain, deploymentModelPreparation } from './server/model-migrations.ts'
 import { bootDeployment, bootDeploymentFromSpec, serveBootedDeployment } from './server/boot.ts'
 import { bootRuntime } from './server/runtime.ts'
 import { callFn } from './server/fn.ts'
@@ -40,7 +47,8 @@ import { createQueue } from './server/queue.ts'
 import { scaffold } from './scaffold/index.ts'
 import { KetError } from './kernel/errors.ts'
 import { CookieJar, createTestDeployment, TestClient, TestHttpError } from './testing.ts'
-import type { Manifest } from './types.ts'
+import type { Adapter, Manifest } from './types.ts'
+import { isDeepStrictEqual } from 'node:util'
 
 const [, , cmd = 'help', ...rest] = process.argv
 const flag = (name: string) => rest.includes(`--${name}`)
@@ -172,6 +180,189 @@ const pickFleetSpec = (specs: DeploymentSpec[]): DeploymentSpec => {
   return fleets[0] as DeploymentSpec
 }
 
+const migrationValueOptions = [
+  'workspace',
+  'module-path',
+  'deployment',
+  'datastore',
+  'dialect',
+  'dir',
+  'tenant',
+  'at',
+  'through',
+]
+const migrateAction = () => positionals(migrationValueOptions)[0]
+
+async function migrateCommitted(action: string, ws: Workspace, specs: DeploymentSpec[]) {
+  // A missing option value must not silently turn a scoped apply into a full apply.
+  if (positionals(migrationValueOptions).length !== 1) throw new Error('expected one migrate action')
+  const booleans = new Set(['all', 'allow-destructive', 'dry-run', 'manual'])
+  for (const argument of rest.filter((part) => part.startsWith('--'))) {
+    const name = argument.slice(2).split('=')[0]!
+    if (booleans.has(name) && !argument.includes('=')) continue
+    if (!migrationValueOptions.includes(name)) throw new Error(`unknown migration option "${argument}"`)
+    if (!opt(name) || opt(name)?.startsWith('--') || (opts(name).length !== 1 && name !== 'module-path'))
+      throw new Error(`--${name} requires an explicit value`)
+  }
+  const allowDestructive = flag('allow-destructive')
+  const dryRun = flag('dry-run')
+  const all = flag('all')
+  const tenant = opt('tenant')
+  if (all && tenant) throw new Error('pass either --tenant KEY or --all, not both')
+  if (action === 'generate') {
+    // Generate owns no real datastore. The workspace union and the files on disk are its inputs.
+    const datastore = opt('datastore')
+    const dialect = opt('dialect')
+    const directory = opt('dir')
+    if (
+      !datastore ||
+      !directory ||
+      (dialect !== 'sqlite' && dialect !== 'postgres') ||
+      all ||
+      tenant ||
+      opt('deployment') ||
+      opt('through') ||
+      opt('at')
+    )
+      throw new Error(
+        'usage: ket migrate generate --datastore KEY --dialect sqlite|postgres --dir DIRECTORY [--dry-run]',
+      )
+    const slot = Object.hasOwn(ws.datastores, datastore) ? ws.datastores[datastore] : undefined
+    if (!slot) throw new Error(`unknown logical datastore "${datastore}"`)
+    const deployments = Object.fromEntries(
+      slot.deployments.map((name) => [name, schemaFromManifest(ws.deployments[name]!)]),
+    )
+    const artifact = generateMigrationArtifact(
+      { dialect, directory },
+      datastore,
+      { schema: slot.schema, deployments },
+      {
+        allowDestructive,
+        dryRun,
+        manual: flag('manual'),
+      },
+    )
+    if (!artifact) console.log(`No schema or ownership changes for ${datastore}`)
+    else {
+      console.log(
+        `${dryRun ? 'Would write' : 'Wrote'} ${artifact.path} (${artifact.artifact.metadata.kind}, ${artifact.artifact.statements.length} SQL statements)`,
+      )
+      if (dryRun && artifact.sql) console.log(artifact.sql)
+    }
+    return
+  }
+
+  if (!['apply', 'status', 'baseline'].includes(action)) throw new Error(`unknown migrate action "${action}"`)
+  if (opt('dir') || opt('datastore') || opt('dialect') || flag('manual'))
+    throw new Error(`migrate ${action} uses the selected deployment's migration configuration`)
+  if (action !== 'apply' && opt('through')) throw new Error('--through is only for migrate apply')
+  if (action !== 'baseline' && opt('at')) throw new Error('--at is only for migrate baseline')
+  const baseline = opt('at')
+  if (action === 'baseline' && (!baseline || dryRun))
+    throw new Error(
+      'usage: ket migrate baseline --at REVIEWED_INITIAL_ID [--deployment NAME] [--tenant KEY | --all]',
+    )
+  if (!all && !opt('deployment') && specs.filter((spec) => spec.serve).length > 1)
+    throw new Error('multiple deployments have stores; pass --deployment NAME')
+  const spec = all ? pickFleetSpec(specs) : pickSpec(specs)
+  const serve = spec.serve
+  if (!serve) throw new Error(`deployment "${spec.name}" declares no serve block`)
+  const chain = deploymentArtifactChain(spec, ws.deployments[spec.name]!)
+  // Apply the complete logical datastore, even when opened through just one of its deployments.
+  const slot = ws.datastores[spec.datastore ?? 'main']!
+  const desired = {
+    schema: slot.schema,
+    deployments: Object.fromEntries(
+      slot.deployments.map((name) => [name, schemaFromManifest(ws.deployments[name]!)]),
+    ),
+  }
+  if (!isDeepStrictEqual(chain.at(-1)!.metadata.target, desired))
+    throw new Error(
+      'the committed artifact tip does not cover the workspace datastore union; run ket migrate generate',
+    )
+  const tenants = serve.tenants
+  if (tenants && !all && !tenant) throw new Error('pass --tenant KEY or --all to select a tenant datastore')
+  if (!tenants && (all || tenant)) throw new Error(`deployment "${spec.name}" serves a single datastore`)
+  const through = opt('through')
+  if (through && !chain.some(({ metadata }) => metadata.id === through))
+    throw new Error(`unknown --through artifact ${through}`)
+  const inspect = action === 'status' || dryRun
+  const config = readConfig(process.env, { sqliteFile: `.ket/${spec.name}.db`, ...serve.defaults })
+  const work = async (adapter: Adapter): Promise<string> => {
+    if (inspect) {
+      // Status and apply --dry-run stop here. Neither writes a marker nor runs model SQL.
+      const state = await migrationArtifactStatus(adapter, chain)
+      const last = state.history.at(-1)
+      const pending = through ? state.pending.slice(0, state.pending.indexOf(through) + 1) : state.pending
+      return state.phase === 'legacy'
+        ? 'legacy marker present; review baseline eligibility with ket migrate baseline --at ID'
+        : `${last ? `${last.id} (${last.outcome})` : 'no applied history'}; ${pending.length} pending${pending.length ? `, next ${pending[0]}` : ''}`
+    }
+    // Baseline proves the reviewed initial schema already exists. Apply executes pending stored SQL.
+    const result =
+      action === 'baseline'
+        ? await baselineMigrationArtifacts(adapter, chain, baseline!)
+        : await applyMigrationArtifacts(adapter, chain, { allowDestructive, ...(through ? { through } : {}) })
+    return result.length
+      ? result.map(({ id, outcome }) => `${outcome} ${id}`).join('; ')
+      : 'already up to date for the requested transition'
+  }
+  const keys = tenants ? await tenants.list() : []
+  if (tenant && !keys.includes(tenant))
+    throw new Error(`unknown tenant "${tenant}" for deployment "${spec.name}"`)
+  for (const key of all ? [...new Set(keys)].sort() : [tenant ?? '']) {
+    // Lease one real datastore at a time. A tenant failure does not roll back another tenant.
+    try {
+      const builtIn = !tenants && !serve.openStore
+      const file = config.sqliteFile
+      if (builtIn && !config.databaseUrl && chain[0]!.metadata.dialect !== 'sqlite')
+        throw new Error('history dialect does not match the SQLite store')
+      if (builtIn && !config.databaseUrl && (file === ':memory:' || !existsSync(file))) {
+        if (inspect) {
+          // Report an absent SQLite datastore without opening SQLite or creating its directory.
+          const pending = through
+            ? chain.findIndex(({ metadata }) => metadata.id === through) + 1
+            : chain.length
+          console.log(`ok    ${spec.name}: no database file; ${pending} pending`)
+          continue
+        }
+        if (action === 'baseline' || file === ':memory:')
+          throw new Error('an existing persistent SQLite database is required')
+        mkdirSync(dirname(file), { recursive: true })
+      }
+      let report: string
+      if (inspect && builtIn && !serve.openReadStore && !config.databaseUrl) {
+        // A checkpointed SQLite read avoids creating WAL bookkeeping files.
+        report = await inspectSqliteFile(file, work)
+      } else {
+        let adapter: Adapter
+        if (tenants) {
+          // Custom stores must supply a non-creating reader for inspection.
+          if (inspect && !tenants.openRead)
+            throw new Error('configure serve.tenants.openRead for read-only migration inspection')
+          if ((inspect || action === 'baseline') && tenants.exists && !(await tenants.exists(key, config)))
+            throw new Error('datastore does not exist')
+          adapter = await (inspect ? tenants.openRead! : tenants.open)(key, config)
+        } else if (inspect) {
+          if (!serve.openReadStore)
+            throw new Error('configure serve.openReadStore for read-only migration inspection')
+          adapter = await serve.openReadStore(config)
+        } else adapter = await (serve.openStore ?? sqliteStore)(config)
+        try {
+          if (tenants) await adapter.open()
+          report = await work(adapter)
+        } finally {
+          await adapter.close()
+        }
+      }
+      console.log(`ok    ${key || spec.name}: ${report}`)
+    } catch (error) {
+      console.error(`FAIL  ${key || spec.name}: ${(error as Error).message}`)
+      process.exitCode = 1
+    }
+  }
+}
+
 const pickDeployment = (ws: { deployments: Record<string, Manifest> }): [string, Manifest] => {
   const name = opt('deployment') ?? (Object.keys(ws.deployments)[0] as string)
   const m = ws.deployments[name]
@@ -201,6 +392,9 @@ const HELP = `ket — zero-dependency fullstack framework
     --all                   with --json, inventory every deployment
   ket migrate [--deployment X]     plan migrations (add --allow-destructive to permit data loss)
     --all                   …or apply them to every tenant database (add --dry-run)
+  ket migrate generate --datastore KEY --dialect sqlite|postgres --dir DIRECTORY
+  ket migrate apply|status --deployment NAME [--tenant KEY | --all]
+  ket migrate baseline --deployment NAME --at INITIAL_ID [--tenant KEY | --all]
   ket schema verify [--deployment X]  compare the physical database, migration marker, and manifest
     --tenant KEY            select one tenant database; --all verifies the complete tenant fleet
   ket diff --against FILE   compare the current manifest with a stored one
@@ -551,7 +745,9 @@ try {
   if ((cmd === 'serve' || cmd === 'worker') && flag('watch')) await watchCommand(cmd, rest)
 
   const { ws, deployments: specs, resolved } = await loadWorkspace()
-  if (!(cmd === 'migrate' && flag('dry-run')) && cmd !== 'schema') mkdirSync('.ket', { recursive: true })
+  // Artifact commands own their output paths. Merely inspecting them must not create .ket.
+  if (!(cmd === 'migrate' && (migrateAction() || flag('dry-run'))) && cmd !== 'schema')
+    mkdirSync('.ket', { recursive: true })
 
   if (cmd === 'serve') {
     const spec = pickSpec(specs)
@@ -616,12 +812,14 @@ try {
     const tenant = opt('tenant')
     if (spec.serve.tenants && !tenant)
       throw new Error(`deployment "${spec.name}" has tenant databases; pass --tenant NAME`)
+    // Legacy provision still migrates as before. Artifact provision checks readiness only.
+    const prepareModels = deploymentModelPreparation(spec, runtime.manifest, true)
     const adapter = spec.serve.tenants
       ? await spec.serve.tenants.open(tenant as string, runtime.config)
       : await (spec.serve.openStore ?? sqliteStore)(runtime.config)
     if (spec.serve.tenants) await adapter.open()
     try {
-      await migrateOne(adapter, runtime.manifest, { deployment: spec.name })
+      await prepareModels(adapter)
       const result = await callFn(fnKey, jsonObject('-', '--input'), {
         adapter,
         manifest: runtime.manifest,
@@ -928,43 +1126,54 @@ try {
       }
     }
   } else if (cmd === 'migrate') {
-    if (flag('all')) {
-      // The fleet. A deployment that ships a new module has to reach every tenant
-      // database, and one that cannot be opened must not stop the others — a
-      // half-migrated fleet you cannot see is worse than one you can.
-      const spec = pickFleetSpec(specs)
-      const tenants = spec.serve?.tenants
-      if (!tenants) throw new Error(`deployment "${spec.name}" serves a single datastore; drop --all`)
-      const config = readConfig(process.env, spec.serve?.defaults ?? {})
-      const pool = createAdapterPool({ create: (key) => tenants.open(key, config) })
-      try {
-        const keys = await tenants.list()
-        const m = ws.deployments[spec.name] as Manifest
-        const results = await migrateFleet(pool, keys, m, {
-          deployment: spec.name,
-          allowDestructive: flag('allow-destructive'),
-          dryRun: flag('dry-run'),
-        })
-        console.log(formatFleet(results))
-        process.exit(results.some((r) => r.error) ? 1 : 0)
-      } finally {
-        await pool.close()
+    const action = migrateAction()
+    if (action) {
+      // Explicit subcommands use committed history. A bare migrate keeps the legacy behavior.
+      await migrateCommitted(action, ws, specs)
+    } else {
+      const legacy = flag('all')
+        ? pickFleetSpec(specs)
+        : specs.find((spec) => spec.name === pickDeployment(ws)[0])
+      if (legacy?.migration !== undefined)
+        throw new Error('deployment uses committed artifacts; use ket migrate generate, apply or status')
+      if (flag('all')) {
+        // The fleet. A deployment that ships a new module has to reach every tenant
+        // database, and one that cannot be opened must not stop the others — a
+        // half-migrated fleet you cannot see is worse than one you can.
+        const spec = pickFleetSpec(specs)
+        const tenants = spec.serve?.tenants
+        if (!tenants) throw new Error(`deployment "${spec.name}" serves a single datastore; drop --all`)
+        const config = readConfig(process.env, spec.serve?.defaults ?? {})
+        const pool = createAdapterPool({ create: (key) => tenants.open(key, config) })
+        try {
+          const keys = await tenants.list()
+          const m = ws.deployments[spec.name] as Manifest
+          const results = await migrateFleet(pool, keys, m, {
+            deployment: spec.name,
+            allowDestructive: flag('allow-destructive'),
+            dryRun: flag('dry-run'),
+          })
+          console.log(formatFleet(results))
+          process.exit(results.some((r) => r.error) ? 1 : 0)
+        } finally {
+          await pool.close()
+        }
       }
+      const [name, m] = pickDeployment(ws)
+      const adapter = sqliteAdapter()
+      adapter.open()
+      const snapPath = `.ket/schema.${name}.json`
+      const prev = existsSync(snapPath) ? JSON.parse(readFileSync(snapPath, 'utf8')) : null
+      const next = schemaFromManifest(m)
+      const ops = planMigration(prev, next, { allowDestructive: flag('allow-destructive') })
+      for (const sql of renderSql(ops, adapter)) console.log(sql + ';')
+      if (flag('dry-run')) console.log(`\n-- dry run: ${ops.length} operation(s); schema snapshot unchanged`)
+      else {
+        writeFileSync(snapPath, JSON.stringify(next, null, 2))
+        console.log(`\n-- ${ops.length} operation(s); schema snapshot written to ${snapPath}`)
+      }
+      adapter.close()
     }
-    const [name, m] = pickDeployment(ws)
-    const adapter = sqliteAdapter()
-    adapter.open()
-    const snapPath = `.ket/schema.${name}.json`
-    const prev = existsSync(snapPath) ? JSON.parse(readFileSync(snapPath, 'utf8')) : null
-    const next = schemaFromManifest(m)
-    const ops = planMigration(prev, next, { allowDestructive: flag('allow-destructive') })
-    for (const sql of renderSql(ops, adapter)) console.log(sql + ';')
-    if (flag('dry-run')) console.log(`\n-- dry run: ${ops.length} operation(s); schema snapshot unchanged`)
-    else {
-      writeFileSync(snapPath, JSON.stringify(next, null, 2))
-      console.log(`\n-- ${ops.length} operation(s); schema snapshot written to ${snapPath}`)
-    }
-    adapter.close()
   } else {
     console.error(`unknown command "${cmd}"\n\n${HELP}`)
     process.exit(1)

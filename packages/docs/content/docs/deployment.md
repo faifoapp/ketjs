@@ -38,13 +38,33 @@ npm ci
 npm run build
 ket check --workspace dist/ket.workspace.js
 ket test dist/test
-ket migrate --deployment erp --workspace dist/ket.workspace.js
+ket migrate status --deployment erp --workspace dist/ket.workspace.js
 ```
 
 Use `ket snapshot` and `ket diff` when a release process reviews manifest changes. Treat a clean manifest
 diff as necessary but not sufficient: schema compatibility is determined against the actual datastore.
 
 ## Apply migrations before traffic
+
+For [committed SQL artifacts](/ketjs/migrations/#committed-sql-artifacts), generate and review the SQL
+before building the release. Copy the entire immutable history into the release image or bundle, using
+the path in `migration.directory` relative to the runtime working directory, or an absolute path. The
+migration job and application roles must see the same chain and built workspace. Keep older artifacts
+because both a new database replay and an existing database's history validation need them.
+
+```bash
+# Run from: example-app
+ket migrate apply --deployment erp --workspace dist/ket.workspace.js
+ket migrate apply --deployment erp --workspace dist/ket.workspace.js --all
+```
+
+Use the first command for a single store or the second for a tenant fleet. New tenants must be migrated
+before serving or provisioning. Roll out HTTP and workers only after the target databases reach the
+release tip. Artifact mode never applies model DDL on boot, during lazy tenant preparation, or during
+`ket provision`, regardless of `KET_MIGRATE`. These paths refuse a pending or mismatched model schema
+and tell the operator to apply the artifacts. Internal framework table maintenance is unchanged.
+
+### Legacy deployments
 
 For one datastore, `ket migrate` is a source-controlled planning aid: it compares the manifest with
 `.ket/schema.<app>.json`, prints SQL, and advances that snapshot. Apply the reviewed plan with an

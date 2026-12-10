@@ -8,7 +8,90 @@ order: 2
 KetJS derives the datastore schema from the complete composed manifest. Every database in a deployment
 moves toward that one known schema, and the same selected module set owns runtime behavior.
 
-## Schema pipeline
+## Committed SQL artifacts
+
+Opt into artifact migrations to review and commit the model SQL before running it against a database.
+Bind every deployment sharing the datastore to the same logical `datastore` and configure the same
+history directory and dialect on each deployment. A tenant fleet has one artifact chain but a separate
+applied history on each real database. Use different directories for different datastores and dialects.
+
+```ts
+// File: example-app/ket.workspace.ts
+const deployment = defineDeployment({
+  name: 'backoffice',
+  modules: [orders],
+  datastore: 'erp',
+  migration: { mode: 'artifact', dialect: 'sqlite', directory: 'migrations/erp/sqlite' },
+  headless: true,
+  serve: {},
+})
+```
+
+```bash
+# Run from: example-app
+ket migrate generate --workspace dist/ket.workspace.js --datastore erp --dialect sqlite --dir migrations/erp/sqlite
+ket migrate status --workspace dist/ket.workspace.js --deployment backoffice
+ket migrate apply --workspace dist/ket.workspace.js --deployment backoffice
+```
+
+Generate composes the workspace union, reads the committed chain from disk and compares its tip to the
+new target. It does not open a database, load a database driver, or advance an applied marker. Review the
+SQL and ownership changes together, then commit the entire file. A v1 file contains a JSON comment with
+its content-derived ID, parent ID, source fingerprint, complete target and deployment ownership, dialect,
+datastore, SQL SHA-256 and statement byte lengths. The readable SQL follows. A change to ownership or
+schema metadata can produce an artifact with no SQL. Do not edit a committed file or reorder the chain.
+If two branches append to the same parent, regenerate the unshipped change from the accepted tip.
+
+Apply verifies the chain and the selected store before executing the exact stored statements. It does
+not diff the model schema or render SQL. It validates the physical catalog before and after the change
+and commits DDL, the artifact outcome and both compatibility markers in one transaction per database.
+PostgreSQL takes the same advisory lock as legacy migration. SQLite rejects a stale write upgrade if
+another connection won the race. Retry is safe and does not replay recorded artifacts. Destructive
+changes need `--allow-destructive` both to generate and to apply. V1 supports a linear, forward-only
+chain, with no automatic down, reset, or repair. Application SQL is separate from KetJS internal table
+maintenance such as jobs and sessions.
+
+### Starting from an existing database
+
+For a new database, replay the chain from the start. For an existing legacy database, first generate the
+initial artifact from the workspace revision the database already runs. Review it, then run
+`ket migrate baseline --deployment backoffice --at INITIAL_ID`. Baseline adopts only that first schema
+artifact. The legacy union marker, per-deployment ownership, and model catalog must match it exactly.
+A database with no known applied schema and existing application objects is not empty and cannot be
+adopted. Baseline records `adopted`, does not execute its SQL, and cannot skip later data steps. An
+existing history always disables the legacy marker writers, even if a deployment later omits `migration`.
+
+### Manual DDL and backfills
+
+Required-column additions, nullability changes and type conversions retain the manual migration guard.
+Run `ket migrate generate` with `--manual` to record a reviewed transition with no executable SQL. Commit
+the application-owned backfill alongside the artifact. Apply its parent first with `ket migrate apply
+--through PARENT_ID`, then explicitly name the manual artifact in your application migration script:
+
+```ts
+// File: example-app/scripts/migrate-required-status.ts
+import { confirmArtifactMigration } from '@ketvietlab/ketjs'
+
+await confirmArtifactMigration(adapter, {
+  datastore: 'erp', dialect: 'postgres', directory: 'migrations/erp/postgres', id: reviewedId,
+}, async (tx) => {
+  await tx.exec('ALTER TABLE "orders_order" ADD COLUMN "status" TEXT')
+  await tx.run('UPDATE "orders_order" SET "status" = $1 WHERE "status" IS NULL', ['draft'])
+  await tx.exec('ALTER TABLE "orders_order" ALTER COLUMN "status" SET NOT NULL')
+})
+```
+
+Pass an open root adapter. The callback uses the runner's transaction and must not commit or roll it
+back itself. It runs only when the named transition is next and the physical schema matches its parent.
+KetJS verifies the result and records `manual`, not `executed`. On failure, both the data work and the
+marker changes roll back. On retry after success, the callback is not invoked again. New databases must
+also run each manual step in order, even if a backfill has no rows to update. Resume normal apply after
+each manual step. For destructive manual steps pass `allowDestructive: true` explicitly.
+
+## Legacy schema pipeline
+
+Deployments without `migration` keep the legacy planner, runtime migration and CLI behavior described
+below. Legacy `confirmManualMigration()` cannot advance a datastore that has adopted artifact history.
 
 ```ts
 // File: src/modules/example/models.ts
@@ -125,7 +208,7 @@ models, so the next plan drops those tables and columns and is refused without `
 There is no runtime install state that keeps a removed module's data; see
 [D67](/docs/architecture-decisions/#d67-deployment-composition-replaces-the-module-application-lifecycle).
 
-## CLI planning
+## Legacy CLI planning
 
 For a single datastore, `ket migrate` compares the current manifest schema to its local snapshot,
 prints SQL, and updates `.ket/schema.<app>.json`:

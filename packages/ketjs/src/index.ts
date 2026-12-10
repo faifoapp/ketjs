@@ -289,6 +289,8 @@ export {
   ManualMigrationConfirmationError,
 } from './data/fleet.ts'
 export type { DeploymentMigrationOptions, MigrationResult, PhysicalSchemaVerification } from './data/fleet.ts'
+export { confirmArtifactMigration } from './data/migration-runner.ts'
+export type { MigrationArtifactLocation, MigrationDialect } from './data/migration-artifacts.ts'
 export { physicalSchemaIssues } from './data/physical.ts'
 export { from, deleteFrom, table, asc, desc, Query } from './data/query.ts'
 export type {
