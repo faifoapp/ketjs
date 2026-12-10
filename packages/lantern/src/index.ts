@@ -1,7 +1,7 @@
 /**
  * Lantern: an API reference and try-it console for OpenAPI 3 documents, built on
  * Faifo Design. The server side renders a complete page; the
- * browser bundle (`@ketvietlab/lantern/browser`) mounts the application on it.
+ * browser bundle (`@faifoapp/lantern/browser`) mounts the application on it.
  */
 export * from './messages.ts'
 export * from './model.ts'

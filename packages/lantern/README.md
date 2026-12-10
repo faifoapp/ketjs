@@ -1,4 +1,4 @@
-# @ketvietlab/lantern
+# @faifoapp/lantern
 
 **Lantern** is an API reference and try-it console for OpenAPI 3.0 and 3.1
 documents, rendered with Faifo Design. It reads the documents KetJS
@@ -26,7 +26,7 @@ Install that tarball in the project containing the API description.
 
 ```sh
 # Run from: /path/to/api-project
-npm install --save-dev /path/to/ketjs/packages/lantern/ketvietlab-lantern-0.1.46.tgz
+npm install --save-dev /path/to/ketjs/packages/lantern/faifoapp-lantern-0.1.46.tgz
 npx lantern build openapi.json --out site --lang en --theme light
 ```
 
@@ -40,17 +40,17 @@ application keeps its place in the query string (`?operation=`, `?group=`,
 
 ```ts
 // File: example-api/server/reference.ts
-import { renderSpecPage } from '@ketvietlab/lantern'
+import { renderSpecPage } from '@faifoapp/lantern'
 
 const html = renderSpecPage({
   document,               // or specUrl: '/openapi.json' to fetch it in the browser
   url: request.url,       // selects the operation, group or search being rendered
   locale: 'vi',
   assets: {
-    script: '/spec/ketspec.mjs',                    // @ketvietlab/lantern/browser
+    script: '/spec/ketspec.mjs',                    // @faifoapp/lantern/browser
     designSystemStyles: '/spec/design-system.css',  // faifo-design/styles.css
-    styles: '/spec/ketspec.css',                    // @ketvietlab/lantern/styles.css
-    logo: '/spec/logo-light.svg',                   // @ketvietlab/lantern/assets/logo-light.svg
+    styles: '/spec/ketspec.css',                    // @faifoapp/lantern/styles.css
+    logo: '/spec/logo-light.svg',                   // @faifoapp/lantern/assets/logo-light.svg
     logoDark: '/spec/logo-dark.svg',
     favicon: '/spec/mark.svg',
   },
@@ -66,7 +66,7 @@ page around it.
 
 An existing pin to `@ketvietlab/ketspec` stays on the old package and needs no
 changes. To opt in, replace the dependency with the Lantern tarball or a future npm release and change
-the package prefix on imports to `@ketvietlab/lantern`. The export subpaths,
+the package prefix on imports to `@faifoapp/lantern`. The export subpaths,
 browser asset URLs, query routes and `data-spec-*` hooks are unchanged. The new
 package provides `lantern` and keeps `ketspec` as an alias, so build scripts can
 keep their existing command. Replace the old dependency instead of installing

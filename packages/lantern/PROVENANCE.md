@@ -10,7 +10,8 @@ The PR was open and unmerged at import. This is a file import, not a merge of it
 - Adapted the two focused MIT tests from `faifosuite/test/ketspec-{model,page}.test.ts` to local
   synthetic fixtures. The original KetSuite contract files and the monorepo browser runner are not included.
 - Replaced the monorepo build dependency with a package-local build, TypeScript configuration,
-  and lockfile. The runtime resolves the published `@faifoapp/ketjs-view` used by Faifo Design.
+  and lockfile. The destination package is `@faifoapp/lantern`, and the runtime resolves the
+  published `@faifoapp/ketjs-view` used by Faifo Design.
 
 No Két Việt monorepo lockfile, deploy configuration, release workflow, credentials, private data,
 customer or staff OpenAPI documents, or unrelated Git history is part of the import. The source PR

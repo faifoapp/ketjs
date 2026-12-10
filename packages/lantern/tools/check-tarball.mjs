@@ -4,11 +4,12 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const fixture = join(root, 'test/fixtures/reference.openapi.json')
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+const packageName = '@faifoapp/lantern'
 const project = mkdtempSync(join(tmpdir(), 'lantern-install-'))
 const npmCli = process.env.npm_execpath
 assert.ok(npmCli, 'run this check with npm run test:pack')
@@ -16,7 +17,7 @@ const npm = (args, cwd) => execFileSync(process.execPath, [npmCli, ...args], { c
 
 try {
   const [packed] = JSON.parse(npm(['pack', '--json', '--pack-destination', project], root))
-  assert.equal(packed.name, manifest.name)
+  assert.equal(packed.name, packageName)
   assert.equal(packed.version, manifest.version)
   assert.ok(
     packed.files.every(
@@ -27,16 +28,26 @@ try {
   writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'lantern-smoke', private: true }))
   npm(['install', '--save-exact', '--no-audit', '--no-fund', join(project, packed.filename)], project)
   const require = createRequire(join(project, 'package.json'))
-  const lantern = require.resolve(manifest.name)
+  const lantern = require.resolve(packageName)
   const installed = JSON.parse(readFileSync(join(dirname(lantern), '../package.json'), 'utf8'))
+  const lock = JSON.parse(readFileSync(join(project, 'package-lock.json'), 'utf8'))
+  assert.equal(installed.name, packageName)
   assert.equal(installed.version, manifest.version)
+  assert.equal(lock.packages[`node_modules/${packageName}`].version, manifest.version)
   for (const asset of Object.keys(manifest.exports).filter((key) => key !== '.')) {
-    assert.ok(require.resolve(manifest.name + asset.slice(1)))
+    assert.ok(require.resolve(packageName + asset.slice(1)))
   }
-  const { renderSpecPage, readSpec, schemaRows } = await import(pathToFileURL(lantern).href)
-  assert.equal(typeof renderSpecPage, 'function')
-  assert.equal(typeof readSpec, 'function')
-  assert.equal(typeof schemaRows, 'function')
+  execFileSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '--eval',
+      `import assert from 'node:assert/strict'
+import { renderSpecPage, readSpec, schemaRows } from '${packageName}'
+for (const value of [renderSpecPage, readSpec, schemaRows]) assert.equal(typeof value, 'function')`,
+    ],
+    { cwd: project },
+  )
 
   const fromLantern = createRequire(lantern)
   const fromDesign = createRequire(fromLantern.resolve('faifo-design'))

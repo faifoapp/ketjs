@@ -12,6 +12,8 @@ independently installed ketjs-view consumer for `ketjs.dev`, not a published fra
 Lantern, the OpenAPI reference and request console, lives in `packages/lantern`. Install, build,
 test, and pack it in that directory. It consumes published dependencies and has its own lockfile
 and version, outside the framework workspaces, version mirrors, release, and audit inventory.
+The root build and public API snapshot tooling select the framework workspaces listed in
+`package.json`, not every package directory.
 A framework change a consumer needs is released from this repository and then adopted by version.
 `skills/ketjs` is the agent skill for consumers writing code on ketjs. It summarizes the documentation
 and links to it rather than restating every contract. A change to a contract it summarizes updates the skill

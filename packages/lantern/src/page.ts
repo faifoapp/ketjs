@@ -14,7 +14,7 @@ export type SpecAssets = {
   script: string
   /** `faifo-design/styles.css`. */
   designSystemStyles: string
-  /** `@ketvietlab/lantern/styles.css`: the document around the application. */
+  /** `@faifoapp/lantern/styles.css`: the document around the application. */
   styles: string
   logo: string
   logoDark: string
