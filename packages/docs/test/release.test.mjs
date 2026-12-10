@@ -62,5 +62,5 @@ test('learning labs pin the same published framework version as the documentatio
     }
   }
   const roadmap = readFileSync(new URL('../content/learn/index.md', import.meta.url), 'utf8')
-  assert.ok(expandVersion(roadmap).includes(`ketjs ${frameworkVersion} preview`))
+  assert.ok(expandVersion(roadmap).includes(`**ketjs ${frameworkVersion}**`))
 })

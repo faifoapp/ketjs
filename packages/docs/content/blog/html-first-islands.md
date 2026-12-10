@@ -10,7 +10,7 @@ A documentation page and a shopping cart do not need the same browser runtime. T
 
 ketjs-view lets an application start with HTML and add explicit islands where interaction is needed. It can also be used independently of the ketjs server framework. The useful distinction is ownership: which work produces a document, and which work must remain alive in the browser?
 
-These are the current **ketjs 0.2.0 Preview** contracts, not a guarantee that a particular rendering strategy wins for every product.
+These were the contracts in **ketjs 0.2.0**, not a guarantee that a particular rendering strategy wins for every product.
 
 ## A static site still has a rendering pipeline
 

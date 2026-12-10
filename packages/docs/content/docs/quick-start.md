@@ -8,8 +8,8 @@ order: 1
 This guide creates a headless notes application backed by SQLite. It exercises a real module, model,
 function, route, migration, and HTTP call without adding a database server.
 
-:::caution[Preview release]
-This guide targets ketjs `{{VERSION}}`, which is preview software. The package workflow below is verified before each release, but APIs and
+:::caution[Compatibility before 1.0]
+This guide targets ketjs `{{VERSION}}`. The package workflow below is verified before each release, but APIs and
 deployment contracts may still change before 1.0.
 :::
 

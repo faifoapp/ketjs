@@ -70,4 +70,4 @@ If a product relies on a company-filtered list, test representative row counts a
 
 Preserve a correctness assertion in each fixture and identify which settings must remain equivalent. Report the result as evidence for that workload, with its limitations beside it.
 
-The next article, [evaluating a preview framework](/blog/evaluating-preview/), turns those measurements into one part of a broader evaluation: can your team understand, test and upgrade the application it builds?
+The next article, [evaluating a pre-1.0 framework](/blog/evaluating-preview/), turns those measurements into one part of a broader evaluation: can your team understand, test and upgrade the application it builds?
