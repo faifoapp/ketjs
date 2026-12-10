@@ -28,6 +28,7 @@ export interface Result {
 function fixture(context) {
   const root = mkdtempSync(join(tmpdir(), 'ketjs-api-test-'))
   context.after(() => rmSync(root, { recursive: true, force: true }))
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ workspaces: ['packages/api'] }))
   /** @param {string} file @param {string} text */
   function write(file, text) {
     const path = join(root, 'packages', file)
@@ -63,6 +64,21 @@ test('checks committed declarations across entrypoints, re-exports and type-only
 
   write('api/dist/library.d.ts', declarations.replace('Member description', 'Updated description'))
   assert.deepEqual(snapshotApi(root).differences, [])
+})
+
+test('ignores public standalone packages outside the framework workspaces', (context) => {
+  const { root, write } = fixture(context)
+  write(
+    'standalone/package.json',
+    JSON.stringify({ name: '@fixtures/standalone', exports: { './browser': './dist/browser.mjs' } }),
+  )
+  write('standalone/dist/browser.mjs', 'export const browser = true')
+  const { entrypoints, differences } = snapshotApi(root)
+  assert.deepEqual(
+    entrypoints.map(({ name }) => name),
+    ['@fixtures/api', '@fixtures/api/types'],
+  )
+  assert.deepEqual(differences, [])
 })
 
 test('detects an added export without overwriting the committed snapshot', (context) => {
