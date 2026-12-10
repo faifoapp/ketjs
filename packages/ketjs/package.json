@@ -1,6 +1,6 @@
 {
   "name": "@faifoapp/ketjs",
-  "version": "1.0.0-rc.2",
+  "version": "1.0.0-rc.3",
   "description": "Ket — a zero-dependency, module-composable, theme-driven fullstack framework for Node.",
   "type": "module",
   "license": "MIT",
@@ -24,7 +24,7 @@
     "sqlite"
   ],
   "engines": {
-    "node": "^24.22.3 || >=26.13.1"
+    "node": "^24.24.0 || >=26.15.0"
   },
   "scripts": {
     "prepack": "npm run build --prefix ../.."
@@ -55,7 +55,7 @@
     "ket": "dist/cli.js"
   },
   "dependencies": {
-    "@faifoapp/ketjs-view": "1.0.0-rc.2"
+    "@faifoapp/ketjs-view": "1.0.0-rc.3"
   },
   "publishConfig": {
     "access": "public",

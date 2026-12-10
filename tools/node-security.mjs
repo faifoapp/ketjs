@@ -21,7 +21,7 @@ import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 /** The `engines.node` every published package declares; `tools/release.mjs` refuses any other. */
-export const NODE_ENGINES = '^24.22.3 || >=26.13.1'
+export const NODE_ENGINES = '^24.24.0 || >=26.15.0'
 
 export const INDEX_URL = 'https://nodejs.org/dist/index.json'
 export const SCHEDULE_URL = 'https://raw.githubusercontent.com/nodejs/Release/main/schedule.json'
@@ -132,7 +132,7 @@ export function assess({ index, schedule, nvmrc, engines, today, strictEngines =
 
   const pinned = parseVersion(nvmrc)
   if (!pinned) {
-    report.errors.push(`.nvmrc must name one exact version such as 26.13.1, not "${nvmrc.trim()}"`)
+    report.errors.push(`.nvmrc must name one exact version such as 26.15.0, not "${nvmrc.trim()}"`)
   } else {
     const line = byMajor.get(pinned[0])
     if (!supported(schedule, pinned[0], today)) {
