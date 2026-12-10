@@ -134,8 +134,11 @@ has no runtime dependencies.
 | [`@faifoapp/ketjs-view-tools`](packages/ketjs-view-tools) | Static page building, asset bundling, and development tools |
 | [`@faifoapp/create-view`](packages/create-view) | Static-site scaffolding |
 
-This repository owns these five framework packages. KetSuite, its design system, Flow, and Website
-clients live in the KetSuite source and consume ketjs from npm.
+These five packages share the framework release. KetSuite, its design system, Flow, and Website
+clients live outside this repository and consume ketjs from npm.
+
+[Lantern](packages/lantern/README.md) turns an OpenAPI 3 document into a static API reference and
+request console. It builds and packs independently and is not part of the framework release.
 
 ## Get started
 
@@ -205,9 +208,11 @@ transactions, scope, permissions, decimals, time, jobs and tests.
 Read [AGENTS.md](AGENTS.md) for repository boundaries, contribution rules, and local verification
 scope. Each package's README describes its public purpose and entry points.
 
-The [public API snapshots](api-snapshots/) record each published entry point's export names,
-TypeScript declarations, and the workspace declarations those signatures rely on. Run
-`npm run build` followed by `npm run api:snapshot:check` to verify them.
+The [public API snapshots](api-snapshots/) record each published framework entry point's export
+names, TypeScript declarations, and the workspace declarations those signatures rely on. Both
+the root build and snapshot tooling use the framework workspaces from `package.json`, so standalone
+packages such as Lantern are excluded. Run `npm run build` followed by `npm run api:snapshot:check`
+to verify the snapshots.
 For an intentional API change, run `npm run api:snapshot:update` after building and review the diff
 before committing it.
 
