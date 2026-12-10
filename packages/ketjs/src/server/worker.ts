@@ -4,7 +4,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { createAdapterPool } from '../data/pool.ts'
-import { migrateOne } from '../data/fleet.ts'
+import { deploymentModelPreparation } from './model-migrations.ts'
 import { createContext } from './ctx.ts'
 import { sqliteStore } from './config.ts'
 import { jobHandler } from '../kernel/handlers.ts'
@@ -91,10 +91,11 @@ async function tenantSource(
 ): Promise<TenantSource> {
   const serve = spec.serve ?? {}
   const prepared = new WeakSet<Adapter>()
+  const prepareModels = deploymentModelPreparation(spec, manifest, config.migrateOnBoot)
 
   const prepare = async (adapter: Adapter): Promise<Manifest> => {
     if (!prepared.has(adapter)) {
-      if (config.migrateOnBoot) await migrateOne(adapter, manifest, { deployment: spec.name })
+      await prepareModels(adapter)
       prepared.add(adapter)
     }
     return manifest
@@ -102,7 +103,12 @@ async function tenantSource(
 
   if (!serve.tenants) {
     const adapter = await (serve.openStore ?? sqliteStore)(config)
-    await prepare(adapter)
+    try {
+      await prepare(adapter)
+    } catch (error) {
+      await adapter.close().catch(() => {})
+      throw error
+    }
     return {
       keys: async () => [''],
       with: async (_key, fn) => fn({ key: '', adapter, live: await prepare(adapter) }),

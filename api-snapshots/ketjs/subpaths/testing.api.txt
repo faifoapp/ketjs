@@ -324,6 +324,15 @@ export type Expr = {
     readonly value: string;
 };
 
+### packages/ketjs/dist/data/migration-artifacts.d.ts — MigrationArtifactLocation
+export type MigrationArtifactLocation = {
+    directory: string;
+    dialect: MigrationDialect;
+};
+
+### packages/ketjs/dist/data/migration-artifacts.d.ts — MigrationDialect
+export type MigrationDialect = 'sqlite' | 'postgres';
+
 ### packages/ketjs/dist/data/pool.d.ts — AdapterPool
 export type AdapterPool = {
     acquire(key: string): Promise<Adapter>;
@@ -482,6 +491,9 @@ export type DeploymentSpec = {
     theme?: KetModule;
     themes?: KetModule[];
     datastore?: string;
+    migration?: MigrationArtifactLocation & {
+        mode: 'artifact';
+    };
     requires?: string[];
     headless?: boolean;
     companies?: boolean;
@@ -661,6 +673,7 @@ export type ServeSpec = {
     securityHeaders?: SecurityHeaders;
     routes?: (ctx: ServeContext) => Record<string, HttpRouteEntry>;
     openStore?: OpenStore;
+    openReadStore?: OpenStore;
     openStorage?: OpenStorage;
     openTransport?: OpenTransport;
     openLog?: OpenLog;
@@ -1113,6 +1126,7 @@ export type Tenant = {
 export type TenantSpec = {
     resolve: (url: URL, req: IncomingMessage) => string | null;
     open: (key: string, config: RuntimeConfig) => Adapter | Promise<Adapter>;
+    openRead?: (key: string, config: RuntimeConfig) => Adapter | Promise<Adapter>;
     exists?: (key: string, config: RuntimeConfig) => boolean | Promise<boolean>;
     list: () => Promise<string[]>;
     max?: number;
