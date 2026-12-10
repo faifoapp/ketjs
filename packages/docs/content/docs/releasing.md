@@ -150,9 +150,9 @@ The `CHANGE_LOG` validation and the consumer reruns run when a pull request chan
 `CHANGE_LOG`: from the first package change after a release, the published version's evidence and the
 consumers' candidate locks are stale until the next version records new ones.
 
-The ketjs package has a 1.2 MB packed-size ceiling. Its baseline includes the three licensed Inter font faces
-embedded by the deterministic PDF renderer. A release that crosses a ceiling must inspect the tarball
-contents before changing the budget.
+The ketjs package has a packed-size ceiling of 1,250,000 bytes. Its baseline includes the three licensed
+Inter font faces embedded by the deterministic PDF renderer. A release that crosses a ceiling must inspect
+the tarball contents before changing the budget.
 
 To retain inspectable tarballs under `.release/`:
 
