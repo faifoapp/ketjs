@@ -1,0 +1,19 @@
+name: Deploy documentation
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trigger Cloudflare Workers Builds
+        env:
+          DOCS_DEPLOY_HOOK: ${{ secrets.KETJS_DOCS_DEPLOY_HOOK }}
+        run: bash .github/scripts/trigger-docs-deploy.sh
