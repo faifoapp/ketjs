@@ -153,7 +153,7 @@ async function exerciseReceiptAndReadOnlyContract(open: () => Adapter) {
           name: 'counter',
           functions: {
             [command]: {
-              input: { note: 'text?' },
+              input: { note: 'text?', data: 'json?' },
               output: { number: 'int', note: 'text?' },
               returns: 'one',
               idempotent: true,
@@ -203,8 +203,12 @@ async function exerciseReceiptAndReadOnlyContract(open: () => Adapter) {
     name: 'counter.advance',
     version: 1,
     credential: tokens.north,
-    input: {},
+    input: { data: { entries: [{ '\u00e9': 1, 'e\u0301': 2 }, 'sentinel'] } },
     idempotencyKey: 'receipt-1',
+  }
+  const reordered = {
+    ...request,
+    input: { data: { entries: [{ 'e\u0301': 2, '\u00e9': 1 }, 'sentinel'] } },
   }
   const first = await bootDeployment(deployment('advance'), { env, port: 0 })
   try {
@@ -215,6 +219,11 @@ async function exerciseReceiptAndReadOnlyContract(open: () => Adapter) {
       original,
       'same-key response matches before restart',
     )
+    assert.deepEqual(
+      await first.serviceRpc!.dispatch(reordered),
+      original,
+      'reordering distinct nested JSON keys that collate as equal replays the same receipt',
+    )
   } finally {
     await first.close()
   }
@@ -222,12 +231,20 @@ async function exerciseReceiptAndReadOnlyContract(open: () => Adapter) {
   try {
     const rpc = renamed.serviceRpc!
     assert.deepEqual(
-      await rpc.dispatch(request),
+      await rpc.dispatch(reordered),
       { ok: true, value: { number: 1 } },
-      'renaming only the private handler does not start a second command',
+      'a private rename and reordered JSON do not start a second command',
     )
-    const differentInput = await rpc.dispatch({ ...request, input: { note: null } })
-    assert.equal(differentInput.ok ? 'unexpected success' : differentInput.error.code, 'idempotency_conflict')
+    for (const entries of [
+      [{ 'e\u0301': 3, '\u00e9': 1 }, 'sentinel'],
+      ['sentinel', { 'e\u0301': 2, '\u00e9': 1 }],
+    ]) {
+      const differentInput = await rpc.dispatch({ ...request, input: { data: { entries } } })
+      assert.equal(
+        differentInput.ok ? 'unexpected success' : differentInput.error.code,
+        'idempotency_conflict',
+      )
+    }
     for (const action of ['sequence', 'nested', 'notify', 'stream']) {
       const result = await rpc.dispatch({
         name: 'counter.query',

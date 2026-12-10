@@ -116,17 +116,23 @@ export function validateInput(fnKey: string, manifest: Manifest, args: Record<st
 // guarantee false exactly when it matters.
 type Idem = ReturnType<typeof idempotencyStore>
 
-const canonical = (value: unknown): string => {
+type KeyOrder = (a: string, b: string) => number
+const legacyKeyOrder: KeyOrder = (a, b) => a.localeCompare(b, 'en')
+// RPC JSON keys are exact strings. Code-unit order breaks even collation ties
+// between distinct keys and does not depend on the deployment's ICU version.
+const rpcKeyOrder: KeyOrder = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+
+const canonical = (value: unknown, compare: KeyOrder): string => {
   if (value === null || typeof value !== 'object') return JSON.stringify(value)
-  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
+  if (Array.isArray(value)) return `[${value.map((item) => canonical(item, compare)).join(',')}]`
   return `{${Object.entries(value as Record<string, unknown>)
-    .sort(([a], [b]) => a.localeCompare(b, 'en'))
-    .map(([key, held]) => `${JSON.stringify(key)}:${canonical(held)}`)
+    .sort(([a], [b]) => compare(a, b))
+    .map(([key, held]) => `${JSON.stringify(key)}:${canonical(held, compare)}`)
     .join(',')}}`
 }
 
-const requestDigest = (args: Record<string, unknown>): string =>
-  createHash('sha256').update(canonical(args)).digest('hex')
+const requestDigest = (args: Record<string, unknown>, compare: KeyOrder = legacyKeyOrder): string =>
+  createHash('sha256').update(canonical(args, compare)).digest('hex')
 
 const idempotencyKey = (
   fnKey: string,
@@ -325,7 +331,10 @@ async function runFn(
   // simulated result and never perform the writes it previewed.
   const idemKey =
     !dryRun && o.idempotencyKey ? idempotencyKey(fnKey, o.idempotencyKey, o, rpc?.operation) : null
-  const idemDigest = idemKey ? (o.idempotencyDigest ?? requestDigest(args)) : null
+  // Keep receipt lookup for existing HTTP and local callers unchanged.
+  const idemDigest = idemKey
+    ? (o.idempotencyDigest ?? requestDigest(args, rpc ? rpcKeyOrder : undefined))
+    : null
   let idem: Idem | null = null
 
   if (def.transactional) {

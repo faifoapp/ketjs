@@ -123,8 +123,10 @@ A command receipt and its datastore writes commit together. The namespace includ
 tenant, service identity, authorized company/branch, and operation name/version. It does not include
 the wire adapter or private function name. Renaming only the function does not invalidate the receipt
 as long as the updated binding and service grant still authorize the same operation. Reuse the same
-key for an explicit retry of the same command input. Changing the
-input under the same key produces a conflict. A remote command is not part of the caller's transaction.
+key for an explicit retry of the same command input. Reordering JSON object members, including nested
+members, does not change the input. Field names are compared exactly, without Unicode normalization,
+and array order matters. Changing the input under the same key produces a conflict. A remote command
+is not part of the caller's transaction.
 Do not make remote calls inside a local datastore transaction expecting them to roll back with it.
 
 The client sends an absolute deadline in Unix milliseconds as `X-Ket-Rpc-Deadline` and accepts
