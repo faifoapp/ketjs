@@ -16,6 +16,7 @@ import {
 } from './migrate.ts'
 import type { Schema, MigrationOp } from './migrate.ts'
 import { physicalSchemaIssues } from './physical.ts'
+import { migrationHistoryTable } from './migration-artifacts.ts'
 import type { AdapterPool } from './pool.ts'
 import type { Adapter, Manifest } from '../types.ts'
 
@@ -90,7 +91,7 @@ export class ManualMigrationConfirmationError extends Error {
   }
 }
 
-async function readApplied(adapter: Adapter, ensureTable: boolean): Promise<Schema | null> {
+export async function readApplied(adapter: Adapter, ensureTable: boolean): Promise<Schema | null> {
   const pg = adapter.name === 'postgres'
   if (ensureTable) await adapter.exec(pg ? MIGRATION_DDL_PG : MIGRATION_DDL)
   else if (!Object.hasOwn(await adapter.introspect(), 'ket_migration')) return null
@@ -99,7 +100,10 @@ async function readApplied(adapter: Adapter, ensureTable: boolean): Promise<Sche
   return r ? (JSON.parse(String(r.schema)) as Schema) : null
 }
 
-async function readDeployments(adapter: Adapter, ensureTable: boolean): Promise<Record<string, Schema>> {
+export async function readDeployments(
+  adapter: Adapter,
+  ensureTable: boolean,
+): Promise<Record<string, Schema>> {
   const pg = adapter.name === 'postgres'
   if (ensureTable) await adapter.exec(pg ? MIGRATION_DEPLOYMENT_DDL_PG : MIGRATION_DEPLOYMENT_DDL)
   else if (!Object.hasOwn(await adapter.introspect(), 'ket_migration_deployment')) return {}
@@ -109,7 +113,7 @@ async function readDeployments(adapter: Adapter, ensureTable: boolean): Promise<
   )
 }
 
-async function writeDeployment(adapter: Adapter, deployment: string, schema: Schema, now: string) {
+export async function writeDeployment(adapter: Adapter, deployment: string, schema: Schema, now: string) {
   const p = (n: number) => (adapter.name === 'postgres' ? `$${n}` : '?')
   await adapter.run(
     `INSERT INTO ket_migration_deployment (deployment, schema, applied_at) VALUES (${p(1)}, ${p(2)}, ${p(3)})
@@ -130,7 +134,7 @@ async function targetFor(
   return { own, target: datastoreSchema(own, await readDeployments(adapter, ensureTable), o.deployment) }
 }
 
-async function writeApplied(adapter: Adapter, schema: Schema, now: string): Promise<void> {
+export async function writeApplied(adapter: Adapter, schema: Schema, now: string): Promise<void> {
   const pg = adapter.name === 'postgres'
   const p = (n: number) => (pg ? `$${n}` : '?')
   const json = JSON.stringify(schema)
@@ -181,12 +185,35 @@ export async function verifyPhysicalSchema(
 /** PostgreSQL advisory lock key that serializes schema migrations of one database. */
 export const SCHEMA_MIGRATION_LOCK = 1262835800
 
+async function assertLegacyMigrationAllowed(adapter: Adapter) {
+  // The legacy role may own the old markers but have no privileges on the
+  // artifact role's history table. information_schema.columns hides that table.
+  const history =
+    adapter.name === 'postgres'
+      ? await adapter.all(
+          `SELECT 1 FROM pg_catalog.pg_class c
+           JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+           WHERE n.nspname = 'public' AND c.relname = $1`,
+          [migrationHistoryTable],
+        )
+      : adapter.name === 'sqlite'
+        ? await adapter.all("SELECT 1 FROM main.sqlite_schema WHERE name = ? AND type IN ('table', 'view')", [
+            migrationHistoryTable,
+          ])
+        : []
+  if (history.length)
+    throw new Error(
+      'Datastore uses committed migration artifacts; use ket migrate apply or confirmArtifactMigration, not a legacy writer',
+    )
+}
+
 export async function migrateOne(
   adapter: Adapter,
   manifest: Manifest,
   o: DeploymentMigrationOptions & { allowDestructive?: boolean; dryRun?: boolean; now?: () => string } = {},
 ): Promise<MigrationOp[]> {
   if (o.dryRun) {
+    await assertLegacyMigrationAllowed(adapter)
     const applied = await readApplied(adapter, false)
     const { target } = await targetFor(adapter, manifest, o, false)
     return planMigration(applied, target, { allowDestructive: o.allowDestructive ?? false })
@@ -198,6 +225,7 @@ export async function migrateOne(
     // table or column. The lock is held until this transaction commits, so the next
     // replica reads the marker the first one wrote and finds nothing left to do.
     if (tx.name === 'postgres') await tx.all(`SELECT pg_advisory_xact_lock(${SCHEMA_MIGRATION_LOCK})`)
+    await assertLegacyMigrationAllowed(tx)
     const applied = await readApplied(tx, true)
     const { own, target } = await targetFor(tx, manifest, o, true)
     const ops = planMigration(applied, target, { allowDestructive: o.allowDestructive ?? false })
@@ -229,6 +257,7 @@ export async function confirmManualMigration(
 ): Promise<MigrationOp[]> {
   const confirm = async (tx: Adapter): Promise<MigrationOp[]> => {
     if (tx.name === 'postgres') await tx.all(`SELECT pg_advisory_xact_lock(${SCHEMA_MIGRATION_LOCK})`)
+    await assertLegacyMigrationAllowed(tx)
     const applied = await readApplied(tx, false)
     const { own, target } = await targetFor(tx, manifest, o, Boolean(o.deployment))
     if (!applied)

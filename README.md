@@ -42,6 +42,8 @@ so incompatible combinations are caught before the application serves requests.
 
 One workspace can ship several deployments, each with its own immutable module selection. Share
 common features while keeping each deployment's schema, permissions, routes, and workers aligned.
+For model schema changes, opt into [committed SQL migrations](packages/docs/content/docs/migrations.md#committed-sql-artifacts)
+to review and commit SQL before applying it to SQLite or PostgreSQL.
 
 ```mermaid
 %% File: README.md

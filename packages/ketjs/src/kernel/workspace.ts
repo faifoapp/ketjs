@@ -14,6 +14,7 @@ import { compose } from './compose.ts'
 import { Diagnostics } from './errors.ts'
 import { schemaFromManifest, scopeSignature } from '../data/migrate.ts'
 import type { Column, Index, Schema } from '../data/migrate.ts'
+import type { MigrationArtifactLocation } from '../data/migration-artifacts.ts'
 import type { KetModule, Manifest, ModulePermissionsDef, RoleTemplateDef } from '../types.ts'
 import type { ServeSpec } from '../server/boot.ts'
 
@@ -97,6 +98,8 @@ export type DeploymentSpec = {
   /** Themes this deployment allows sites to select. `theme` remains the fallback. */
   themes?: KetModule[]
   datastore?: string
+  /** Model DDL is applied out of band from this committed history. Omit for legacy migration. */
+  migration?: MigrationArtifactLocation & { mode: 'artifact' }
   requires?: string[]
   /** A deployment that exposes functions but renders no pages: no theme, no region contract. */
   headless?: boolean

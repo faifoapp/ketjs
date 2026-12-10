@@ -196,11 +196,7 @@ const manualMigrationReason = (op: MigrationOp): string | null => {
   return null
 }
 
-export function planMigration(
-  prev: Schema | null,
-  next: Schema,
-  opts: { allowDestructive?: boolean } = {},
-): MigrationOp[] {
+export function migrationOperations(prev: Schema | null, next: Schema): MigrationOp[] {
   const ops: MigrationOp[] = []
   const prevTables = prev?.tables ?? {}
 
@@ -261,7 +257,15 @@ export function planMigration(
   for (const t of Object.keys(prevTables)) {
     if (!next.tables[t]) ops.push({ op: 'DROP_TABLE', table: t, destructive: true })
   }
+  return ops
+}
 
+export function planMigration(
+  prev: Schema | null,
+  next: Schema,
+  opts: { allowDestructive?: boolean } = {},
+): MigrationOp[] {
+  const ops = migrationOperations(prev, next)
   const manual = ops.flatMap((op) => {
     const reason = manualMigrationReason(op)
     return reason ? [{ op, reason }] : []
@@ -275,8 +279,13 @@ export function planMigration(
     )
   }
 
+  refuseDestructive(ops, opts.allowDestructive)
+  return ops
+}
+
+export function refuseDestructive(ops: MigrationOp[], allowed = false): void {
   const destructive = ops.filter((o) => o.destructive)
-  if (destructive.length && !opts.allowDestructive) {
+  if (destructive.length && !allowed) {
     const list = destructive
       .map((o) => {
         const col = 'column' in o ? '.' + o.column : ''
@@ -290,10 +299,16 @@ export function planMigration(
       destructive,
     )
   }
-  return ops
 }
 
 export function renderSql(ops: MigrationOp[], adapter: Adapter): string[] {
+  return renderModelSql(ops, adapter)
+}
+
+export function renderModelSql(
+  ops: MigrationOp[],
+  adapter: Pick<Adapter, 'quoteIdent' | 'columnSql'>,
+): string[] {
   const q = (s: string) => adapter.quoteIdent(s)
   const out: string[] = []
   for (const o of ops) {

@@ -8,7 +8,7 @@
 import type { Adapter } from '../types.ts'
 import type { Column, Schema } from './migrate.ts'
 
-type PhysicalColumn = { type: string; nullable: boolean; primary: boolean }
+type PhysicalColumn = { type: string; nullable: boolean; writable: boolean }
 type PhysicalIndex = {
   fields: string[]
   unique: boolean
@@ -17,9 +17,16 @@ type PhysicalIndex = {
   valid: boolean
   ready: boolean
   live: boolean
+  included: boolean
+  nullsNotDistinct: boolean
+  immediate: boolean
+  defaultCollation: boolean
+  defaultOrder: boolean
+  defaultOperators: boolean
 }
 type PhysicalTable = {
   columns: Record<string, PhysicalColumn>
+  primary?: PhysicalIndex
   indexes: Record<string, PhysicalIndex>
 }
 
@@ -45,108 +52,114 @@ const expectedType = (adapter: Adapter, column: Column): string => normalizeType
 
 async function inspectSqliteTable(adapter: Adapter, table: string): Promise<PhysicalTable | null> {
   const q = adapter.quoteIdent
-  const rows = await adapter.all(`PRAGMA table_info(${q(table)})`)
+  const rows = await adapter.all(`PRAGMA main.table_xinfo(${q(table)})`)
   if (!rows.length) return null
 
   const columns: PhysicalTable['columns'] = {}
   for (const row of rows) {
     const name = String(row.name)
-    const primary = truthy(row.pk)
     columns[name] = {
       type: normalizeType(row.type),
-      // SQLite reports `notnull = 0` for a generated TEXT PRIMARY KEY. Treat the
-      // primary-key contract as required while checking PK identity separately.
-      nullable: !truthy(row.notnull) && !primary,
-      primary,
+      // SQLite can report notnull = 0 for a TEXT PRIMARY KEY. pk is an
+      // ordinal, not a boolean. Verify the ordered key separately below.
+      nullable: !truthy(row.notnull) && Number(row.pk) === 0,
+      writable: Number(row.hidden) === 0,
     }
   }
 
-  const indexes: PhysicalTable['indexes'] = {}
-  for (const row of await adapter.all(`PRAGMA index_list(${q(table)})`)) {
+  const result: PhysicalTable = { columns, indexes: {} }
+  for (const row of await adapter.all(`PRAGMA main.index_list(${q(table)})`)) {
     const name = String(row.name)
-    const fieldRows = (await adapter.all(`PRAGMA index_info(${q(name)})`)).sort(
-      (a, b) => Number(a.seqno) - Number(b.seqno),
-    )
-    const expression = fieldRows.some((field) => Number(field.cid) === -2)
-    const fields = fieldRows.map((field) => (Number(field.cid) === -2 ? '<expression>' : String(field.name)))
-    indexes[name] = {
-      fields,
+    const keys = (await adapter.all(`PRAGMA main.index_xinfo(${q(name)})`))
+      .filter((field) => truthy(field.key))
+      .sort((a, b) => Number(a.seqno) - Number(b.seqno))
+    const index = {
+      fields: keys.map((field) => (Number(field.cid) === -2 ? '<expression>' : String(field.name))),
       unique: truthy(row.unique),
-      expression,
+      expression: keys.some((field) => Number(field.cid) === -2),
       partial: truthy(row.partial),
       valid: true,
       ready: true,
       live: true,
+      included: false, // SQLite auxiliary columns do not participate in uniqueness.
+      nullsNotDistinct: false,
+      immediate: true,
+      defaultCollation: keys.every((field) => String(field.coll).toUpperCase() === 'BINARY'),
+      defaultOrder: keys.every((field) => !truthy(field.desc)),
+      defaultOperators: true,
     }
+    if (row.origin === 'pk') result.primary = index
+    else result.indexes[name] = index
   }
-  return { columns, indexes }
+  return result
 }
 
 async function inspectPostgresTable(adapter: Adapter, table: string): Promise<PhysicalTable | null> {
+  // format_type retains modifiers like numeric(6,0).
   const rows = await adapter.all(
-    `SELECT column_name, data_type, is_nullable
-       FROM information_schema.columns
-      WHERE table_schema = 'public' AND table_name = $1
-      ORDER BY ordinal_position`,
+    `SELECT a.attname AS column_name,
+            pg_catalog.format_type(a.atttypid, a.atttypmod) AS data_type,
+            NOT a.attnotnull AS is_nullable,
+            a.attgenerated = '' AND a.attidentity <> 'a' AS is_writable
+       FROM pg_catalog.pg_class c
+       JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+       JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid
+      WHERE n.nspname = 'public' AND c.relname = $1 AND a.attnum > 0 AND NOT a.attisdropped
+      ORDER BY a.attnum`,
     [table],
   )
   if (!rows.length) return null
-
-  const primary = new Set(
-    (
-      await adapter.all(
-        `SELECT kcu.column_name
-           FROM information_schema.table_constraints tc
-           JOIN information_schema.key_column_usage kcu
-             ON kcu.constraint_name = tc.constraint_name
-            AND kcu.constraint_schema = tc.constraint_schema
-          WHERE tc.table_schema = 'public'
-            AND tc.table_name = $1
-            AND tc.constraint_type = 'PRIMARY KEY'
-          ORDER BY kcu.ordinal_position`,
-        [table],
-      )
-    ).map((row) => String(row.column_name)),
-  )
 
   const columns: PhysicalTable['columns'] = {}
   for (const row of rows) {
     const name = String(row.column_name)
     columns[name] = {
       type: normalizeType(row.data_type),
-      nullable: String(row.is_nullable).toUpperCase() === 'YES',
-      primary: primary.has(name),
+      nullable: truthy(row.is_nullable),
+      writable: truthy(row.is_writable),
     }
   }
 
   const indexRows = await adapter.all(
     `SELECT index_class.relname AS index_name,
+            index_meta.indisprimary AS is_primary,
             index_meta.indisunique AS is_unique,
             index_meta.indpred IS NOT NULL AS is_partial,
             index_meta.indisvalid AS is_valid,
             index_meta.indisready AS is_ready,
             index_meta.indislive AS is_live,
+            index_meta.indnatts <> index_meta.indnkeyatts AS has_included,
+            index_meta.indnullsnotdistinct AS nulls_not_distinct,
+            index_meta.indimmediate AS is_immediate,
             indexed_key.attnum = 0 AS is_expression,
             attribute.attname AS column_name,
-            indexed_key.ordinality AS position
-       FROM pg_class table_class
-       JOIN pg_namespace namespace ON namespace.oid = table_class.relnamespace
-       JOIN pg_index index_meta ON index_meta.indrelid = table_class.oid
-       JOIN pg_class index_class ON index_class.oid = index_meta.indexrelid
-       JOIN LATERAL unnest(index_meta.indkey) WITH ORDINALITY AS indexed_key(attnum, ordinality) ON true
-       LEFT JOIN pg_attribute attribute
+            indexed_key.ordinality AS position,
+            index_meta.indcollation[(indexed_key.ordinality - 1)::int] =
+              column_type.typcollation AS default_collation,
+            index_meta.indoption[(indexed_key.ordinality - 1)::int] = 0 AS default_order,
+            access_method.amname = 'btree' AND opclass.opcdefault AS default_operators
+       FROM pg_catalog.pg_class table_class
+       JOIN pg_catalog.pg_namespace namespace ON namespace.oid = table_class.relnamespace
+       JOIN pg_catalog.pg_index index_meta ON index_meta.indrelid = table_class.oid
+       JOIN pg_catalog.pg_class index_class ON index_class.oid = index_meta.indexrelid
+       JOIN pg_catalog.pg_am access_method ON access_method.oid = index_class.relam
+       JOIN LATERAL pg_catalog.unnest(index_meta.indkey) WITH ORDINALITY AS indexed_key(attnum, ordinality)
+         ON indexed_key.ordinality <= index_meta.indnkeyatts
+       LEFT JOIN pg_catalog.pg_attribute attribute
          ON attribute.attrelid = table_class.oid AND attribute.attnum = indexed_key.attnum
+       LEFT JOIN pg_catalog.pg_type column_type ON column_type.oid = attribute.atttypid
+       LEFT JOIN pg_catalog.pg_opclass opclass
+         ON opclass.oid = index_meta.indclass[(indexed_key.ordinality - 1)::int]
       WHERE namespace.nspname = 'public'
         AND table_class.relname = $1
-        AND NOT index_meta.indisprimary
       ORDER BY index_class.relname, indexed_key.ordinality`,
     [table],
   )
-  const indexes: PhysicalTable['indexes'] = {}
+  const result: PhysicalTable = { columns, indexes: {} }
   for (const row of indexRows) {
     const name = String(row.index_name)
     const expression = truthy(row.is_expression)
-    const index = (indexes[name] ??= {
+    const properties: PhysicalIndex = {
       fields: [],
       unique: truthy(row.is_unique),
       expression: false,
@@ -154,11 +167,23 @@ async function inspectPostgresTable(adapter: Adapter, table: string): Promise<Ph
       valid: truthy(row.is_valid),
       ready: truthy(row.is_ready),
       live: truthy(row.is_live),
-    })
+      included: truthy(row.has_included),
+      nullsNotDistinct: truthy(row.nulls_not_distinct),
+      immediate: truthy(row.is_immediate),
+      defaultCollation: true,
+      defaultOrder: true,
+      defaultOperators: true,
+    }
+    const index = truthy(row.is_primary)
+      ? (result.primary ??= properties)
+      : (result.indexes[name] ??= properties)
     index.expression ||= expression
+    index.defaultCollation &&= truthy(row.default_collation)
+    index.defaultOrder &&= truthy(row.default_order)
+    index.defaultOperators &&= truthy(row.default_operators)
     index.fields[Number(row.position) - 1] = expression ? '<expression>' : String(row.column_name)
   }
-  return { columns, indexes }
+  return result
 }
 
 const inspectTable = (adapter: Adapter, table: string): Promise<PhysicalTable | null> => {
@@ -170,6 +195,32 @@ const inspectTable = (adapter: Adapter, table: string): Promise<PhysicalTable | 
 }
 
 const describeFields = (fields: string[]): string => `(${fields.join(', ')})`
+
+function indexIssues(
+  issues: string[],
+  label: string,
+  held: PhysicalIndex,
+  fields: string[],
+  unique: boolean,
+) {
+  if (held.fields.join('\0') !== fields.join('\0'))
+    issues.push(`${label} covers ${describeFields(held.fields)}; expected ${describeFields(fields)}`)
+  if (held.unique !== unique)
+    issues.push(
+      `${label} is ${held.unique ? 'unique' : 'non-unique'}; expected ${unique ? 'unique' : 'non-unique'}`,
+    )
+  if (held.included) issues.push(`${label} has included columns; expected only model keys`)
+  if (held.nullsNotDistinct) issues.push(`${label} treats NULL values as equal; expected NULLS DISTINCT`)
+  if (held.unique && !held.immediate) issues.push(`${label} defers uniqueness; expected immediate uniqueness`)
+  if (!held.defaultCollation) issues.push(`${label} uses a non-default key collation`)
+  if (!held.defaultOrder) issues.push(`${label} uses a non-default key order`)
+  if (!held.defaultOperators) issues.push(`${label} uses non-default index operators or access method`)
+  if (held.expression) issues.push(`${label} contains expressions; expected only model fields`)
+  if (held.partial) issues.push(`${label} is partial; expected an unfiltered index`)
+  if (!held.valid) issues.push(`${label} is invalid`)
+  if (!held.ready) issues.push(`${label} is not ready for inserts`)
+  if (!held.live) issues.push(`${label} is being dropped`)
+}
 
 /**
  * The name the catalog holds for an identifier KetJS created.
@@ -192,6 +243,23 @@ export async function physicalSchemaIssues(
   adapter: Adapter,
   previous: Schema,
   target: Schema,
+): Promise<string[]> {
+  return comparePhysicalSchema(adapter, previous, target, false)
+}
+
+export async function artifactPhysicalSchemaIssues(
+  adapter: Adapter,
+  footprint: Schema,
+  target: Schema,
+): Promise<string[]> {
+  return comparePhysicalSchema(adapter, footprint, target, true)
+}
+
+async function comparePhysicalSchema(
+  adapter: Adapter,
+  previous: Schema,
+  target: Schema,
+  strict: boolean,
 ): Promise<string[]> {
   const issues: string[] = []
   const tableNames = new Set([...Object.keys(previous.tables), ...Object.keys(target.tables)])
@@ -223,14 +291,16 @@ export async function physicalSchemaIssues(
         issues.push(
           `column ${path} is ${held.nullable ? 'nullable' : 'NOT NULL'}; expected ${column.optional ? 'nullable' : 'NOT NULL'}`,
         )
-      const primary = column.base === 'id'
-      if (held.primary !== primary)
-        issues.push(`column ${path} is ${held.primary ? '' : 'not '}the expected primary key`)
+      if (!held.writable) issues.push(`column ${path} is not a writable model column`)
     }
-    for (const columnName of Object.keys(before?.columns ?? {})) {
+    for (const columnName of Object.keys(strict ? actual.columns : (before?.columns ?? {}))) {
       if (!expected.columns[columnName] && actual.columns[columnName])
         issues.push(`column ${tableName}.${columnName} still exists; expected it to be removed`)
     }
+
+    const primary = Object.keys(expected.columns).filter((name) => expected.columns[name]!.base === 'id')
+    if (actual.primary) indexIssues(issues, `primary key on ${tableName}`, actual.primary, primary, true)
+    else if (primary.length) issues.push(`column ${tableName}.${primary[0]} is not the expected primary key`)
 
     const catalogNames = new Map<string, string>()
     for (const name of Object.keys(expected.indexes ?? {})) {
@@ -250,25 +320,21 @@ export async function physicalSchemaIssues(
         issues.push(`index ${physicalName} is missing`)
         continue
       }
-      if (held.unique !== index.unique)
-        issues.push(
-          `index ${physicalName} is ${held.unique ? 'unique' : 'non-unique'}; expected ${index.unique ? 'unique' : 'non-unique'}`,
-        )
-      if (held.expression)
-        issues.push(`index ${physicalName} contains expressions; expected only model fields`)
-      if (held.partial) issues.push(`index ${physicalName} is partial; expected an unfiltered index`)
-      if (!held.valid) issues.push(`index ${physicalName} is invalid`)
-      if (!held.ready) issues.push(`index ${physicalName} is not ready for inserts`)
-      if (!held.live) issues.push(`index ${physicalName} is being dropped`)
-      if (held.fields.join('\0') !== index.fields.join('\0'))
-        issues.push(
-          `index ${physicalName} covers ${describeFields(held.fields)}; expected ${describeFields(index.fields)}`,
-        )
+      indexIssues(issues, `index ${physicalName}`, held, index.fields, index.unique)
     }
     for (const name of Object.keys(before?.indexes ?? {})) {
       const physicalName = `${tableName}__${name}`
-      if (!expected.indexes?.[name] && actual.indexes[catalogName(adapter, physicalName)])
+      if (
+        !catalogNames.has(catalogName(adapter, physicalName)) &&
+        actual.indexes[catalogName(adapter, physicalName)]
+      )
         issues.push(`index ${physicalName} still exists; expected it to be removed`)
+    }
+    if (strict) {
+      for (const name of Object.keys(actual.indexes)) {
+        if (name.startsWith(`${tableName}__`) && !catalogNames.has(name))
+          issues.push(`unexpected model index ${name}`)
+      }
     }
   }
   return issues
