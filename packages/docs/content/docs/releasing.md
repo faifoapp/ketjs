@@ -31,11 +31,15 @@ account supports that transition.
 
 ## One-time documentation deploy setup
 
-ketjs.dev is built by Cloudflare Workers Builds from `master` and installs the published packages. The build
-that a release merge starts runs before npm has the new version, so `release.yml` rebuilds the site after
-publishing. In the `ketjs-docs` Worker, open Settings > Builds > Deploy Hooks, create a hook for `master`, and
-store its URL as the `KETJS_DOCS_DEPLOY_HOOK` secret of the GitHub `npm` environment. Anyone with the URL can
-start a build, so keep it out of source and recreate the hook if it leaks.
+ketjs.dev is built by Cloudflare Workers Builds from `master` and installs the published packages.
+In the docs Worker, open Settings > Builds > Deploy Hooks, create a hook for `master`, and store its
+URL as the GitHub repository Actions secret `KETJS_DOCS_DEPLOY_HOOK`. **Deploy documentation** calls
+this hook whenever `master` is updated, including after a merge. Disable Cloudflare's automatic
+production builds if GitHub Actions is responsible for triggering them.
+
+The initial build for a release merge may start before the new npm versions are available.
+`release.yml` calls the hook again after publishing and verifying those packages. Consult Cloudflare's
+build history for the deployment result. Keep the hook URL out of source because it authorizes a build.
 
 ## Prepare a version
 
