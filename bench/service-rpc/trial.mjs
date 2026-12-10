@@ -5,11 +5,13 @@ import { fileURLToPath } from 'node:url'
 import { createCaller } from './clients.mjs'
 import { withoutPgEnv } from './postgres.mjs'
 
-export async function withTrial({ protocol, postgres, timeoutMs }, work) {
+export async function withTrial({ protocol, postgres, timeoutMs, afterClose }, work) {
   if (postgres) await postgres.create()
   let child
   let caller
   let exited
+  let outcome
+  let finished = false
   try {
     child = fork(fileURLToPath(new URL('./server.mjs', import.meta.url)), postgres ? [postgres.url] : [], {
       env: { ...withoutPgEnv(), ...postgres?.env },
@@ -28,7 +30,7 @@ export async function withTrial({ protocol, postgres, timeoutMs }, work) {
     const ports = first.ready
     caller = createCaller(protocol, ports, timeoutMs)
     let sequence = 0
-    return await work({
+    outcome = await work({
       caller,
       ports,
       pid: child.pid,
@@ -56,6 +58,8 @@ export async function withTrial({ protocol, postgres, timeoutMs }, work) {
         })
       },
     })
+    finished = true
+    return outcome
   } finally {
     caller?.close()
     try {
@@ -69,6 +73,7 @@ export async function withTrial({ protocol, postgres, timeoutMs }, work) {
           clearTimeout(force)
         }
       }
+      if (finished) await afterClose?.(outcome)
     } finally {
       if (postgres) await postgres.drop()
     }

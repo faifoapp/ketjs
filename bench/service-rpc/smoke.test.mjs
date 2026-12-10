@@ -53,8 +53,15 @@ test('three real wire clients preserve projection and scope; replay is not a sec
   try {
     for (const protocol of protocols) {
       const ports = await withTrial(
-        { protocol, postgres, timeoutMs: 1000 },
-        async ({ caller, control, ports }) => {
+        {
+          protocol,
+          postgres,
+          timeoutMs: 1000,
+          async afterClose() {
+            assert.deepEqual(await postgres.auditWrites(), { probe: 2, measured: 0, warm: 0, receipts: 2 })
+          },
+        },
+        async ({ caller, ports }) => {
           const command = fixture('pg-command', 0, 'probe')
           const denied = createCaller(protocol, ports, 1000, 'invalid-fixture-token')
           try {
@@ -66,7 +73,6 @@ test('three real wire clients preserve projection and scope; replay is not a sec
           assert(matches(await caller.call(command), command.expected))
           const final = fixture('pg-command', 1, 'probe')
           assert(matches(await caller.call(final), final.expected))
-          assert.deepEqual(await control('audit'), { probe: 2, measured: 0, warm: 0 })
           for (const workload of ['echo-small', 'echo-representative', 'pg-read']) {
             const sample = fixture(workload, 0, 'smoke')
             assert(matches(await caller.call(sample), sample.expected))

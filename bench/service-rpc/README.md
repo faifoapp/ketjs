@@ -57,8 +57,9 @@ bytes or framing. Each request carries the same benchmark identity, operation gr
 company, correlation ID and valid unsampled W3C trace context on each path. There is no log sink or
 external tracing exporter. Production auth and tracing costs are out of scope. Real command
 receipts are enabled. Each prime, warm-up and measured command has a distinct phase-prefixed ID and
-idempotency key, and the runner does not retry. It audits stored rows to distinguish acknowledgements
-from possible commits after a timeout. The separate smoke test exercises replay on purpose.
+idempotency key, and the runner does not retry. After receiver shutdown it audits stored rows and
+receipts to distinguish acknowledgements from possible commits after a timeout. The separate smoke
+test exercises replay on purpose.
 
 One caller process starts a fresh receiver process per trial on the same host and runtime. No other
 trial runs concurrently. Each case primes up to the concurrency cap, reuses warm connections, then

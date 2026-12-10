@@ -4,7 +4,7 @@ import { createServer } from 'node:http2'
 import { monitorEventLoopDelay, performance } from 'node:perf_hooks'
 import { bootDeployment } from '@faifoapp/ketjs'
 import { createServiceRpcConnect } from '@faifoapp/ketjs/service-rpc-connect'
-import { receiver, seed, tenant } from './workload.mjs'
+import { receiver, seed } from './workload.mjs'
 
 assert(process.send, 'Start the benchmark with run.mjs')
 const database = process.argv[2]
@@ -80,17 +80,6 @@ async function respond(op) {
       h2Connections: opened,
       dbHandler: db,
     }
-  }
-  if (op === 'audit') {
-    return app.tenants.with(tenant, async ({ adapter }) => {
-      const [stats] = await adapter.all(`
-        SELECT count(*) FILTER (WHERE id LIKE 'measured-%')::int AS measured,
-               count(*) FILTER (WHERE id LIKE 'warm-%')::int AS warm,
-               count(*) FILTER (WHERE id LIKE 'probe-%')::int AS probe
-        FROM catalogue_item
-      `)
-      return stats
-    })
   }
   throw new Error('Unexpected benchmark control operation')
 }

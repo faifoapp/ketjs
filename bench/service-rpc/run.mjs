@@ -138,7 +138,24 @@ try {
           const protocol = protocols[(offset + order) % protocols.length]
           const database = workloads[workload].postgres ? postgres : null
           const trial = await withTrial(
-            { protocol, postgres: database, timeoutMs: config.timeoutMs },
+            {
+              protocol,
+              postgres: database,
+              timeoutMs: config.timeoutMs,
+              async afterClose(trial) {
+                if (workload !== 'pg-command') return
+                const writes = await database.auditWrites()
+                assert.equal(writes.probe, config.concurrency)
+                assert.equal(writes.warm, trial.warm.success)
+                assert.equal(writes.receipts, writes.probe + writes.warm + writes.measured)
+                const { success, submitted } = trial.summary
+                assert(
+                  writes.measured >= success && writes.measured <= submitted,
+                  'Measured command acknowledgements and stored rows disagree',
+                )
+                trial.writes = writes
+              },
+            },
             async ({ caller, control }) => {
               const prime = await Promise.all(
                 Array.from({ length: config.concurrency }, async (_, index) => {
@@ -169,16 +186,6 @@ try {
               const server = await control('stop')
               const pg = await pgCpu?.()
               const summary = summarize(result, rate, config.durationMs)
-              let writes
-              if (workload === 'pg-command') {
-                writes = await control('audit')
-                assert.equal(writes.probe, config.concurrency)
-                assert.equal(writes.warm, warmSummary.success)
-                assert(
-                  writes.measured >= summary.success && writes.measured <= summary.submitted,
-                  'Measured command acknowledgements and stored rows disagree',
-                )
-              }
               assert(
                 !summary.counts.response_mismatch && !summary.counts.client_exception,
                 'A response mismatch or client exception invalidated this trial',
@@ -188,7 +195,6 @@ try {
                 summary,
                 server,
                 pg,
-                writes,
                 warm: warmSummary,
                 connections: {
                   httpConnectionsWarm,

@@ -31,7 +31,7 @@ export async function disposablePostgres() {
       `-c listen_addresses='' -c unix_socket_directories=${directory} -c unix_socket_permissions=0700`,
     )
     const pid = Number((await readFile(join(data, 'postmaster.pid'), 'utf8')).split('\n')[0])
-    const sql = (statement) =>
+    const sql = (statement, database = 'postgres') =>
       run(
         'psql',
         '-X',
@@ -45,7 +45,7 @@ export async function disposablePostgres() {
         '-U',
         'bench',
         '-d',
-        'postgres',
+        database,
         '-c',
         statement,
       )
@@ -62,6 +62,20 @@ export async function disposablePostgres() {
       ).stdout.trim(),
       create: () => sql('CREATE DATABASE trial'),
       drop: () => sql('DROP DATABASE trial'),
+      async auditWrites() {
+        const { stdout } = await sql(
+          `
+          SELECT json_build_object(
+            'measured', count(*) FILTER (WHERE id LIKE 'measured-%'),
+            'warm', count(*) FILTER (WHERE id LIKE 'warm-%'),
+            'probe', count(*) FILTER (WHERE id LIKE 'probe-%'),
+            'receipts', (SELECT count(*) FROM ket_idem WHERE state = 'done')
+          ) FROM catalogue_item
+        `,
+          'trial',
+        )
+        return JSON.parse(stdout)
+      },
       close,
     }
   } catch (error) {
