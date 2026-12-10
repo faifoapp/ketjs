@@ -1,12 +1,4 @@
-import {
-  Badge,
-  Breadcrumbs,
-  ContentCard,
-  EmptyState,
-  Icon,
-  LinkButton,
-  Text,
-} from 'faifo-design'
+import { Badge, Breadcrumbs, ContentCard, EmptyState, Icon, LinkButton, Text } from 'faifo-design'
 import { trustedMarkup } from '@faifoapp/ketjs-view'
 import type { ContentPage } from './model.ts'
 import { blogArticles, blogDetails, featuredArticle, relatedArticles } from './blog-data.mjs'

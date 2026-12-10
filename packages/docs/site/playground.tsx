@@ -117,10 +117,12 @@ const playground: IslandFactory<Record<string, never>> = () => ({
       probe.style.setProperty('transition', 'none', 'important')
       probe.style.setProperty('animation', 'none', 'important')
       root.append(probe)
-      const colors = ['--faifo-page-bg', '--faifo-text-main', '--faifo-border-default', '--faifo-accent'].map((token) => {
-        probe.style.color = `var(${token})`
-        return getComputedStyle(probe).color
-      })
+      const colors = ['--faifo-page-bg', '--faifo-text-main', '--faifo-border-default', '--faifo-accent'].map(
+        (token) => {
+          probe.style.color = `var(${token})`
+          return getComputedStyle(probe).color
+        },
+      )
       probe.remove()
       return colors
     }
