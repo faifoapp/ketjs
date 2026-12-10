@@ -92,19 +92,20 @@ async function inspectPostgresTable(adapter: Adapter, table: string): Promise<Ph
   )
   if (!rows.length) return null
 
+  // information_schema.table_constraints hides keys from SELECT-only roles.
+  // Read constraint membership by table OID so inspection needs no write grants.
   const primary = new Set(
     (
       await adapter.all(
-        `SELECT kcu.column_name
-           FROM information_schema.table_constraints tc
-           JOIN information_schema.key_column_usage kcu
-             ON kcu.constraint_name = tc.constraint_name
-            AND kcu.constraint_schema = tc.constraint_schema
-            AND kcu.table_name = tc.table_name
-          WHERE tc.table_schema = 'public'
-            AND tc.table_name = $1
-            AND tc.constraint_type = 'PRIMARY KEY'
-          ORDER BY kcu.ordinal_position`,
+        `SELECT attribute.attname AS column_name
+           FROM pg_catalog.pg_class table_class
+           JOIN pg_catalog.pg_namespace namespace ON namespace.oid = table_class.relnamespace
+           JOIN pg_catalog.pg_constraint constraint_meta ON constraint_meta.conrelid = table_class.oid
+           JOIN pg_catalog.pg_attribute attribute
+             ON attribute.attrelid = table_class.oid AND attribute.attnum = ANY (constraint_meta.conkey)
+          WHERE namespace.nspname = 'public'
+            AND table_class.relname = $1
+            AND constraint_meta.contype = 'p'`,
         [table],
       )
     ).map((row) => String(row.column_name)),

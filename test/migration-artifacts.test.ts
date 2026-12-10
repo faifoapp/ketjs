@@ -401,3 +401,59 @@ test(
     }
   },
 )
+
+test('live PostgreSQL artifact status verifies primary keys under a SELECT-only role', live, async (t) => {
+  const loc = scratch('postgres')
+  const suffix = randomUUID().replaceAll('-', '')
+  const database = `ket_artifact_${suffix}`
+  const role = `ket_reader_${suffix}`
+  const password = randomUUID()
+  const url = new URL(adminUrl)
+  url.pathname = `/${database}`
+  const writer = postgresAdapter(url.toString())
+  url.username = role
+  url.password = password
+  const reader = postgresAdapter(url.toString())
+  const admin = postgresAdapter(adminUrl.toString())
+  let createdRole = false
+  let createdDatabase = false
+  await admin.open()
+  try {
+    const [adminRole] = await admin.all('SELECT rolcreaterole FROM pg_roles WHERE rolname = current_user')
+    if (!adminRole?.rolcreaterole)
+      return t.skip('PostgreSQL fixture needs CREATEROLE for a SELECT-only login')
+    await admin.exec(`CREATE ROLE "${role}" LOGIN PASSWORD '${password}'`)
+    createdRole = true
+    await admin.exec(`CREATE DATABASE "${database}"`)
+    createdDatabase = true
+    await writer.open()
+    const artifact = generateMigrationArtifact(loc, dbKey, targetOf())!.artifact
+    const chain = readMigrationArtifacts(loc, dbKey)
+    await applyMigrationArtifacts(writer, chain)
+    await writer.exec(`GRANT USAGE ON SCHEMA public TO "${role}"`)
+    await writer.exec(`GRANT SELECT ON ALL TABLES IN SCHEMA public TO "${role}"`)
+    await reader.open()
+    const [privilege] = await reader.all(
+      "SELECT has_table_privilege(current_user, 'public.catalog_entry', 'INSERT, UPDATE, DELETE') AS can_write",
+    )
+    assert.equal(privilege?.can_write, false)
+    const status = await migrationArtifactStatus(reader, chain)
+    assert.deepEqual(status.history, [{ id: artifact.metadata.id, outcome: 'executed' }])
+    assert.deepEqual(status.pending, [])
+    await writer.exec('ALTER TABLE public.catalog_entry DROP CONSTRAINT catalog_entry_pkey')
+    await assert.rejects(
+      migrationArtifactStatus(reader, chain),
+      /catalog_entry\.id is not the expected primary key/,
+    )
+  } finally {
+    try {
+      await reader.close()
+      await writer.close()
+      if (createdDatabase) await admin.exec(`DROP DATABASE "${database}" WITH (FORCE)`)
+      if (createdRole) await admin.exec(`DROP ROLE "${role}"`)
+    } finally {
+      await admin.close()
+      loc.close()
+    }
+  }
+})

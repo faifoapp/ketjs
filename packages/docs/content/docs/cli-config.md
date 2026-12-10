@@ -96,8 +96,9 @@ ket migrate baseline --deployment erp --tenant acme --at INITIAL_ID
 
 Omit `--dry-run` on generate to write a new reviewable SQL file. `apply --dry-run` uses the same
 read-only inspection as status. For custom stores, configure `serve.openReadStore` or `serve.tenants.openRead`
-to open an existing database without creating or modifying it. The built-in SQLite inspection reads a
-checkpointed file and refuses a live journal rather than creating sidecar files. Stop writers and retry
+to open an existing database without creating or modifying it. On PostgreSQL, the inspection role
+needs access to the model tables and migration markers, not write privileges. The built-in SQLite
+inspection reads a checkpointed file and refuses a live journal rather than creating sidecar files. Stop writers and retry
 or provide an existing read-only inspection store. `apply`, `status` and `baseline` take `--tenant KEY`
 or `--all` on tenant deployments. A fleet continues after a database fails, prints results for each and
 exits non-zero if any failed. See [Committed SQL artifacts](/ketjs/migrations/#committed-sql-artifacts).
