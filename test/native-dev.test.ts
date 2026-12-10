@@ -9,6 +9,25 @@ import { setTimeout } from 'node:timers/promises'
 import { test } from 'node:test'
 import { createIslandCompiler } from '../packages/ketjs-view-tools/src/island-build.ts'
 
+test('the island compiler shares the faifoapp view runtime instead of bundling a second instance', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'ket-dev-shared-runtime-'))
+  await writeFile(
+    join(root, 'counter.ts'),
+    'export { signal } from "@faifoapp/ketjs-view"; export { jsx } from "@faifoapp/ketjs-view/jsx-runtime"',
+  )
+  const compiler = await createIslandCompiler(root, { islands: { counter: { entry: 'counter.ts' } } })
+  try {
+    const output = (await compiler.build(new Set())).get('counter')
+    assert.ok(output)
+    const code = Buffer.from(output).toString('utf8')
+    assert.match(code, /from "\/_ket\/view\/index\.js"/)
+    assert.match(code, /from "\/_ket\/view\/jsx-runtime\.js"/)
+  } finally {
+    await compiler.close()
+    await rm(root, { force: true, recursive: true })
+  }
+})
+
 test('the island compiler invalidates only graphs that read a changed source', async () => {
   const root = await mkdtemp(join(tmpdir(), 'ket-dev-island-graph-'))
   const compiler = await createIslandCompiler(root, {
@@ -44,9 +63,9 @@ test('npm run dev in a scaffold rebuilds one browser island and keeps the server
     await mkdir(dirname(to), { recursive: true })
     await symlink(from, to)
   }
-  await link('@ketvietlab/ketjs', join(packages, 'ketjs'))
-  await link('@ketvietlab/ketjs-view', join(packages, 'ketjs-view'))
-  await link('@ketvietlab/ketjs-view-tools', join(packages, 'ketjs-view-tools'))
+  await link('@faifoapp/ketjs', join(packages, 'ketjs'))
+  await link('@faifoapp/ketjs-view', join(packages, 'ketjs-view'))
+  await link('@faifoapp/ketjs-view-tools', join(packages, 'ketjs-view-tools'))
   for (const name of ['typescript', 'tsx', '@types/node']) await link(name, resolve('node_modules', name))
   await link('.bin/ket', cli)
   assert.match(await readFile(join(root, 'package.json'), 'utf8'), /ket dev --source/)
@@ -69,8 +88,8 @@ test('npm run dev in a scaffold rebuilds one browser island and keeps the server
   await writeFile(
     join(root, 'ket.workspace.ts'),
     [
-      'import { defineDeployment, defineModule, json, page } from "@ketvietlab/ketjs"',
-      'import { html, renderIsland, trustedMarkup } from "@ketvietlab/ketjs-view"',
+      'import { defineDeployment, defineModule, json, page } from "@faifoapp/ketjs"',
+      'import { html, renderIsland, trustedMarkup } from "@faifoapp/ketjs-view"',
       'const counter = () => () => html`<div>initial counter</div>`',
       'const note = () => () => html`<div>initial note</div>`',
       'const module = defineModule({ name: "shop", assets: new URL("./modules/assets/", import.meta.url),',

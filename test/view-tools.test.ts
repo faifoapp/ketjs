@@ -12,8 +12,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { scaffoldView } from '@ketvietlab/create-view'
-import { buildProject, checkProject } from '@ketvietlab/ketjs-view-tools'
+import { scaffoldView } from '@faifoapp/create-view'
+import { buildProject, checkProject } from '@faifoapp/ketjs-view-tools'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
@@ -32,7 +32,7 @@ test('create-view scaffolds a complete static project without overwriting files'
     const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
     assert.equal(manifest.name, 'example-site')
     // The scaffold carries the security floor of the packages it installs (tools/node-security.mjs).
-    assert.equal(manifest.engines.node, '^24.22.3 || >=26.13.1')
+    assert.equal(manifest.engines.node, '^24.24.0 || >=26.15.0')
     assert.ok(existsSync(join(dir, 'src/pages/index.tsx')))
     assert.throws(() => scaffoldView('example-site', dir), /refusing to overwrite/)
     assert.throws(() => scaffoldView('Not Valid', join(dir, 'invalid')), /invalid project name/)
@@ -96,7 +96,7 @@ test('view tools reject an island that is absent from the client registry', asyn
     const previous = readFileSync(join(dir, 'dist/index.html'), 'utf8')
     writeFileSync(
       join(dir, 'ket-view.config.ts'),
-      `import { defineConfig } from '@ketvietlab/ketjs-view-tools'\nexport default defineConfig({ styles: ['src/styles/main.css'] })\n`,
+      `import { defineConfig } from '@faifoapp/ketjs-view-tools'\nexport default defineConfig({ styles: ['src/styles/main.css'] })\n`,
     )
     await assert.rejects(() => checkProject(dir), /does not register it/)
     await assert.rejects(() => buildProject(dir), /does not register it/)
@@ -111,11 +111,11 @@ test('a site without islands emits CSS and no JavaScript', async () => {
   try {
     writeFileSync(
       join(dir, 'src/pages/index.tsx'),
-      `import { definePage } from '@ketvietlab/ketjs-view-tools'\nexport default definePage({ head: { title: 'Static' }, view: () => <h1>Static</h1> })\n`,
+      `import { definePage } from '@faifoapp/ketjs-view-tools'\nexport default definePage({ head: { title: 'Static' }, view: () => <h1>Static</h1> })\n`,
     )
     writeFileSync(
       join(dir, 'ket-view.config.ts'),
-      `import { defineConfig } from '@ketvietlab/ketjs-view-tools'\nexport default defineConfig({ styles: ['src/styles/main.css'] })\n`,
+      `import { defineConfig } from '@faifoapp/ketjs-view-tools'\nexport default defineConfig({ styles: ['src/styles/main.css'] })\n`,
     )
     const result = await buildProject(dir)
     assert.ok(result.assets.some((asset) => asset.endsWith('.css')))

@@ -7,7 +7,7 @@ import { previewDocument } from '../site/playground-frame.mjs'
 
 const bundle = buildSync({
   stdin: {
-    contents: `import * as view from '@ketvietlab/ketjs-view'; import * as jsx from '@ketvietlab/ketjs-view/jsx-runtime'; export { view, jsx };`,
+    contents: `import * as view from '@faifoapp/ketjs-view'; import * as jsx from '@faifoapp/ketjs-view/jsx-runtime'; export { view, jsx };`,
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -32,7 +32,7 @@ test('every browser preset compiles and renders through the bundled public runti
       loader: 'tsx',
       format: 'cjs',
       jsx: 'automatic',
-      jsxImportSource: '@ketvietlab/ketjs-view',
+      jsxImportSource: '@faifoapp/ketjs-view',
     }).code
     const exports = { exports: {} }
     new Function('require', 'module', 'exports', compiled)(

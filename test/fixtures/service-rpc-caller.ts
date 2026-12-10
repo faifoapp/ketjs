@@ -1,11 +1,5 @@
-import {
-  bootDeployment,
-  createServiceRpcClient,
-  defineDeployment,
-  defineModule,
-  json,
-} from '@ketvietlab/ketjs'
-import type { BootedDeployment } from '@ketvietlab/ketjs'
+import { bootDeployment, createServiceRpcClient, defineDeployment, defineModule, json } from '@faifoapp/ketjs'
+import type { BootedDeployment } from '@faifoapp/ketjs'
 import { tokens } from './service-rpc.ts'
 
 type Inventory = {

@@ -9,8 +9,8 @@ import {
   migrateOne,
   schemaFromManifest,
   sqliteAdapter,
-} from '@ketvietlab/ketjs'
-import type { Adapter, Ctx, KetError, Row } from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
+import type { Adapter, Ctx, KetError, Row } from '@faifoapp/ketjs'
 
 /** Every request acts as some company; these tests act as one. */
 const SCOPE = { company: 'acme', branches: null }

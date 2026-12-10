@@ -11,7 +11,7 @@
 import { randomUUID } from 'node:crypto'
 import { STATUS_CODES } from 'node:http'
 import type { IncomingMessage } from 'node:http'
-import type { ValidationIssue } from '@ketvietlab/ketjs-view'
+import type { ValidationIssue } from '@faifoapp/ketjs-view'
 import { parseDecimal } from '../data/changeset.ts'
 import { KetError } from '../kernel/errors.ts'
 import {

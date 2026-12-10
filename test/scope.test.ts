@@ -12,8 +12,8 @@ import {
   sqliteAdapter,
   diffManifests,
   agentTools,
-} from '@ketvietlab/ketjs'
-import type { Adapter, Ctx, KetError, Row } from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
+import type { Adapter, Ctx, KetError, Row } from '@faifoapp/ketjs'
 
 /**
  * Company isolation used to be a database boundary. Here it is a WHERE clause, so a

@@ -4,9 +4,9 @@ import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createQueue, sqliteAdapter } from '@ketvietlab/ketjs'
-import type { Adapter } from '@ketvietlab/ketjs'
-import { postgresAdapter } from '@ketvietlab/ketjs-postgres'
+import { createQueue, sqliteAdapter } from '@faifoapp/ketjs'
+import type { Adapter } from '@faifoapp/ketjs'
+import { postgresAdapter } from '@faifoapp/ketjs-postgres'
 import { adminUrl, live } from './postgres-live.ts'
 
 /**

@@ -1,4 +1,4 @@
-import { createRoot, domHost, each, type HostNode } from '@ketvietlab/ketjs-view'
+import { createRoot, domHost, each, type HostNode } from '@faifoapp/ketjs-view'
 
 type Item = { id: number; name: string; qty: number }
 const host = domHost(document)

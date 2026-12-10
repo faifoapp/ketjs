@@ -13,8 +13,8 @@ import {
   schemaFromManifest,
   sqliteAdapter,
   validateLayout,
-} from '@ketvietlab/ketjs'
-import { postgresAdapter } from '@ketvietlab/ketjs-postgres'
+} from '@faifoapp/ketjs'
+import { postgresAdapter } from '@faifoapp/ketjs-postgres'
 
 const dated = defineModule({
   name: 'dated',

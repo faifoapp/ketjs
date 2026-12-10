@@ -8,8 +8,8 @@ import {
   KetError,
   serviceRpcContracts,
   serviceRpcContractSource,
-} from '@ketvietlab/ketjs'
-import type { ServiceRpcBinding, ServiceRpcRequest } from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
+import type { ServiceRpcBinding, ServiceRpcRequest } from '@faifoapp/ketjs'
 import { rpcFixture, tokens } from './fixtures/service-rpc.ts'
 
 const env = { KET_LOG: 'null', KET_SQLITE: ':memory:' }

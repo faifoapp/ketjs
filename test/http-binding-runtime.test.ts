@@ -8,8 +8,8 @@ import {
   json,
   KetError,
   withHeaders,
-} from '@ketvietlab/ketjs'
-import type { Ctx } from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
+import type { Ctx } from '@faifoapp/ketjs'
 
 /**
  * A binding answers HTTP for a server function without a second implementation of

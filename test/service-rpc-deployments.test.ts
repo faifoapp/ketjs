@@ -15,9 +15,9 @@ import {
   defineDeployment,
   defineModule,
   sqliteAdapter,
-} from '@ketvietlab/ketjs'
-import type { Adapter, Ctx, ServiceRpcRequest } from '@ketvietlab/ketjs'
-import { postgresAdapter } from '@ketvietlab/ketjs-postgres'
+} from '@faifoapp/ketjs'
+import type { Adapter, Ctx, ServiceRpcRequest } from '@faifoapp/ketjs'
+import { postgresAdapter } from '@faifoapp/ketjs-postgres'
 import { rpcFixture, tokens } from './fixtures/service-rpc.ts'
 import { adminUrl, live } from './postgres-live.ts'
 

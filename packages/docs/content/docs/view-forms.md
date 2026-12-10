@@ -26,7 +26,7 @@ or make several server requests atomic; those checks and writes belong to a
 | `createForm` | Low-level reactive validation, touched fields and transport-independent submission. |
 | `createFormSession` | Immutable draft and baseline, revision, issues, single-flight submission and retry intent. |
 | `attachForm` | Native control binding, input/change/reset/submit events, error descriptions and focus. |
-| `formActionTransport` | Call an existing KetJS function with the submission's idempotency key. |
+| `formActionTransport` | Call an existing ketjs function with the submission's idempotency key. |
 
 ## Manage browser form state
 
@@ -37,7 +37,7 @@ This excerpt imports `signupForm` from [Define one schema](/docs/form-validation
 
 ```ts
 // File: src/modules/example/client/signup-form.ts
-import { createForm } from '@ketvietlab/ketjs-view'
+import { createForm } from '@faifoapp/ketjs-view'
 import { signupForm } from '../forms.ts'
 
 const formState = createForm(signupForm)
@@ -87,7 +87,7 @@ they appear on the same page. A successful save resets only its own scope.
 
 ```ts
 // File: src/modules/catalog/client/variant-editor.ts
-import { createFormSession, formActionTransport } from '@ketvietlab/ketjs-view'
+import { createFormSession, formActionTransport } from '@faifoapp/ketjs-view'
 import type { VariantDraft } from '../variant-form.ts'
 import { variantForm } from '../variant-form.ts'
 
@@ -158,7 +158,7 @@ Create the shared declaration in a browser-safe module:
 
 ```ts
 // File: src/modules/profile/contact-form.ts
-import { defineFormContract } from '@ketvietlab/ketjs-view'
+import { defineFormContract } from '@faifoapp/ketjs-view'
 
 export const contactForm = defineFormContract<{ email: string }>('profile.contact.v1', {
   fields: { email: { type: 'text', required: true, trim: true } },
@@ -176,7 +176,7 @@ translates `issue.params` when a rule supplies them.
 import {
   attachForm, computed, createFormSession, formActionTransport,
   type IslandFactory,
-} from '@ketvietlab/ketjs-view'
+} from '@faifoapp/ketjs-view'
 import { contactForm } from '../contact-form.ts'
 
 type ContactProps = {
@@ -261,8 +261,8 @@ in the client runtime and dispose both the effect and selector with its lifetime
 
 ```ts
 // File: src/modules/catalog/client/title-preview.ts
-import { computed, effect } from '@ketvietlab/ketjs-view'
-import type { FormSession } from '@ketvietlab/ketjs-view'
+import { computed, effect } from '@faifoapp/ketjs-view'
+import type { FormSession } from '@faifoapp/ketjs-view'
 
 export function attachTitlePreview(
   session: FormSession<{ title: string }>,

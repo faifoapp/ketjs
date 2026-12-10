@@ -17,7 +17,7 @@ Create a clock island to see this distinction:
 
 ```tsx
 // File: learn-view/src/islands/clock.tsx
-import { signal, type IslandFactory } from '@ketvietlab/ketjs-view'
+import { signal, type IslandFactory } from '@faifoapp/ketjs-view'
 
 const clock: IslandFactory<{ initial: string }> = props => {
   const time = signal(props.initial)

@@ -7,9 +7,9 @@ import {
   renderToStaticString,
   renderToString,
   signal,
-} from '@ketvietlab/ketjs-view'
-import type { HostNode, TemplateResult } from '@ketvietlab/ketjs-view'
-import { jsx } from '@ketvietlab/ketjs-view/jsx-runtime'
+} from '@faifoapp/ketjs-view'
+import type { HostNode, TemplateResult } from '@faifoapp/ketjs-view'
+import { jsx } from '@faifoapp/ketjs-view/jsx-runtime'
 import { document, parseFragment } from './helpers/dom.ts'
 
 type CounterProps = { label: string; count: number; onIncrement?: () => void }
@@ -66,7 +66,7 @@ test('jsx: event handlers attach once and refresh their closure', () => {
 })
 
 test('jsx: server markup hydrates without replacing its element', async () => {
-  const { mountHydrated } = await import('@ketvietlab/ketjs-view')
+  const { mountHydrated } = await import('@faifoapp/ketjs-view')
   const count = signal(3)
   const view = () => <Counter label="Count" count={count()} />
   const container = parseFragment(renderToString(view()))
@@ -97,7 +97,7 @@ test('jsx: unsafe HTML and children on void elements fail loudly', () => {
 })
 
 test('jsx: siblings written out in source share their parent template and still hydrate', async () => {
-  const { mountHydrated } = await import('@ketvietlab/ketjs-view')
+  const { mountHydrated } = await import('@faifoapp/ketjs-view')
   const name = signal('A')
   const view = () => (
     <li>
@@ -151,7 +151,7 @@ test('jsx: style objects are flattened on every render of a cached shape', () =>
 })
 
 test('jsx: the development runtime keeps written-out siblings in one template', async () => {
-  const { jsxDEV } = await import('@ketvietlab/ketjs-view/jsx-dev-runtime')
+  const { jsxDEV } = await import('@faifoapp/ketjs-view/jsx-dev-runtime')
   const node = jsxDEV('p', { children: ['a', 'b'] }, undefined, true)
   assert.equal(renderToString(node), '<p><!--k[-->a<!--k--><!--k[-->b<!--k--></p>')
   assert.equal(renderToStaticString(jsxDEV('p', { children: ['a', 'b'] }, undefined, false)), '<p>ab</p>')

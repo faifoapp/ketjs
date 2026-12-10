@@ -216,7 +216,7 @@ export const sqliteStore: OpenStore = async (config) => {
       module: 'ketjs',
       message: `DATABASE_URL is set, but this deployment only knows how to open SQLite`,
       hint:
-        'give the deployment a serve.openStore that imports a driver package (@ketvietlab/ketjs-postgres, say); ' +
+        'give the deployment a serve.openStore that imports a driver package (@faifoapp/ketjs-postgres, say); ' +
         'the framework cannot depend on one without becoming a cycle',
     })
   }

@@ -8,8 +8,8 @@ import {
   defineModule,
   KetError,
   memoryLog,
-} from '@ketvietlab/ketjs'
-import type { KetModule } from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
+import type { KetModule } from '@faifoapp/ketjs'
 
 /**
  * What a declared effect may name. A job's model effects were held to its direct

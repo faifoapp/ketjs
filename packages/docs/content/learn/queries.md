@@ -15,7 +15,7 @@ The reference lab declares `effects: ['read:learn_api.Todo']`. Inside its handle
 
 ```ts
 // File: learn_api/modules/learn_api.ts
-// Inside the list handler; import from and asc from @ketvietlab/ketjs.
+// Inside the list handler; import from and asc from @faifoapp/ketjs.
 const Todo = ctx.table('learn_api.Todo')
 return ctx.db.all(
   from(Todo).select(Todo.id, Todo.title, Todo.done).orderBy(asc(Todo.title)),

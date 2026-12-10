@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildMenu, compose, defineModule, defineTheme } from '@ketvietlab/ketjs'
+import { buildMenu, compose, defineModule, defineTheme } from '@faifoapp/ketjs'
 
 /**
  * The framework is written in English and used in any language. It required a

@@ -1,5 +1,5 @@
-import { defineDeployment, defineModule, sqliteAdapter } from '@ketvietlab/ketjs'
-import type { Adapter, DeploymentSpec, ServiceRpcGrant, ServiceRpcSpec } from '@ketvietlab/ketjs'
+import { defineDeployment, defineModule, sqliteAdapter } from '@faifoapp/ketjs'
+import type { Adapter, DeploymentSpec, ServiceRpcGrant, ServiceRpcSpec } from '@faifoapp/ketjs'
 
 export const tokens = {
   north: 'fixture-north',

@@ -37,9 +37,9 @@ type Rule = {
 const RULES: Record<string, Rule> = {
   'create-view': { allow: [] },
   'ketjs-view': { allow: [] },
-  'ketjs-view-tools': { allow: ['@ketvietlab/ketjs-view', 'esbuild', 'acorn', 'acorn-jsx'] },
-  ketjs: { allow: ['@ketvietlab/ketjs-view'] },
-  'ketjs-postgres': { allow: ['@ketvietlab/ketjs'], optionalPeers: ['postgres'] },
+  'ketjs-view-tools': { allow: ['@faifoapp/ketjs-view', 'esbuild', 'acorn', 'acorn-jsx'] },
+  ketjs: { allow: ['@faifoapp/ketjs-view'] },
+  'ketjs-postgres': { allow: ['@faifoapp/ketjs'], optionalPeers: ['postgres'] },
 }
 const ALLOWED_DEV = new Set(['typescript', 'tsx', '@types/node', '@biomejs/biome', 'postgres', 'esbuild'])
 

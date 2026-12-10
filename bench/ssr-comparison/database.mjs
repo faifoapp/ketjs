@@ -5,8 +5,8 @@ import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import postgres from 'postgres'
-import { sqliteAdapter } from '@ketvietlab/ketjs'
-import { postgresAdapter } from '@ketvietlab/ketjs-postgres'
+import { sqliteAdapter } from '@faifoapp/ketjs'
+import { postgresAdapter } from '@faifoapp/ketjs-postgres'
 
 /**
  * The calls a fixture makes. A KetJS adapter provides them; the raw baselines implement only these.
@@ -17,7 +17,7 @@ import { postgresAdapter } from '@ketvietlab/ketjs-postgres'
  *   tx<T>(fn: (tx: BenchAdapter) => Promise<T>): Promise<T>,
  *   close(): Promise<void>,
  * }} BenchAdapter
- * @typedef {import('@ketvietlab/ketjs').Row} Row
+ * @typedef {import('@faifoapp/ketjs').Row} Row
  * @typedef {{
  *   id: string,
  *   title: string,

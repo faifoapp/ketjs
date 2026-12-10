@@ -13,8 +13,8 @@ import {
   statusForError,
   text,
   withHeaders,
-} from '@ketvietlab/ketjs'
-import type { Ctx } from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
+import type { Ctx } from '@faifoapp/ketjs'
 
 /**
  * The generic transport `/_ket/fn` calls the same functions an HTTP binding

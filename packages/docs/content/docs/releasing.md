@@ -1,17 +1,17 @@
 ---
 title: Publishing packages
-description: Prepare, verify, and publish a coordinated KetJS release to npm.
+description: Prepare, verify, and publish a coordinated ketjs release to npm.
 group: Project evolution
 order: 6
 ---
 
-KetJS releases five public packages with one version:
+ketjs releases five public packages with one version:
 
-1. `@ketvietlab/ketjs-view`
-2. `@ketvietlab/ketjs-view-tools`
-3. `@ketvietlab/create-view`
-4. `@ketvietlab/ketjs`
-5. `@ketvietlab/ketjs-postgres`
+1. `@faifoapp/ketjs-view`
+2. `@faifoapp/ketjs-view-tools`
+3. `@faifoapp/create-view`
+4. `@faifoapp/ketjs`
+5. `@faifoapp/ketjs-postgres`
 
 The KetSuite packages (`design-system`, `ketsuite`, `flow-ui`, `flow-client`, `website-client` and `ketspec`) are
 released from the KetSuite source, not from this repository.
@@ -21,7 +21,7 @@ the package that names it.
 
 ## One-time npm setup
 
-The `@ketvietlab` scope must belong to the npm account or organization performing the release. Configure the
+The `@faifoapp` scope must belong to the npm account or organization performing the release. Configure the
 GitHub `npm` environment with required reviewers and an `NPM_TOKEN` secret that can publish public packages
 under that scope. Keep two-factor authentication enabled for the npm account.
 
@@ -31,11 +31,19 @@ account supports that transition.
 
 ## One-time documentation deploy setup
 
-ketjs.dev is built by Cloudflare Workers Builds from `master` and installs the published packages. The build
-that a release merge starts runs before npm has the new version, so `release.yml` rebuilds the site after
-publishing. In the `ketjs-docs` Worker, open Settings > Builds > Deploy Hooks, create a hook for `master`, and
-store its URL as the `KETJS_DOCS_DEPLOY_HOOK` secret of the GitHub `npm` environment. Anyone with the URL can
-start a build, so keep it out of source and recreate the hook if it leaks.
+ketjs.dev is built by Cloudflare Workers Builds from `master` and installs the published packages.
+Land documentation changes in `develop` first. Deploy them by promoting the verified `develop` head
+through a `fix/release-*` pull request into `master`, without a back-merge from `master` to `develop`.
+
+In the docs Worker, set the production branch to `master` in Settings > Builds > Branch control.
+In Deploy Hooks, create a hook for that branch and store its URL as the GitHub repository Actions
+secret `KETJS_DOCS_DEPLOY_HOOK`. **Deploy documentation** calls the hook whenever `master` is
+updated, including after a merge.
+
+The initial build for a release merge may start before the new npm versions are available.
+`release.yml` calls the hook again after publishing and verifying those packages. The workflow logs
+the build ID when Cloudflare accepts the request. Use that ID in Cloudflare's build history to verify
+deployment. Keep the hook URL out of source because it authorizes a build.
 
 ## Prepare a version
 
@@ -101,11 +109,11 @@ These proofs establish historical source identity only; they do not assert that 
 change published packages or tags. The current version always needs an exact VERSION commit match
 and fresh source, document and consumer evidence, even when a historical proof exists for its version.
 
-Only the scoped `@ketvietlab` packages are part of the supported package set. Preview releases follow semantic
+Only the scoped `@faifoapp` packages are part of the supported package set. Prereleases follow semantic
 versioning without promising API stability before 1.0. The [support policy](/docs/support-policy/) defines
 the compatibility rules from 1.0. Before promoting the security policy to `develop`,
 [enable private vulnerability reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository)
-on `ketvietlab/ketjs` so the form in the [repository security policy](https://github.com/ketvietlab/ketjs/security/policy)
+on `faifoapp/ketjs` so the form in the [repository security policy](https://github.com/faifoapp/ketjs/security/policy)
 accepts reports.
 
 ## Verification gates
@@ -142,7 +150,7 @@ The `CHANGE_LOG` validation and the consumer reruns run when a pull request chan
 `CHANGE_LOG`: from the first package change after a release, the published version's evidence and the
 consumers' candidate locks are stale until the next version records new ones.
 
-The KetJS package has a 1.2 MB packed-size ceiling. Its baseline includes the three licensed Inter font faces
+The ketjs package has a 1.2 MB packed-size ceiling. Its baseline includes the three licensed Inter font faces
 embedded by the deterministic PDF renderer. A release that crosses a ceiling must inspect the tarball
 contents before changing the budget.
 
@@ -162,7 +170,7 @@ No publish command is part of either local script.
 2. Update `VERSION`, synchronize mirrors and commit executable `CHANGE_LOG` evidence, then open the release pull request into `master` and let the required
    checks pass. Feature pull requests are verified locally by their authors, so a failure here is fixed on
    `develop` before the release is retried.
-3. Merge the release pull request into `master`. The resulting `master` commit is the immutable KetJS source
+3. Merge the release pull request into `master`. The resulting `master` commit is the immutable ketjs source
    used by downstream applications; `develop` must never be used as a production dependency pin.
 4. Create and publish GitHub release `v{{VERSION}}` at that exact `master` commit. For a version with a
    prerelease suffix, select **Set as a pre-release** before publishing the GitHub release.
@@ -180,7 +188,7 @@ No publish command is part of either local script.
 
 ```bash
 # Run from: /path/to/projects
-npx -y @ketvietlab/ketjs@{{VERSION}} new public_smoke
+npx -y @faifoapp/ketjs@{{VERSION}} new public_smoke
 cd public_smoke
 npm install
 npm test
@@ -192,7 +200,7 @@ flag matches `VERSION`.
 
 Prereleases publish all five packages to npm under `next`, leaving the stable `latest` tag in place.
 Verify both dist-tags after publishing. Consumers can opt in with `@next` or pin the exact prerelease
-version across their KetJS dependencies. Stable releases continue to use npm's default `latest` tag.
+version across their ketjs dependencies. Stable releases continue to use npm's default `latest` tag.
 The documentation and learning downloads follow the coordinated version deployed from `master`, which
 can be a prerelease.
 

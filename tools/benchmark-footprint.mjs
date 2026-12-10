@@ -23,7 +23,7 @@ for (const name of ['ketjs-view', 'ketjs-view-tools', 'ketjs']) {
     )
     const run = spawnSync(
       'npm',
-      ['install', '--ignore-scripts', '--no-audit', '--no-fund', `@ketvietlab/${name}@${version}`],
+      ['install', '--ignore-scripts', '--no-audit', '--no-fund', `@faifoapp/${name}@${version}`],
       { cwd: root, encoding: 'utf8', timeout: 120000 },
     )
     if (run.status !== 0) throw new Error(run.stderr)
@@ -51,7 +51,7 @@ for (const name of ['ketjs-view', 'ketjs-view-tools', 'ketjs']) {
     size(join(root, 'node_modules'))
     count(join(root, 'node_modules'))
     const result = {
-      name: `@ketvietlab/${name}`,
+      name: `@faifoapp/${name}`,
       version,
       installedPackages: packages,
       logicalBytes: bytes,

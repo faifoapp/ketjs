@@ -13,9 +13,9 @@ import {
   defineModule,
   sqliteAdapter,
   streamsOf,
-} from '@ketvietlab/ketjs'
-import type { Ctx, JobContext } from '@ketvietlab/ketjs'
-import type { WorkerLog } from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
+import type { Ctx, JobContext } from '@faifoapp/ketjs'
+import type { WorkerLog } from '@faifoapp/ketjs'
 
 const tasks = defineModule({
   name: 'tasks',

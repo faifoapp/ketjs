@@ -1,13 +1,13 @@
 ---
 title: Support policy
-description: Understand KetJS 1.x compatibility, deprecations, supported runtimes and vulnerability reporting.
+description: Understand ketjs 1.x compatibility, deprecations, supported runtimes and vulnerability reporting.
 group: Project evolution
 order: 9
 ---
 
 ## Versioning from 1.0
 
-KetJS releases its framework packages together. From 1.0, stable public API and behavior contracts
+ketjs releases its framework packages together. From 1.0, stable public API and behavior contracts
 follow [Semantic Versioning 2.0.0](https://semver.org/), with the Node.js security-floor exception
 below.
 
@@ -20,8 +20,8 @@ below.
 
 The [public API compatibility guide](/docs/api/#compatibility-policy) describes the contracts covered,
 including documented behavior and persisted identifiers, and the policy for `@experimental` exports.
-During the 0.x preview, minor releases may make breaking changes and patch releases preserve
-compatibility. See [Upgrading KetJS](/docs/upgrading/) before changing a pinned version.
+During 0.x development, minor releases may make breaking changes and patch releases preserve
+compatibility. See [Upgrading ketjs](/docs/upgrading/) before changing a pinned version.
 
 ## Supported runtimes
 
@@ -31,10 +31,10 @@ compatibility. See [Upgrading KetJS](/docs/upgrading/) before changing a pinned 
 | Linux | Supported for development and production. The verification gate runs the full framework suite on Linux against live PostgreSQL. |
 | macOS | Supported for development. The verification gate runs the development CLI and native SQLite smoke tests. |
 | Windows | Unsupported. |
-| PostgreSQL 17 | Supported by `@ketvietlab/ketjs-postgres` and tested against a live server in the Linux gate. Other PostgreSQL majors are outside the support matrix. |
+| PostgreSQL 17 | Supported by `@faifoapp/ketjs-postgres` and tested against a live server in the Linux gate. Other PostgreSQL majors are outside the support matrix. |
 
 A minor release may raise the minimum Node.js patch version within a supported major to require a
-Node.js security fix. Dropping a supported Node.js major requires a KetJS major release. Check
+Node.js security fix. Dropping a supported Node.js major requires a ketjs major release. Check
 `engines.node` and the [release notes](/docs/release-notes/) when updating your development, CI, and
 production runtimes.
 
@@ -43,5 +43,5 @@ into `master`. See [Publishing packages](/docs/releasing/#verification-gates) fo
 
 ## Security fixes and disclosure
 
-See the [repository security policy](https://github.com/ketvietlab/ketjs/security/policy) for supported
+See the [repository security policy](https://github.com/faifoapp/ketjs/security/policy) for supported
 release lines, response expectations, and how to report a vulnerability privately on GitHub.

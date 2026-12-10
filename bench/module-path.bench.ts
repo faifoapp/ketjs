@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import { performance } from 'node:perf_hooks'
 import { pathToFileURL } from 'node:url'
-import { resolveWorkspace } from '@ketvietlab/ketjs'
+import { resolveWorkspace } from '@faifoapp/ketjs'
 
 const CANDIDATES = 250
 const SELECTED = 40
@@ -17,7 +17,7 @@ const root = mkdtempSync(join(tmpdir(), 'ket-module-bench-'))
 const addons = join(root, 'addons')
 mkdirSync(addons)
 
-const frameworkEntry = pathToFileURL(createRequire(import.meta.url).resolve('@ketvietlab/ketjs')).href
+const frameworkEntry = pathToFileURL(createRequire(import.meta.url).resolve('@faifoapp/ketjs')).href
 const body = (name: string, dependency: string | null) => `
 import { defineModule } from ${JSON.stringify(frameworkEntry)}
 export default defineModule({

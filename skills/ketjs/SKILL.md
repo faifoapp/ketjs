@@ -1,15 +1,15 @@
 ---
 name: ketjs
-description: How to write application code on KetJS one way — functions (defineFn, effects, returns, idempotency, dry-run, company reach), results and errors, transactions, company and branch scope, permissions, decimals, time, jobs, HTTP responses, browser state (islands, stores, Mirror, form sessions, behaviors), module composition and tests. Use before writing or reviewing KetJS functions, jobs, routes, models or module wrappers in any KetJS consumer, including KetSuite.
+description: How to write application code on ketjs one way — functions (defineFn, effects, returns, idempotency, dry-run, company reach), results and errors, transactions, company and branch scope, permissions, decimals, time, jobs, HTTP responses, browser state (islands, stores, Mirror, form sessions, behaviors), module composition and tests. Use before writing or reviewing ketjs functions, jobs, routes, models or module wrappers in any ketjs consumer, including KetSuite.
 ---
 
-# Writing code on KetJS
+# Writing code on ketjs
 
-This skill is about **how** application code uses KetJS. It does not replace the consumer's own
+This skill is about **how** application code uses ketjs. It does not replace the consumer's own
 repository rules. When sources disagree, the order is:
 
 1. the nearest `AGENTS.md`;
-2. the KetJS documentation **for the version the consumer runs**;
+2. the ketjs documentation **for the version the consumer runs**;
 3. this skill;
 4. the code around you.
 
@@ -23,8 +23,8 @@ The sections below summarize; they do not replace the documentation. Before you 
 **read in full** every page that the task touches, for the version the consumer runs. Name the pages
 you read in the pull request description. A change whose author cannot name the pages is not ready.
 
-- The version is the `@ketvietlab/ketjs` and `@ketvietlab/ketjs-view` versions installed in the consumer
-  (`node_modules/@ketvietlab/ketjs/package.json`). Do not use an API that only exists in a newer release.
+- The version is the `@faifoapp/ketjs` and `@faifoapp/ketjs-view` versions installed in the consumer
+  (`node_modules/@faifoapp/ketjs/package.json`). Do not use an API that only exists in a newer release.
 - The npm packages ship `dist` only, not the documentation. Read each release's pages from this
   repository at the release tag, cloning it if the consumer machine has no checkout:
 
@@ -41,7 +41,7 @@ you read in the pull request description. A change whose author cannot name the 
 - **Always read** for any change to browser code (islands, client scripts, forms, behaviors):
   `rendering.md`, `view-effects-data.md`, `view-forms.md`, `form-actions.md`, `form-validation.md`,
   and, where the installed ketjs-view has them, `view-stores.md` and `view-mirror.md`.
-- **When the KetJS version changes:** read `upgrading.md` and `release-notes.md` for every version
+- **When the ketjs version changes:** read `upgrading.md` and `release-notes.md` for every version
   between the old and the new one. Use **Persisted format contracts** in `upgrading.md` when the
   application needs existing migrations, sessions, durable jobs, idempotency records, or stream
   cursors to remain readable.
@@ -63,10 +63,10 @@ you read in the pull request description. A change whose author cannot name the 
 | Runtime services | `jobs.md`, `integrations.md`, `logging.md` |
 | Verify and deploy | `testing.md`, `deployment.md`, `benchmarks.md` |
 | Reference and evolution | `api.md`, `architecture-decisions.md`, `upgrading.md`, `release-notes.md`, `support-policy.md`, `open-questions.md` |
-| Working on KetJS itself, not a consumer | `contributing.md`, `releasing.md`, `module-installation-plan.md` |
+| Working on ketjs itself, not a consumer | `contributing.md`, `releasing.md`, `module-installation-plan.md` |
 
 Use `support-policy.md` to check versioning and deprecations, supported Node.js and PostgreSQL versions,
-and the platform matrix. Follow [`SECURITY.md`](https://github.com/ketvietlab/ketjs/security/policy) for
+and the platform matrix. Follow [`SECURITY.md`](https://github.com/faifoapp/ketjs/security/policy) for
 private vulnerability reporting.
 
 For a scaffolded app's `npm run dev`, use the **Development islands** contract in
@@ -137,7 +137,7 @@ SQL artifacts** in `migrations.md` for baseline and manual backfills, and `deplo
 
 ## 3. Results and errors
 
-KetJS already separates three kinds of failure:
+ketjs already separates three kinds of failure:
 
 | Failure | What happens |
 | --- | --- |
@@ -169,7 +169,7 @@ For a domain refusal that is not a conflict (a rule says no), write it one way:
 - Do not nest transactions, and do not call HTTP or other external systems inside one.
 - Enqueue jobs caused by the operation through `tx.jobs.enqueue()`, so a rollback removes both the rows
   and the job.
-- KetJS has no model write hooks. To act after every write to a model, wrap every function whose
+- ketjs has no model write hooks. To act after every write to a model, wrap every function whose
   effects include `write:<model>` and read `ctx.writes` after the handler. A deployment can only wrap a
   module it composes as an object, not one listed by name.
 
@@ -210,7 +210,7 @@ For a domain refusal that is not a conflict (a rule says no), write it one way:
 - Round once per document. Derive the document total from its lines; do not compute it a second way.
 - Decimal `sum`, `min` and `max` are exact on both adapters. An unrounded `avg` fails with
   `E_DECIMAL_AVG_ROUNDING_REQUIRED`, so round explicitly.
-- Take document numbers from KetJS document sequences (see "Document numbers" in `data.md`). Whether
+- Take document numbers from ketjs document sequences (see "Document numbers" in `data.md`). Whether
   numbering is gapless depends on whether you take the number inside the transaction.
 
 ## 8. Time
@@ -229,7 +229,7 @@ For a domain refusal that is not a conflict (a rule says no), write it one way:
   identity.
 - Keep the input small: store payloads in models or storage, and enqueue references.
 - Declare every data, enqueue, storage and transport effect. Check the abort signal during long work.
-- Configure built-in SMTP with `smtpTransport()` from `@ketvietlab/ketjs/smtp` in `serve.openTransport`.
+- Configure built-in SMTP with `smtpTransport()` from `@faifoapp/ketjs/smtp` in `serve.openTransport`.
   Keep credentials in deployment secrets and plan for duplicate delivery on retry. See the SMTP section
   of `integrations.md` for TLS, authentication, and receipt behavior.
 - `uniqueKey` coalesces **active** jobs with the same name and key in the same company. A job that
@@ -251,7 +251,7 @@ For a worker-only OpenTelemetry attachment, load this code after starting your a
 // File: src/telemetry/worker.ts
 import { tracingChannel } from 'node:diagnostics_channel'
 import { ROOT_CONTEXT, SpanStatusCode, propagation, trace, type Span } from '@opentelemetry/api'
-import type { TraceEnd, TraceError, TraceSpan } from '@ketvietlab/ketjs'
+import type { TraceEnd, TraceError, TraceSpan } from '@faifoapp/ketjs'
 
 const tracer = trace.getTracer('ketjs')
 const spans = new WeakMap<TraceSpan, Span>()
@@ -278,10 +278,10 @@ tracingChannel('ketjs:job').subscribe({
 - Answer with the response helpers. `text()`, `bytes()` and `streamed()` refuse markup types (HTML, SVG,
   XML, every `+xml`). Markup goes through `raw(value, { type })`, and you escape every value yourself.
 - Build HTML through safe HTML. Never concatenate user data into markup.
-- KetJS sets frame protection and HTTPS-only HSTS by default. Its markup CSP gives each response a
+- ketjs sets frame protection and HTTPS-only HSTS by default. Its markup CSP gives each response a
   new nonce, wires the island bootstrap automatically, and prevents caching with `no-store`. Use
   `cspNonce(req)` for trusted app scripts. An explicit route CSP controls that response. When it uses
-  the KetJS nonce, the bootstrap and `no-store` still apply. When upgrading, check existing scripts,
+  the ketjs nonce, the bootstrap and `no-store` still apply. When upgrading, check existing scripts,
   frames, external resources and TLS proxy configuration against [HTTP security headers](https://ketjs.dev/docs/deployment/#http-security-headers).
 - Grant [cross-origin access](https://ketjs.dev/docs/http/#cross-origin-browser-access) only on the
   route or HTTP binding that needs it. Use an exact origin allowlist when credentials are needed.

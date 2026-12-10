@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { compileReportTemplate, interFontUrl, parseTrueType, renderPdf } from '@ketvietlab/ketjs/pdf'
+import { compileReportTemplate, interFontUrl, parseTrueType, renderPdf } from '@faifoapp/ketjs/pdf'
 
 const bytes = await Promise.all(
   ['regular', 'semibold', 'bold'].map((weight) =>

@@ -11,8 +11,8 @@ import {
   defineModule,
   defineWorkspace,
   resolveWorkspace,
-} from '@ketvietlab/ketjs'
-import type { WorkspaceDeclaration } from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
+import type { WorkspaceDeclaration } from '@faifoapp/ketjs'
 
 const moduleBody = (name: string, depends: string[] = [], kind: 'module' | 'theme' = 'module') => `
 export default Object.freeze({

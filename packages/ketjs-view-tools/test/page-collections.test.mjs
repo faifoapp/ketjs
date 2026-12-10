@@ -10,21 +10,21 @@ function fixture(t, pages, collection = true) {
   const root = mkdtempSync(join(tmpdir(), 'ketjs-page-collection-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   mkdirSync(join(root, 'pages'))
-  mkdirSync(join(root, 'node_modules/@ketvietlab'), { recursive: true })
+  mkdirSync(join(root, 'node_modules/@faifoapp'), { recursive: true })
   for (const name of ['ketjs-view', 'ketjs-view-tools'])
     symlinkSync(
       fileURLToPath(new URL(`../../${name}`, import.meta.url)),
-      join(root, `node_modules/@ketvietlab/${name}`),
+      join(root, `node_modules/@faifoapp/${name}`),
       'dir',
     )
   writeFileSync(join(root, 'ket-view.config.ts'), `export default { pages: 'pages' }`)
   writeFileSync(
     join(root, 'tsconfig.json'),
-    JSON.stringify({ compilerOptions: { jsx: 'react-jsx', jsxImportSource: '@ketvietlab/ketjs-view' } }),
+    JSON.stringify({ compilerOptions: { jsx: 'react-jsx', jsxImportSource: '@faifoapp/ketjs-view' } }),
   )
   writeFileSync(
     join(root, 'pages/content.tsx'),
-    `import { ${collection ? 'definePages' : 'definePage'} } from '@ketvietlab/ketjs-view-tools';\nexport default ${collection ? 'definePages' : 'definePage'}(${collection ? pages : pages.slice(1, -1)})`,
+    `import { ${collection ? 'definePages' : 'definePage'} } from '@faifoapp/ketjs-view-tools';\nexport default ${collection ? 'definePages' : 'definePage'}(${collection ? pages : pages.slice(1, -1)})`,
   )
   return root
 }

@@ -1,13 +1,5 @@
-import {
-  Badge,
-  Breadcrumbs,
-  ContentCard,
-  EmptyState,
-  Icon,
-  LinkButton,
-  Text,
-} from '@ketvietlab/design-system'
-import { trustedMarkup } from '@ketvietlab/ketjs-view'
+import { Badge, Breadcrumbs, ContentCard, EmptyState, Icon, LinkButton, Text } from 'faifo-design'
+import { trustedMarkup } from '@faifoapp/ketjs-view'
 import type { ContentPage } from './model.ts'
 import { blogArticles, blogDetails, featuredArticle, relatedArticles } from './blog-data.mjs'
 
@@ -47,11 +39,10 @@ const ContractDiagram = () => (
   </figure>
 )
 
-const PreviewContext = () => (
-  <div class="blog-preview-context">
-    <Badge label="Preview" tone="neutral" />
+const ReleaseContext = () => (
+  <div class="blog-release-context">
     <Text as="p" variant="bodySm" tone="muted">
-      KetJS is in active review. APIs may change before 1.0. These articles explain the current contracts and
+      ketjs is in active review. APIs may change before 1.0. These articles explain the current contracts and
       their limits.
     </Text>
   </div>
@@ -65,7 +56,7 @@ export function BlogIndex({ page, content }: { page: ContentPage; content: Conte
     <main id="main-content" class="blog-main">
       <header class="blog-masthead">
         <div class="blog-masthead-copy">
-          <p class="eyebrow">THE KETJS JOURNAL</p>
+          <p class="eyebrow">THE ketjs JOURNAL</p>
           <Text as="h1" variant="heading3xl">
             {page.title}
           </Text>
@@ -106,7 +97,7 @@ export function BlogIndex({ page, content }: { page: ContentPage; content: Conte
                   Latest articles
                 </Text>
                 <Text variant="bodySm" tone="muted">
-                  {articles.length} articles · From the KetJS team
+                  {articles.length} articles · From the ketjs team
                 </Text>
               </div>
               <div class="blog-story-list">
@@ -140,7 +131,7 @@ export function BlogIndex({ page, content }: { page: ContentPage; content: Conte
           actions={<LinkButton href="/learn/" label="Start learning" />}
         />
       )}
-      <PreviewContext />
+      <ReleaseContext />
     </main>
   )
 }
@@ -242,7 +233,7 @@ export function BlogArticle({ page, content }: { page: ContentPage; content: Con
           </div>
         </section>
       )}
-      <PreviewContext />
+      <ReleaseContext />
     </main>
   )
 }

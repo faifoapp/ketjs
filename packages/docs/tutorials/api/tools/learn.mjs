@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const frameworkVersion = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).dependencies[
-  '@ketvietlab/ketjs'
+  '@faifoapp/ketjs'
 ]
 const course = JSON.parse(readFileSync(join(root, 'course.json'), 'utf8'))
 const checkpoints = {
@@ -27,7 +27,7 @@ const run = (args, env = {}) => {
   if (child.status !== 0) process.exit(child.status ?? 1)
 }
 const build = () => run(['node_modules/typescript/bin/tsc', '-p', 'tsconfig.json'])
-const ket = 'node_modules/@ketvietlab/ketjs/dist/cli.js'
+const ket = 'node_modules/@faifoapp/ketjs/dist/cli.js'
 const fingerprint = () => {
   const digest = createHash('sha256')
   for (const path of [
@@ -45,16 +45,19 @@ const fingerprint = () => {
 try {
   if (command === 'help') {
     console.log(
-      'KetJS learning lab · ' +
+      'ketjs learning lab · ' +
         frameworkVersion +
         ' preview\n\nCommands:\n  doctor                 Check Node, SQLite and local dependencies\n  list                   List lessons and their execution environment\n  lesson <slug>          Read a bundled lesson\n  check <api|isolation|jobs>  Build and run one behavioral checkpoint\n  status                 Show checkpoint results and detect changed source\n  serve                  Start the local development API at 127.0.0.1:3711\n  worker                 Run the learning queue against the same lab database\n\nRun with: npm run learn -- <command>\nLessons without an automated checkpoint have a manual acceptance checklist.\nThe dev identity is for local learning; this lab is not a production auth setup.',
     )
   } else if (command === 'doctor') {
-    const [major, minor, patch] = process.versions.node.split('.').map(Number)
-    const supported24 = major === 24 && (minor > 22 || (minor === 22 && patch >= 3))
-    const supported26OrLater = major > 26 || (major === 26 && (minor > 13 || (minor === 13 && patch >= 1)))
+    // The package's engine range does not opt in to prerelease Node.js builds.
+    const version = /^(\d+)\.(\d+)\.\d+(?:\+[0-9A-Za-z.-]+)?$/.exec(process.versions.node)
+    const major = Number(version?.[1])
+    const minor = Number(version?.[2])
+    const supported24 = major === 24 && minor >= 24
+    const supported26OrLater = major > 26 || (major === 26 && minor >= 15)
     if (!supported24 && !supported26OrLater)
-      throw new Error('Node.js 24.22.3 or later on 24.x, or 26.13.1 or later, is required.')
+      throw new Error('Node.js 24.24.0 or later on 24.x, or 26.15.0 or later, is required.')
     for (const path of [ket, 'node_modules/typescript/bin/tsc'])
       if (!existsSync(join(root, path))) throw new Error('Run npm ci in the lab directory first.')
     const { DatabaseSync } = await import('node:sqlite')
@@ -65,7 +68,7 @@ try {
       db.close()
     }
     console.log(
-      `Ready: Node ${process.versions.node}, native SQLite, local KetJS dependencies.\nProject: ${root}`,
+      `Ready: Node ${process.versions.node}, native SQLite, local ketjs dependencies.\nProject: ${root}`,
     )
   } else if (command === 'list') {
     for (const lesson of course)

@@ -5,7 +5,7 @@ group: Runtime services
 order: 2
 ---
 
-KetJS keeps infrastructure behind small contracts. The framework provides local and S3-compatible
+ketjs keeps infrastructure behind small contracts. The framework provides local and S3-compatible
 storage, a provider-neutral outbound transport, bounded multipart parsing, and resumable streams.
 
 ## Storage contract
@@ -53,7 +53,7 @@ Programmatic construction:
 
 ```ts
 // File: src/modules/integration/index.ts
-import { localStorage } from '@ketvietlab/ketjs'
+import { localStorage } from '@faifoapp/ketjs'
 
 const storage = localStorage({ dir: '.ket/storage' })
 ```
@@ -108,7 +108,7 @@ KET_STORAGE_PUBLIC_URL=https://media.example.com
 the private backend's corresponding settings. Public credentials never fall back to private
 credentials. Partial configuration and an identical endpoint/bucket pair fail at storage initialization.
 Store real credentials in environment secrets, not source control. Provision distinct buckets and
-bucket-scoped credentials separately: KetJS does not create buckets, change ACLs, or configure a CDN.
+bucket-scoped credentials separately: ketjs does not create buckets, change ACLs, or configure a CDN.
 Operators must also ensure that endpoint aliases or local filesystem symlinks do not map the two
 configured backends to the same physical storage.
 
@@ -163,7 +163,7 @@ Job storage is additionally wrapped by `storage:read`, `storage:write`, and `sto
 
 ```ts
 // File: src/modules/integration/index.ts
-import { multipart } from '@ketvietlab/ketjs'
+import { multipart } from '@faifoapp/ketjs'
 
 const contentType = String(request.headers['content-type'] ?? '')
 
@@ -188,7 +188,7 @@ Sanitize and store the original filename as metadata; do not use it directly as 
 
 ## Outbound transport
 
-KetJS defines a provider-neutral delivery contract for email-like messages:
+ketjs defines a provider-neutral delivery contract for email-like messages:
 
 ```ts
 // File: src/modules/integration/index.ts
@@ -231,13 +231,13 @@ Jobs require `transport:send` before the provider call can begin.
 
 ### SMTP transport
 
-Import `smtpTransport()` from `@ketvietlab/ketjs/smtp` and return it from `serve.openTransport`.
+Import `smtpTransport()` from `@faifoapp/ketjs/smtp` and return it from `serve.openTransport`.
 The subpath ships with the core package and uses Node's network and TLS APIs.
 
 ```ts
 // File: src/app.ts
-import { defineDeployment } from '@ketvietlab/ketjs'
-import { smtpTransport } from '@ketvietlab/ketjs/smtp'
+import { defineDeployment } from '@faifoapp/ketjs'
+import { smtpTransport } from '@faifoapp/ketjs/smtp'
 import { mail } from './modules/mail/index.js'
 
 export const app = defineDeployment({
@@ -286,7 +286,7 @@ Streams persist ordered batches for clients that disconnect and resume:
 
 ```ts
 // File: src/modules/integration/index.ts
-import { createStreams, dbStreamStore } from '@ketvietlab/ketjs'
+import { createStreams, dbStreamStore } from '@faifoapp/ketjs'
 
 const streams = await createStreams(dbStreamStore(adapter))
 const writer = await streams.open('generation:42')
@@ -417,7 +417,7 @@ the notification, not the read, is how news arrives.
 Returning `null`, or omitting the resolver, returns `404` without reading the stream store. The
 high-level deployment API exposes the same seam as `serve.resolveStream` and returns the matching
 writers as `BootedDeployment.streams`. The writer and resolver must deliberately share one namespace;
-KetJS does not infer it from an actor or from an untrusted header.
+ketjs does not infer it from an actor or from an untrusted header.
 
 This closes HTTP exposure but does not make one deployment-wide stream store durable per tenant. A
 database-per-tenant deployment still needs to choose the backing-store ownership model explicitly.

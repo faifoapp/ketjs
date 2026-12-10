@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { channel } from 'node:diagnostics_channel'
 import { request } from 'node:http'
 import { test } from 'node:test'
-import { bootDeployment, createServiceRpcClient } from '@ketvietlab/ketjs'
+import { bootDeployment, createServiceRpcClient } from '@faifoapp/ketjs'
 import { rpcFixture, tokens } from './fixtures/service-rpc.ts'
 
 const env = { KET_LOG: 'null', KET_SQLITE: ':memory:' }

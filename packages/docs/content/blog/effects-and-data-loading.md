@@ -2,7 +2,7 @@
 title: Fetching data without losing control of effects
 description: Understand synchronous reactive tracking, browser lifecycle cleanup, initial SSR data and race-safe requests in ketjs-view islands.
 category: Frontend
-author: KetJS team
+author: ketjs team
 date: "2026-09-18"
 order: 5
 ---
@@ -10,7 +10,7 @@ A task list that fetches JSON seems simple until the user changes its filter qui
 
 This is a lifecycle problem as much as a networking problem. In ketjs-view, signals represent state, views describe the DOM and reactive effects synchronize browser behavior with tracked state. Keeping those roles separate makes data loading easier to reason about.
 
-The discussion follows the **0.2.0 Preview** contract. The [complete effects reference](/docs/view-effects-data/) and [data-loading lesson](/learn/data-fetching/) contain the full implementation and response validation.
+The discussion follows the **0.2.0** contract. The [complete effects reference](/docs/view-effects-data/) and [data-loading lesson](/learn/data-fetching/) contain the full implementation and response validation.
 
 ## A view should describe, not start, a request
 

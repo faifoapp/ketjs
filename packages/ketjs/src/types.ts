@@ -333,7 +333,7 @@ export type ReportDef = {
   target: string
   /** Read-only function receiving `{ id }` and returning a JSON view model. */
   source: string
-  /** KTL which must render the constrained report markup accepted by `@ketvietlab/ketjs/pdf`. */
+  /** KTL which must render the constrained report markup accepted by `@faifoapp/ketjs/pdf`. */
   template: string
   filename?: string
   paper?: 'A4' | 'A5'
@@ -774,7 +774,7 @@ export type ModuleSpec = ModuleMeta & {
   /** Absolute path prefixes this module owns and exposes only via published contributors. */
   reserves?: string[]
   /** Interactive views a theme may place but never write. */
-  islands?: Record<string, import('@ketvietlab/ketjs-view').AnyIslandDefinition>
+  islands?: Record<string, import('@faifoapp/ketjs-view').AnyIslandDefinition>
   /** Document-wide progressive enhancements owned by this module. */
   behaviors?: Record<string, BrowserBehaviorDefinition>
   sections?: Record<string, SectionDef>
@@ -816,7 +816,7 @@ export type KetModule = Readonly<ModuleMeta> & {
   readonly styles: readonly StyleEntry[]
   readonly routes: Record<string, RouteEntry>
   readonly reserves: readonly string[]
-  readonly islands: Record<string, import('@ketvietlab/ketjs-view').AnyIslandDefinition>
+  readonly islands: Record<string, import('@faifoapp/ketjs-view').AnyIslandDefinition>
   readonly behaviors: Record<string, BrowserBehaviorDefinition>
   readonly sections: Record<string, SectionDef>
   readonly contentTypes: Record<string, ContentTypeDef>

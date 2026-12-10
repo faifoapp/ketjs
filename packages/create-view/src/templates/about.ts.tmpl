@@ -1,4 +1,4 @@
-import { definePage } from '@ketvietlab/ketjs-view-tools'
+import { definePage } from '@faifoapp/ketjs-view-tools'
 
 export default definePage({
   head: {

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { formatMissing, missingMessages, PSEUDO_LOCALE, translator } from '@ketvietlab/ketjs-view/i18n'
-import type { Catalog, Message, Messages, Translator } from '@ketvietlab/ketjs-view/i18n'
+import { formatMissing, missingMessages, PSEUDO_LOCALE, translator } from '@faifoapp/ketjs-view/i18n'
+import type { Catalog, Message, Messages, Translator } from '@faifoapp/ketjs-view/i18n'
 
 const english: Catalog = {
   'site.welcome': 'Hello, {name}!',
@@ -70,7 +70,7 @@ test('the view i18n subpath bundles for browsers with no runtime dependency', as
   const bundled = await build({
     stdin: {
       contents:
-        "export { translator, missingMessages, formatMissing, PSEUDO_LOCALE } from '@ketvietlab/ketjs-view/i18n'",
+        "export { translator, missingMessages, formatMissing, PSEUDO_LOCALE } from '@faifoapp/ketjs-view/i18n'",
       resolveDir: process.cwd(),
     },
     bundle: true,

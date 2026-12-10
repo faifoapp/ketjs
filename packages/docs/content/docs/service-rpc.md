@@ -20,7 +20,7 @@ cross-company functions are not bindable.
 
 ```ts
 // File: apps/inventory/ket.workspace.ts
-import { defineDeployment } from '@ketvietlab/ketjs'
+import { defineDeployment } from '@faifoapp/ketjs'
 import { inventory } from './modules/inventory.ts'
 import { authorizeInventoryCall, verifyServiceCredential } from './service-auth.ts'
 
@@ -75,7 +75,7 @@ or its credentials.
 ```ts
 // File: apps/inventory/tools/export-service-rpc.ts
 import { writeFile } from 'node:fs/promises'
-import { composeWorkspace, serviceRpcContracts, serviceRpcContractSource } from '@ketvietlab/ketjs'
+import { composeWorkspace, serviceRpcContracts, serviceRpcContractSource } from '@faifoapp/ketjs'
 import { receiver } from '../ket.workspace.ts'
 
 const workspace = composeWorkspace([receiver])
@@ -90,7 +90,7 @@ available for loopback or networks protected outside the application.
 
 ```ts
 // File: apps/orders/src/inventory-client.ts
-import { createServiceRpcClient } from '@ketvietlab/ketjs'
+import { createServiceRpcClient } from '@faifoapp/ketjs'
 import type { ServiceRpcOperations } from '../contracts/inventory-rpc.ts'
 
 const inventory = createServiceRpcClient<ServiceRpcOperations>({

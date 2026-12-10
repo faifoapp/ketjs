@@ -7,7 +7,7 @@ const VERSION = '0.3.0'
 const HELP = `Create ketjs-view ${VERSION}
 
 Usage:
-  npm create @ketvietlab/view@latest PROJECT [-- --dir DIR]
+  npm create @faifoapp/view@next PROJECT [-- --dir DIR]
 
 Creates a static HTML project with TypeScript, CSS and explicit client islands.`
 

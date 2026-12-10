@@ -13,8 +13,8 @@ import {
   page,
   raw,
   text,
-} from '@ketvietlab/ketjs'
-import { html } from '@ketvietlab/ketjs-view'
+} from '@faifoapp/ketjs'
+import { html } from '@faifoapp/ketjs-view'
 
 const stringBody = (body: ReturnType<typeof page>['body']): string => {
   assert.equal(typeof body, 'string')

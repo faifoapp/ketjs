@@ -48,7 +48,7 @@ const JS_OF: Record<string, string> = {
 export function validateInput(fnKey: string, manifest: Manifest, args: Record<string, unknown>): void {
   const sig = manifest.functions[fnKey]?.input ?? {}
   const errors: string[] = []
-  const issues: import('@ketvietlab/ketjs-view').ValidationIssue[] = []
+  const issues: import('@faifoapp/ketjs-view').ValidationIssue[] = []
   const add = (
     field: string,
     code: string,

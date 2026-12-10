@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { bootDeployment, defineDeployment, defineModule, json, withHeaders } from '@ketvietlab/ketjs'
-import type { DeploymentSpec, ServeSpec } from '@ketvietlab/ketjs'
+import { bootDeployment, defineDeployment, defineModule, json, withHeaders } from '@faifoapp/ketjs'
+import type { DeploymentSpec, ServeSpec } from '@faifoapp/ketjs'
 
 /**
  * The defaults of a deployment that signs users in. Each one used to fail open:

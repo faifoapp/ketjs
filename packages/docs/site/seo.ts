@@ -1,4 +1,4 @@
-import type { PageHead } from '@ketvietlab/ketjs-view-tools'
+import type { PageHead } from '@faifoapp/ketjs-view-tools'
 import { frameworkVersion } from './release.ts'
 import type { ContentPage } from './model.ts'
 import { blogDetails } from './blog-data.mjs'
@@ -9,13 +9,13 @@ const website = { '@id': `${origin}/#website` }
 
 // One metadata model serves native SSG and subsequent island navigation.
 export function pageHead(route: string, page?: ContentPage): PageHead {
-  const label = page?.title ?? (route === '/search/' ? 'Search KetJS documentation' : 'Page not found')
-  const title = /\bKetJS\b/.test(label) ? label : `${label} | KetJS`
+  const label = page?.title ?? (route === '/search/' ? 'Search ketjs documentation' : 'Page not found')
+  const title = /\bketjs\b/.test(label) ? label : `${label} | ketjs`
   const description =
     page?.description ??
     (route === '/search/'
-      ? 'Find KetJS documentation, learning guides and runnable examples. Browse topics including modules, data, rendering, authorization and jobs.'
-      : 'This KetJS page could not be found. Return to the homepage or browse the documentation to find the guide or example you need.')
+      ? 'Find ketjs documentation, learning guides and runnable examples. Browse topics including modules, data, rendering, authorization and jobs.'
+      : 'This ketjs page could not be found. Return to the homepage or browse the documentation to find the guide or example you need.')
   const url = `${origin}${route}`
   const noindex = ['/search/', '/404/'].includes(route)
   const article = Boolean(page && page.slug !== 'index' && page.kind !== 'home')
@@ -59,24 +59,24 @@ export function pageHead(route: string, page?: ContentPage): PageHead {
           '@type': 'WebSite',
           ...website,
           url: `${origin}/`,
-          name: 'KetJS',
+          name: 'ketjs',
           inLanguage: 'en',
         },
         {
           '@context': 'https://schema.org',
           '@type': 'SoftwareSourceCode',
           '@id': `${origin}/#framework`,
-          name: 'KetJS',
+          name: 'ketjs',
           description,
           url: `${origin}/`,
-          codeRepository: 'https://github.com/ketvietlab/ketjs',
+          codeRepository: 'https://github.com/faifoapp/ketjs',
           programmingLanguage: 'TypeScript',
           version: frameworkVersion,
           license: 'https://opensource.org/license/mit',
         },
       )
     } else {
-      const crumbs = [{ name: 'KetJS', item: `${origin}/` }]
+      const crumbs = [{ name: 'ketjs', item: `${origin}/` }]
       if (page.slug !== 'index')
         crumbs.push({
           name:
@@ -114,7 +114,7 @@ export function pageHead(route: string, page?: ContentPage): PageHead {
     meta: [
       { name: 'robots', content: noindex ? 'noindex,follow' : 'index,follow' },
       { name: 'theme-color', content: '#5766db' },
-      { property: 'og:site_name', content: 'KetJS' },
+      { property: 'og:site_name', content: 'ketjs' },
       { property: 'og:locale', content: 'en_US' },
       { property: 'og:type', content: article ? 'article' : 'website' },
       { property: 'og:title', content: title },
@@ -123,12 +123,12 @@ export function pageHead(route: string, page?: ContentPage): PageHead {
       { property: 'og:image', content: image },
       { property: 'og:image:width', content: '1200' },
       { property: 'og:image:height', content: '630' },
-      { property: 'og:image:alt', content: 'KetJS Preview — composable modules and explicit contracts' },
+      { property: 'og:image:alt', content: 'ketjs — composable modules and explicit contracts' },
       { name: 'twitter:card', content: 'summary_large_image' },
       { name: 'twitter:title', content: title },
       { name: 'twitter:description', content: description },
       { name: 'twitter:image', content: image },
-      { name: 'twitter:image:alt', content: 'KetJS Preview — composable modules and explicit contracts' },
+      { name: 'twitter:image:alt', content: 'ketjs — composable modules and explicit contracts' },
     ],
   }
 }

@@ -14,8 +14,8 @@ import {
   renderToString,
   trustedMarkup,
   when,
-} from '@ketvietlab/ketjs-view'
-import type { HostNode, TemplateResult } from '@ketvietlab/ketjs-view'
+} from '@faifoapp/ketjs-view'
+import type { HostNode, TemplateResult } from '@faifoapp/ketjs-view'
 
 type Item = { id: number; name: string }
 const list = (items: Item[]) =>

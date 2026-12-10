@@ -63,7 +63,7 @@ function fixture(t) {
       name,
       version: '0.4.0',
       engines: { node: NODE_ENGINES },
-      dependencies: { '@ketvietlab/ketjs-view': '0.4.0' },
+      dependencies: { '@faifoapp/ketjs-view': '0.4.0' },
     }
     put(root, `${directory}/package.json`, manifest)
     lock.packages[directory] = structuredClone(manifest)
@@ -73,12 +73,12 @@ function fixture(t) {
     const manifest = {
       name: directory.split('/').at(-1),
       version: '0.4.0',
-      dependencies: { '@ketvietlab/ketjs-view': '0.4.0' },
+      dependencies: { '@faifoapp/ketjs-view': '0.4.0' },
     }
     put(root, `${directory}/package.json`, manifest)
     put(root, `${directory}/package-lock.json`, {
       version: '0.4.0',
-      packages: { '': manifest, 'node_modules/@ketvietlab/ketjs-view': { version: '0.4.0' } },
+      packages: { '': manifest, 'node_modules/@faifoapp/ketjs-view': { version: '0.4.0' } },
     })
     put(root, `${directory}/README.md`, '# Fixture\n')
   }
@@ -193,13 +193,13 @@ test('a version change synchronizes every mirror and detects drift without rewri
   )
   assert.equal(
     readJson(join(root, 'packages/docs/tutorials/api/package-lock.json')).packages[
-      'node_modules/@ketvietlab/ketjs-view'
+      'node_modules/@faifoapp/ketjs-view'
     ].version,
     '0.5.0',
   )
   materializeVersion({ root, check: true })
   const changed = readJson(join(root, producer))
-  changed.dependencies['@ketvietlab/ketjs-view'] = '^0.5.0'
+  changed.dependencies['@faifoapp/ketjs-view'] = '^0.5.0'
   put(root, producer, changed)
   assert.throws(() => materializeVersion({ root, check: true }), /packages\/ketjs\/package.json/)
 })
@@ -229,7 +229,7 @@ test('CHANGE_LOG rejects missing entries, mismatched commits/reasons, stale sour
       check.exitCode = 1
     },
     (entry) => {
-      entry.evidence.packages['@ketvietlab/ketjs'].integrity = 'invented'
+      entry.evidence.packages['@faifoapp/ketjs'].integrity = 'invented'
     },
     (entry) => {
       entry.evidence.documents.files = []
@@ -303,13 +303,13 @@ test('a prerelease synchronizes mirrors and retains the previous stable CHANGE_L
   for (const { directory } of producers) {
     const manifest = readJson(join(root, directory, 'package.json'))
     assert.equal(manifest.version, version)
-    assert.equal(manifest.dependencies['@ketvietlab/ketjs-view'], version)
+    assert.equal(manifest.dependencies['@faifoapp/ketjs-view'], version)
     assert.equal(manifest.engines.node, NODE_ENGINES)
   }
   const lock = readJson(join(root, 'packages/docs/package-lock.json'))
-  assert.deepEqual(lock.packages['node_modules/@ketvietlab/ketjs-view'], {
+  assert.deepEqual(lock.packages['node_modules/@faifoapp/ketjs-view'], {
     version,
-    resolved: `https://registry.npmjs.org/@ketvietlab/ketjs-view/-/ketjs-view-${version}.tgz`,
+    resolved: `https://registry.npmjs.org/@faifoapp/ketjs-view/-/ketjs-view-${version}.tgz`,
   })
   assert.match(readFileSync(join(root, 'packages/docs/site/version.generated.ts'), 'utf8'), /1\.0\.0-rc\.1/)
   assert.match(readFileSync(join(root, 'packages/create-view/src/index.ts'), 'utf8'), /1\.0\.0-rc\.1/)
@@ -399,18 +399,18 @@ test('an unpublished prerelease installs entirely offline through the exact cand
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const version = '987.654.321-rc.1'
   const manifests = {
-    '@ketvietlab/ketjs-view': {
-      name: '@ketvietlab/ketjs-view',
+    '@faifoapp/ketjs-view': {
+      name: '@faifoapp/ketjs-view',
       version,
       type: 'module',
       exports: './index.js',
     },
-    '@ketvietlab/ketjs': {
-      name: '@ketvietlab/ketjs',
+    '@faifoapp/ketjs': {
+      name: '@faifoapp/ketjs',
       version,
       type: 'module',
       exports: './index.js',
-      dependencies: { '@ketvietlab/ketjs-view': version },
+      dependencies: { '@faifoapp/ketjs-view': version },
     },
   }
   /** @type {Record<string, import('./version-types.d.ts').Tarball>} */
@@ -441,7 +441,7 @@ test('an unpublished prerelease installs entirely offline through the exact cand
     name: 'offline-fixture',
     version,
     private: true,
-    dependencies: { '@ketvietlab/ketjs': version },
+    dependencies: { '@faifoapp/ketjs': version },
   }
   put(consumer, 'package.json', candidateManifest(manifest, tarballs, manifests))
   execute(consumer, npm, [
