@@ -5,7 +5,7 @@
 // the CLI finds by convention. Nothing is a placeholder waiting to be filled in.
 //
 // The templates are files rather than string literals on purpose. A literal
-// containing `from '@ketvietlab/ketjs'` is indistinguishable, to anything reading the source,
+// containing `from '@faifoapp/ketjs'` is indistinguishable, to anything reading the source,
 // from an actual import — and the dependency audit reads the source. Keeping them
 // out of the .ts files makes "this is data, not code" a shape rather than an
 // exception someone has to remember.

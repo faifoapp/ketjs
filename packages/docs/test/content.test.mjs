@@ -8,24 +8,24 @@ import { frameworkVersion } from '../site/release.ts'
 const markdown = (body) => `---\ntitle: A guide\ndescription: A useful guide\n---\n${body}`
 test('VERSION expands metadata, code and release links before Markdown parsing', () => {
   const page = parseContent(
-    `---\ntitle: KetJS {{VERSION}}\ndescription: Install {{VERSION}}\n---\n## Current {{VERSION}}\n\n[Release](https://github.com/ketvietlab/ketjs/releases/tag/v{{VERSION}})\n\n\`\`\`bash\n# Run from: projects\nnpx @ketvietlab/ketjs@{{VERSION}} new demo\n\`\`\``,
+    `---\ntitle: KetJS {{VERSION}}\ndescription: Install {{VERSION}}\n---\n## Current {{VERSION}}\n\n[Release](https://github.com/faifoapp/ketjs/releases/tag/v{{VERSION}})\n\n\`\`\`bash\n# Run from: projects\nnpx @faifoapp/ketjs@{{VERSION}} new demo\n\`\`\``,
     { slug: 'release' },
   )
   assert.equal(page.title, `KetJS ${frameworkVersion}`)
   assert.equal(page.description, `Install ${frameworkVersion}`)
   assert.ok(page.html.includes(`/tag/v${frameworkVersion}`))
-  assert.ok(page.text.includes(`@ketvietlab/ketjs@${frameworkVersion}`))
+  assert.ok(page.text.includes(`@faifoapp/ketjs@${frameworkVersion}`))
   assert.ok(!page.html.includes('{{VERSION}}'))
 })
 test('scaffold commands use the version displayed by the documentation site', () => {
   const pages = readContent(fileURLToPath(new URL('..', import.meta.url)))
   const routes = {
-    '/': '@ketvietlab/ketjs',
-    '/docs/quick-start/': '@ketvietlab/ketjs',
-    '/docs/cli-config/': '@ketvietlab/ketjs',
-    '/docs/view-static-sites/': '@ketvietlab/view',
-    '/examples/notes/': '@ketvietlab/ketjs',
-    '/examples/static-site/': '@ketvietlab/view',
+    '/': '@faifoapp/ketjs',
+    '/docs/quick-start/': '@faifoapp/ketjs',
+    '/docs/cli-config/': '@faifoapp/ketjs',
+    '/docs/view-static-sites/': '@faifoapp/view',
+    '/examples/notes/': '@faifoapp/ketjs',
+    '/examples/static-site/': '@faifoapp/view',
   }
   for (const [route, packageName] of Object.entries(routes)) {
     const page = pages.find((entry) => entry.route === route)

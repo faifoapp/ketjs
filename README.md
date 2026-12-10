@@ -13,6 +13,14 @@ documentation site and learning downloads. npm manifests and locks are generated
 change has a commit with a `Version-Reason` trailer and executable documentation/lab evidence in
 [CHANGE_LOG](CHANGE_LOG). See [Publishing packages](https://ketjs.dev/docs/releasing/) for the workflow.
 
+The active repository is [faifoapp/ketjs](https://github.com/faifoapp/ketjs). The former
+[ketvietlab/ketjs](https://github.com/ketvietlab/ketjs) repository is archived. Framework packages
+now use the `@faifoapp` npm scope; this first release keeps version `1.0.0-rc.2` under the `next`
+tag. Install `@faifoapp/ketjs@next`, and migrate companion packages to the same exact version.
+Historical `@ketvietlab` releases remain available for existing applications.
+The standalone persisted-upgrade fixture keeps its pinned `@ketvietlab` dependencies and runs
+outside the current workspace compilation to verify that historical data still upgrades.
+
 **[Get started](#get-started)** · [Create a static site](#static-site) ·
 [View packages](#a-small-core-optional-adapters)
 
@@ -114,11 +122,11 @@ has no runtime dependencies.
 
 | Package | Use it for |
 | --- | --- |
-| [`@ketvietlab/ketjs`](packages/ketjs) | Fullstack applications, module composition, data, HTTP, jobs, and CLI |
-| [`@ketvietlab/ketjs-view`](packages/ketjs-view) | Signals, templates, DOM updates, server rendering, islands, island stores, and the Mirror server-state cache |
-| [`@ketvietlab/ketjs-postgres`](packages/ketjs-postgres) | PostgreSQL support |
-| [`@ketvietlab/ketjs-view-tools`](packages/ketjs-view-tools) | Static page building, asset bundling, and development tools |
-| [`@ketvietlab/create-view`](packages/create-view) | Static-site scaffolding |
+| [`@faifoapp/ketjs`](packages/ketjs) | Fullstack applications, module composition, data, HTTP, jobs, and CLI |
+| [`@faifoapp/ketjs-view`](packages/ketjs-view) | Signals, templates, DOM updates, server rendering, islands, island stores, and the Mirror server-state cache |
+| [`@faifoapp/ketjs-postgres`](packages/ketjs-postgres) | PostgreSQL support |
+| [`@faifoapp/ketjs-view-tools`](packages/ketjs-view-tools) | Static page building, asset bundling, and development tools |
+| [`@faifoapp/create-view`](packages/create-view) | Static-site scaffolding |
 
 This repository owns these five framework packages. KetSuite, its design system, Flow, and Website
 clients live in the KetSuite source and consume KetJS from npm.
@@ -134,7 +142,7 @@ See the [support policy](https://ketjs.dev/docs/support-policy/) for version and
 
 ```bash
 # Run from: /path/to/projects
-npx -y @ketvietlab/ketjs@latest new my_app --dir ./my-app
+npx -y @faifoapp/ketjs@latest new my_app --dir ./my-app
 cd my-app
 npm install
 npm run dev
@@ -145,8 +153,8 @@ a lowercase letter and use lowercase letters, digits, and underscores; directory
 hyphens. Keep `@latest` to avoid reusing an older locally installed CLI, or choose an exact version
 for a reproducible scaffold.
 
-Already have a project? Install the framework with `npm install @ketvietlab/ketjs`.
-Add `@ketvietlab/ketjs-postgres` when you need the PostgreSQL adapter.
+Already have a project? Install the framework with `npm install @faifoapp/ketjs`.
+Add `@faifoapp/ketjs-postgres` when you need the PostgreSQL adapter.
 
 ### Authenticated API starter
 
@@ -154,7 +162,7 @@ The current coordinated release includes the session starter. Add `--auth=sessio
 
 ```bash
 # Run from: /path/to/projects
-npx @ketvietlab/ketjs@latest new notes --auth=session
+npx @faifoapp/ketjs@latest new notes --auth=session
 cd notes
 npm install
 npm run user:add
@@ -171,7 +179,7 @@ the [authentication starter guide](https://ketjs.dev/docs/auth-starter/) for the
 
 ```bash
 # Run from: /path/to/projects
-npm create @ketvietlab/view@latest my-site
+npm create @faifoapp/view@next my-site
 cd my-site
 npm install
 npm run dev

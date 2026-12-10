@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { IncomingMessage } from 'node:http'
-import type { SessionContext, SessionResolveContext } from '@ketvietlab/ketjs'
+import type { SessionContext, SessionResolveContext } from '@faifoapp/ketjs'
 import {
   callFn,
   defineModule,
@@ -13,7 +13,7 @@ import {
   KetError,
   verifyPassword,
   withHeaders,
-} from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
 
 const normalizeLogin = (value: string) => value.trim().toLowerCase()
 const loginBody = async (req: IncomingMessage): Promise<Record<string, unknown> | number> => {

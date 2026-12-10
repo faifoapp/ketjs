@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
-import { callFn, compose, createIdempotency, createQueue, defineModule, queueFor } from '@ketvietlab/ketjs'
-import type { Adapter } from '@ketvietlab/ketjs'
-import { postgresAdapter } from '@ketvietlab/ketjs-postgres'
+import { callFn, compose, createIdempotency, createQueue, defineModule, queueFor } from '@faifoapp/ketjs'
+import type { Adapter } from '@faifoapp/ketjs'
+import { postgresAdapter } from '@faifoapp/ketjs-postgres'
 import { adminUrl, live } from './postgres-live.ts'
 
 const manifest = compose(

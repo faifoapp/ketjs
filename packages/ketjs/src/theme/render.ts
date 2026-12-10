@@ -3,7 +3,7 @@
 
 import { compileKtl } from './ktl/compile.ts'
 import type { Compiled, Filter, Scope } from './ktl/compile.ts'
-import type { IslandRegistry } from '@ketvietlab/ketjs-view'
+import type { IslandRegistry } from '@faifoapp/ketjs-view'
 import { sealScope } from './viewmodel.ts'
 import { sectionSettings } from './contracts.ts'
 import { assertFillReach, createJointWiring } from './joint-runtime.ts'

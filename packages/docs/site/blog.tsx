@@ -7,7 +7,7 @@ import {
   LinkButton,
   Text,
 } from '@ketvietlab/design-system'
-import { trustedMarkup } from '@ketvietlab/ketjs-view'
+import { trustedMarkup } from '@faifoapp/ketjs-view'
 import type { ContentPage } from './model.ts'
 import { blogArticles, blogDetails, featuredArticle, relatedArticles } from './blog-data.mjs'
 

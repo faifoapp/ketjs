@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { enforcePolicy } from '@ketvietlab/ketjs'
+import { enforcePolicy } from '@faifoapp/ketjs'
 
 test('domain policy allows a permitted record and emits no denial audit', async () => {
   let audited = false

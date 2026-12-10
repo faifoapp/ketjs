@@ -19,11 +19,11 @@ You need basic JavaScript, HTML, and terminal familiarity. TypeScript knowledge 
 
 | Package | Role in your project |
 | --- | --- |
-| `@ketvietlab/ketjs-view` | TSX rendering, signals, form contracts, DOM updates and islands |
-| `@ketvietlab/ketjs-view-tools` | The `ket-view` development server, static generation and asset pipeline |
-| `@ketvietlab/create-view` | The standalone View project generator |
-| `@ketvietlab/ketjs` | Modules, models, functions, permissions, HTTP, SQLite and durable jobs |
-| `@ketvietlab/ketjs-postgres` | A PostgreSQL adapter for the server framework |
+| `@faifoapp/ketjs-view` | TSX rendering, signals, form contracts, DOM updates and islands |
+| `@faifoapp/ketjs-view-tools` | The `ket-view` development server, static generation and asset pipeline |
+| `@faifoapp/create-view` | The standalone View project generator |
+| `@faifoapp/ketjs` | Modules, models, functions, permissions, HTTP, SQLite and durable jobs |
+| `@faifoapp/ketjs-postgres` | A PostgreSQL adapter for the server framework |
 
 A standalone static website does not need the server framework. The browser exercises use the actual ketjs-view runtime. Backend lessons use Node on your computer, where SQLite files and worker processes behave as they do in a normal KetJS application.
 

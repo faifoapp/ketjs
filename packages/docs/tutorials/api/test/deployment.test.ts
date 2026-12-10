@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createTestDeployment } from '@ketvietlab/ketjs/testing'
+import { createTestDeployment } from '@faifoapp/ketjs/testing'
 import { deployment } from '../ket.workspace.ts'
 
 test('learn_api: real HTTP CRUD, validation and method contracts', async () => {

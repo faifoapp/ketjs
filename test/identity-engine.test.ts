@@ -9,8 +9,8 @@ import {
   defineModule,
   json,
   withHeaders,
-} from '@ketvietlab/ketjs'
-import type { SessionContext } from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
+import type { SessionContext } from '@faifoapp/ketjs'
 
 test('identity engine: an internal function has no generic HTTP or agent surface', async () => {
   const identity = defineModule({

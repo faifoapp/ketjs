@@ -7,7 +7,7 @@ order: 4
 
 KetJS form validation is a browser-safe contract rather than a component convention. A schema casts native
 form values, applies field and cross-field constraints, and returns machine-readable issues. The same schema
-runs in `@ketvietlab/ketjs-view` and on the server through `@ketvietlab/ketjs`.
+runs in `@faifoapp/ketjs-view` and on the server through `@faifoapp/ketjs`.
 
 :::note[Requires KetJS 0.4.0]
 Nested contracts, edit sessions and transactional form actions require KetJS and ketjs-view 0.4.0
@@ -28,7 +28,7 @@ before calling a function or writing data.
 
 ```ts
 // File: src/modules/example/forms.ts
-import { defineFormSchema, validationIssue } from '@ketvietlab/ketjs-view'
+import { defineFormSchema, validationIssue } from '@faifoapp/ketjs-view'
 
 type Signup = {
   email: string
@@ -78,7 +78,7 @@ Unknown fields are dropped by default, matching the allow-list behavior of chang
 
 ```ts
 // File: src/modules/example/forms.ts
-import { validateForm, valuesFromFormData } from '@ketvietlab/ketjs-view'
+import { validateForm, valuesFromFormData } from '@faifoapp/ketjs-view'
 
 const raw = valuesFromFormData(new FormData(form))
 const result = validateForm(signupForm, raw)
@@ -112,7 +112,7 @@ use `params` for interpolation. Do not branch on translated text.
 
 ```ts
 // File: src/modules/catalog/variant-form.ts
-import { defineFormContract } from '@ketvietlab/ketjs-view'
+import { defineFormContract } from '@faifoapp/ketjs-view'
 
 export type VariantDraft = {
   variants: Array<{
@@ -170,7 +170,7 @@ Use `assertForm()` when a route should stop immediately on invalid input:
 
 ```ts
 // File: src/modules/example/forms.ts
-import { assertForm, json } from '@ketvietlab/ketjs'
+import { assertForm, json } from '@faifoapp/ketjs'
 
 const values = assertForm(signupForm, rawBody)
 await createAccount(values)

@@ -40,7 +40,7 @@ Compare the completed workspace with your scaffold. The full route facade is:
 
 ```ts
 // File: learn_api/ket.workspace.ts
-import { defineDeployment, json, withHeaders } from '@ketvietlab/ketjs'
+import { defineDeployment, json, withHeaders } from '@faifoapp/ketjs'
 import { readBody } from './body.ts'
 import learn_api from './modules/learn_api.ts'
 

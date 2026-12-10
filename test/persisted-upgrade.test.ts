@@ -21,9 +21,9 @@ import {
   migrateOne,
   sqliteAdapter,
   verifyPhysicalSchema,
-} from '@ketvietlab/ketjs'
-import type { Adapter, JobContext } from '@ketvietlab/ketjs'
-import { postgresAdapter } from '@ketvietlab/ketjs-postgres'
+} from '@faifoapp/ketjs'
+import type { Adapter, JobContext } from '@faifoapp/ketjs'
+import { postgresAdapter } from '@faifoapp/ketjs-postgres'
 import { adminUrl, live } from './postgres-live.ts'
 
 const run = promisify(execFile)

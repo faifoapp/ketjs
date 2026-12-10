@@ -36,7 +36,7 @@ An island factory creates instance state and returns its view and optional lifec
 
 ```tsx
 // File: src/islands/counter.tsx
-import { signal, type IslandFactory } from '@ketvietlab/ketjs-view'
+import { signal, type IslandFactory } from '@faifoapp/ketjs-view'
 
 type CounterProps = { initial: number }
 

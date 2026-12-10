@@ -26,7 +26,7 @@ const pages = readdirSync('content/blog')
   )
 const bundle = buildSync({
   stdin: {
-    contents: `import { BlogIndex, BlogArticle } from './site/blog.tsx'; import { pageHead } from './site/seo.ts'; export const head = page => pageHead(page.route, page); import { renderToString } from '@ketvietlab/ketjs-view'; export const index = (page, content) => renderToString(BlogIndex({page, content})); export const article = (page, content) => renderToString(BlogArticle({page, content}));`,
+    contents: `import { BlogIndex, BlogArticle } from './site/blog.tsx'; import { pageHead } from './site/seo.ts'; export const head = page => pageHead(page.route, page); import { renderToString } from '@faifoapp/ketjs-view'; export const index = (page, content) => renderToString(BlogIndex({page, content})); export const article = (page, content) => renderToString(BlogArticle({page, content}));`,
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -35,7 +35,7 @@ const bundle = buildSync({
   platform: 'browser',
   write: false,
   jsx: 'automatic',
-  jsxImportSource: '@ketvietlab/ketjs-view',
+  jsxImportSource: '@faifoapp/ketjs-view',
 }).outputFiles[0].text
 const context = {}
 runInNewContext(bundle, context)

@@ -19,7 +19,7 @@ coordinated release; the command below selects the current version explicitly.
 
 ```bash
 # Run from: /path/to/projects
-npx @ketvietlab/ketjs@{{VERSION}} new notes --auth=session
+npx @faifoapp/ketjs@{{VERSION}} new notes --auth=session
 cd notes
 npm install
 npm run user:add

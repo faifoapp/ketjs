@@ -12,8 +12,8 @@ function visit(directory) {
 }
 visit('dist')
 const manifest = JSON.parse(readFileSync('package.json', 'utf8'))
-const frameworkVersion = manifest.dependencies['@ketvietlab/ketjs-view']
-for (const name of ['@ketvietlab/ketjs-view', '@ketvietlab/ketjs-view-tools']) {
+const frameworkVersion = manifest.dependencies['@faifoapp/ketjs-view']
+for (const name of ['@faifoapp/ketjs-view', '@faifoapp/ketjs-view-tools']) {
   const installed = JSON.parse(readFileSync(`node_modules/${name}/package.json`, 'utf8')).version
   assert.equal(
     installed,
@@ -60,7 +60,7 @@ for (const file of files) {
     )
     if (slug === 'quick-start')
       assert.ok(
-        data.text.includes(`KetJS ${frameworkVersion}`) && !data.html.includes('@ketvietlab/ketjs@0.2.0'),
+        data.text.includes(`KetJS ${frameworkVersion}`) && !data.html.includes('@faifoapp/ketjs@0.2.0'),
         'Quick start must document the current release',
       )
     assert.ok(page.includes('data-island="documentation"'))

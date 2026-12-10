@@ -13,7 +13,7 @@ HTTP role, and worker role.
 
 ```ts
 // File: ket.workspace.ts
-import { defineDeployment, defineWorkspace } from '@ketvietlab/ketjs'
+import { defineDeployment, defineWorkspace } from '@faifoapp/ketjs'
 import { catalog, checkout, storefrontTheme } from './modules/index.ts'
 
 const storefront = defineDeployment({
@@ -120,7 +120,7 @@ ket worker --deployment orders --workspace dist/ket.workspace.js
 
 ```ts
 // File: tools/inspect-workspace.ts
-import { composeWorkspace, explainWorkspace, resolveWorkspace } from '@ketvietlab/ketjs'
+import { composeWorkspace, explainWorkspace, resolveWorkspace } from '@faifoapp/ketjs'
 
 const resolved = await resolveWorkspace(declaration, {
   baseUrl: new URL('../dist/ket.workspace.js', import.meta.url),

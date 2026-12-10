@@ -1,5 +1,5 @@
 import { ActionGroup, Button, ModalSheet, Text } from '@ketvietlab/design-system'
-import { renderToStaticString } from '@ketvietlab/ketjs-view'
+import { renderToStaticString } from '@faifoapp/ketjs-view'
 import { fitDiagram, panDiagram, zoomDiagram, MIN_ZOOM, MAX_ZOOM } from './diagram-camera.ts'
 import type { Camera, Point, Size } from './diagram-camera.ts'
 

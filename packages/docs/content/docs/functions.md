@@ -21,7 +21,7 @@ cannot silently replay a result for a different body. See [HTTP contracts and Op
 
 ```ts
 // File: src/modules/sales/index.ts
-import { defineModule } from '@ketvietlab/ketjs'
+import { defineModule } from '@faifoapp/ketjs'
 
 export const sales = defineModule({
   name: 'sales',

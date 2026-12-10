@@ -1,6 +1,6 @@
 // File: packages/docs/pages/index.tsx
 import { prepareAssets } from '../site/assets.mjs'
-import { definePages } from '@ketvietlab/ketjs-view-tools'
+import { definePages } from '@faifoapp/ketjs-view-tools'
 import { readContent } from '../site/content-store.ts'
 import { createPage } from '../site/pages.tsx'
 

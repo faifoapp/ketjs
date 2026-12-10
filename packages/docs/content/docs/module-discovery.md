@@ -61,7 +61,7 @@ The entry default-exports a normal module:
 
 ```ts
 // File: src/modules/sale_discount/index.ts
-import { defineModule } from '@ketvietlab/ketjs'
+import { defineModule } from '@faifoapp/ketjs'
 
 export default defineModule({
   name: 'sale_discount',
@@ -82,7 +82,7 @@ Declare roots relative to the workspace artifact or as absolute deployment paths
 
 ```ts
 // File: ket.workspace.ts
-import { defineDeployment, defineWorkspace } from '@ketvietlab/ketjs'
+import { defineDeployment, defineWorkspace } from '@faifoapp/ketjs'
 import { pricing } from './modules/pricing.ts'
 
 export default defineWorkspace({
@@ -196,7 +196,7 @@ when KetJS can identify one.
 
 ```ts
 // File: ket.workspace.ts
-import { composeWorkspace, resolveWorkspace } from '@ketvietlab/ketjs'
+import { composeWorkspace, resolveWorkspace } from '@faifoapp/ketjs'
 
 const resolved = await resolveWorkspace(workspace, {
   baseUrl: new URL('./ket.workspace.js', import.meta.url),

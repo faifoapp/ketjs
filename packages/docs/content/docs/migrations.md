@@ -12,7 +12,7 @@ moves toward that one known schema, and the same selected module set owns runtim
 
 ```ts
 // File: src/modules/example/models.ts
-import { planMigration, renderSql, schemaFromManifest, sqliteAdapter } from '@ketvietlab/ketjs'
+import { planMigration, renderSql, schemaFromManifest, sqliteAdapter } from '@faifoapp/ketjs'
 
 const next = schemaFromManifest(manifest)
 const operations = planMigration(previous, next)
@@ -52,7 +52,7 @@ PostgreSQL example adds and backfills a required field:
 
 ```ts
 // File: scripts/migrate-required-status.ts
-import { confirmManualMigration } from '@ketvietlab/ketjs'
+import { confirmManualMigration } from '@faifoapp/ketjs'
 
 await adapter.tx(async (tx) => {
   await tx.exec('ALTER TABLE "orders_order" ADD COLUMN "status" TEXT')
@@ -83,7 +83,7 @@ every constraint. Use `verifyPhysicalSchema()` to audit that claim without runni
 
 ```ts
 // File: scripts/verify-schema.ts
-import { verifyPhysicalSchema } from '@ketvietlab/ketjs'
+import { verifyPhysicalSchema } from '@faifoapp/ketjs'
 
 const report = await verifyPhysicalSchema(adapter, manifest)
 if (!report.ok) {
@@ -147,11 +147,11 @@ SQLite has one writer per file and needs no lock.
 
 ## SQLite
 
-SQLite is built into `@ketvietlab/ketjs` and requires no driver package:
+SQLite is built into `@faifoapp/ketjs` and requires no driver package:
 
 ```ts
 // File: src/modules/example/models.ts
-import { sqliteAdapter } from '@ketvietlab/ketjs'
+import { sqliteAdapter } from '@faifoapp/ketjs'
 
 const adapter = sqliteAdapter('.ket/deployment.db')
 await adapter.open()
@@ -177,15 +177,15 @@ Install the separate adapter and its optional driver:
 
 ```bash
 # Run from: /path/to/example-app
-npm install @ketvietlab/ketjs-postgres postgres
+npm install @faifoapp/ketjs-postgres postgres
 ```
 
 Wire it at the application boundary:
 
 ```ts
 // File: src/app.ts
-import { defineDeployment } from '@ketvietlab/ketjs'
-import { postgresAdapter } from '@ketvietlab/ketjs-postgres'
+import { defineDeployment } from '@faifoapp/ketjs'
+import { postgresAdapter } from '@faifoapp/ketjs-postgres'
 
 export const app = defineDeployment({
   name: 'orders',
@@ -208,7 +208,7 @@ Then configure the connection:
 DATABASE_URL=postgres://app:secret@db.example/orders ket serve
 ```
 
-`@ketvietlab/ketjs-postgres` is separate so the core cannot accidentally require a database driver. PostgreSQL
+`@faifoapp/ketjs-postgres` is separate so the core cannot accidentally require a database driver. PostgreSQL
 transactions reserve one connection. Queue notifications use `LISTEN/NOTIFY` as a wake-up accelerator;
 leases and polling remain the durability guarantee.
 

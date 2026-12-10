@@ -69,7 +69,7 @@ own role, so a memoised instance is closed by whichever shuts down first.
 
 ```ts
 // File: src/deployment.ts
-import { bufferedLog, consoleLog, defineDeployment, isolatedLog, multiLog } from '@ketvietlab/ketjs'
+import { bufferedLog, consoleLog, defineDeployment, isolatedLog, multiLog } from '@faifoapp/ketjs'
 
 export const app = defineDeployment({
   name: 'app',
@@ -303,7 +303,7 @@ keyed `trace` field, and log configuration has no effect on tracing.
 The corresponding Node channels are named `tracing:ketjs:request:start`,
 `tracing:ketjs:request:error` and `tracing:ketjs:request:end`, following the same pattern for
 `function`, `query` and `job`. Subscribe before work begins and treat all payloads as read-only.
-The published payload types are available from `@ketvietlab/ketjs`.
+The published payload types are available from `@faifoapp/ketjs`.
 
 | Phase | Payload |
 | --- | --- |
@@ -334,7 +334,7 @@ and extract the stored `traceparent` when no local parent is available.
 // File: src/telemetry/ketjs.ts
 import { tracingChannel } from 'node:diagnostics_channel'
 import { ROOT_CONTEXT, SpanStatusCode, propagation, trace, type Span } from '@opentelemetry/api'
-import type { TraceEnd, TraceError, TraceSpan } from '@ketvietlab/ketjs'
+import type { TraceEnd, TraceError, TraceSpan } from '@faifoapp/ketjs'
 
 const tracer = trace.getTracer('ketjs')
 const spans = new WeakMap<TraceSpan, Span>()

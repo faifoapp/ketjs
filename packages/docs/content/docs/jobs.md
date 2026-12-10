@@ -12,7 +12,7 @@ business data, and a separate worker process claims jobs with leases. Redis is n
 
 ```ts
 // File: src/modules/sales/index.ts
-import { defineJob, defineModule } from '@ketvietlab/ketjs'
+import { defineJob, defineModule } from '@faifoapp/ketjs'
 
 export const sales = defineModule({
   name: 'sales',
@@ -112,7 +112,7 @@ prints it, `ket diff` compares it, and `ket check` rejects one that does not par
 
 ```ts
 // File: src/modules/hotel/jobs.ts
-import { defineJob } from '@ketvietlab/ketjs'
+import { defineJob } from '@faifoapp/ketjs'
 
 export const jobs = {
   catchUp: defineJob({

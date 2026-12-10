@@ -1,4 +1,4 @@
-import { signal, trustedMarkup, type IslandFactory } from '@ketvietlab/ketjs-view'
+import { signal, trustedMarkup, type IslandFactory } from '@faifoapp/ketjs-view'
 import { Badge, Button, LinkButton, Text } from '@ketvietlab/design-system'
 import { createNavigation } from './navigation.ts'
 import { updatePageHead } from './seo.ts'

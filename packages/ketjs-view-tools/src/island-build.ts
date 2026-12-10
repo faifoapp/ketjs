@@ -79,7 +79,7 @@ export async function createIslandCompiler(
         platform: 'browser',
         target: 'es2022',
         jsx: 'automatic',
-        jsxImportSource: '@ketvietlab/ketjs-view',
+        jsxImportSource: '@faifoapp/ketjs-view',
         plugins: [sharedRuntime],
         metafile: true,
         write: false,

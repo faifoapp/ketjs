@@ -53,7 +53,7 @@ Programmatic construction:
 
 ```ts
 // File: src/modules/integration/index.ts
-import { localStorage } from '@ketvietlab/ketjs'
+import { localStorage } from '@faifoapp/ketjs'
 
 const storage = localStorage({ dir: '.ket/storage' })
 ```
@@ -163,7 +163,7 @@ Job storage is additionally wrapped by `storage:read`, `storage:write`, and `sto
 
 ```ts
 // File: src/modules/integration/index.ts
-import { multipart } from '@ketvietlab/ketjs'
+import { multipart } from '@faifoapp/ketjs'
 
 const contentType = String(request.headers['content-type'] ?? '')
 
@@ -231,13 +231,13 @@ Jobs require `transport:send` before the provider call can begin.
 
 ### SMTP transport
 
-Import `smtpTransport()` from `@ketvietlab/ketjs/smtp` and return it from `serve.openTransport`.
+Import `smtpTransport()` from `@faifoapp/ketjs/smtp` and return it from `serve.openTransport`.
 The subpath ships with the core package and uses Node's network and TLS APIs.
 
 ```ts
 // File: src/app.ts
-import { defineDeployment } from '@ketvietlab/ketjs'
-import { smtpTransport } from '@ketvietlab/ketjs/smtp'
+import { defineDeployment } from '@faifoapp/ketjs'
+import { smtpTransport } from '@faifoapp/ketjs/smtp'
 import { mail } from './modules/mail/index.js'
 
 export const app = defineDeployment({
@@ -286,7 +286,7 @@ Streams persist ordered batches for clients that disconnect and resume:
 
 ```ts
 // File: src/modules/integration/index.ts
-import { createStreams, dbStreamStore } from '@ketvietlab/ketjs'
+import { createStreams, dbStreamStore } from '@faifoapp/ketjs'
 
 const streams = await createStreams(dbStreamStore(adapter))
 const writer = await streams.open('generation:42')

@@ -15,7 +15,7 @@ Create two article records in a page module. Each record owns a stable slug, a t
 
 ```tsx
 // File: learn-view/src/pages/journal.tsx
-import { definePages } from '@ketvietlab/ketjs-view-tools'
+import { definePages } from '@faifoapp/ketjs-view-tools'
 
 const articles = [
   { slug: 'first-build', title: 'My first build', summary: 'A page and one interactive island.' },

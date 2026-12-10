@@ -12,7 +12,7 @@ inspected before execution; changesets cast and validate untrusted input before 
 
 ```ts
 // File: src/modules/order/functions.ts
-import { asc, desc, eq, from, gte, like } from '@ketvietlab/ketjs'
+import { asc, desc, eq, from, gte, like } from '@faifoapp/ketjs'
 
 const Orders = ctx.table('sales.Order')
 
@@ -33,7 +33,7 @@ state.
 
 ## Expression helpers
 
-Import expression helpers from `@ketvietlab/ketjs`:
+Import expression helpers from `@faifoapp/ketjs`:
 
 | Helper | SQL intent |
 | --- | --- |
@@ -63,7 +63,7 @@ character:
 
 ```ts
 // File: src/modules/sales/functions/search-orders.ts
-import { from, ilike, likeLiteral } from '@ketvietlab/ketjs'
+import { from, ilike, likeLiteral } from '@faifoapp/ketjs'
 
 const orders = ctx.table('sales.Order')
 const rows = await ctx.db.all(
@@ -84,7 +84,7 @@ Use a delete query when its condition benefits from the query builder:
 
 ```ts
 // File: src/modules/order/functions.ts
-import { deleteFrom, eq } from '@ketvietlab/ketjs'
+import { deleteFrom, eq } from '@faifoapp/ketjs'
 
 await ctx.db.del(deleteFrom(Orders).where(eq(Orders.id, orderId)))
 ```

@@ -5,7 +5,7 @@ group: Verify and deploy
 order: 1
 ---
 
-`@ketvietlab/ketjs/testing` boots a real `DeploymentSpec` on an ephemeral port and provides a cookie-aware HTTP client.
+`@faifoapp/ketjs/testing` boots a real `DeploymentSpec` on an ephemeral port and provides a cookie-aware HTTP client.
 This boundary covers request parsing, tenant resolution, sessions, permissions, output projection, and
 error serialization. Direct `callFn()` tests remain useful integration tests, but they do not cover those
 HTTP seams.
@@ -16,7 +16,7 @@ HTTP seams.
 // File: test/order.test.ts
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createTestDeployment } from '@ketvietlab/ketjs/testing'
+import { createTestDeployment } from '@faifoapp/ketjs/testing'
 import { ordersApp } from '../deployment.ts'
 
 test('an order can be listed', async (t) => {
@@ -87,7 +87,7 @@ own the directory; `close()` does not remove caller-owned artifacts.
 
 ```ts
 // File: test/order.test.ts
-import { TestHttpError } from '@ketvietlab/ketjs/testing'
+import { TestHttpError } from '@faifoapp/ketjs/testing'
 
 const response = await e2e.client.get('/health')
 assert.equal(response.status, 200)
@@ -150,7 +150,7 @@ another client or save it with file mode `0600`:
 
 ```ts
 // File: test/order.test.ts
-import { CookieJar } from '@ketvietlab/ketjs/testing'
+import { CookieJar } from '@faifoapp/ketjs/testing'
 
 await e2e.client.jar.save('.ket/admin.cookies.json')
 const jar = await CookieJar.load('.ket/admin.cookies.json')

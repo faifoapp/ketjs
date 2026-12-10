@@ -13,7 +13,7 @@ generated declarations from the same model definitions.
 
 ```ts
 // File: src/modules/sales/index.ts
-import { defineModule } from '@ketvietlab/ketjs'
+import { defineModule } from '@faifoapp/ketjs'
 
 export const sales = defineModule({
   name: 'sales',
@@ -194,7 +194,7 @@ event means:
 
 ```ts
 // File: src/modules/pos/functions.ts
-import { auditHash, auditId } from '@ketvietlab/ketjs'
+import { auditHash, auditId } from '@faifoapp/ketjs'
 
 await ctx.db.insertIfAbsent('pos.AuditEvent', {
   id: auditId('pos', ['shift.close', shiftId, ctx.correlationId ?? '']),
@@ -219,7 +219,7 @@ A deployment scopes rows by company only when it sets `companies: true`:
 
 ```ts
 // File: ket.workspace.ts
-import { defineDeployment } from '@ketvietlab/ketjs'
+import { defineDeployment } from '@faifoapp/ketjs'
 import { sales } from './src/modules/sales/index.ts'
 
 export const deployment = defineDeployment({ name: 'erp', modules: [sales], companies: true })

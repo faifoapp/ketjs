@@ -19,8 +19,8 @@ isolation.
 
 ```ts
 // File: src/themes/paper/index.ts
-import { defineTheme } from '@ketvietlab/ketjs'
-import { loadTemplates } from '@ketvietlab/ketjs/theme'
+import { defineTheme } from '@faifoapp/ketjs'
+import { loadTemplates } from '@faifoapp/ketjs/theme'
 
 export const paper = defineTheme({
   name: 'theme_paper',
@@ -329,7 +329,7 @@ library, with `serve.cascadeLayers`:
 
 ```ts
 // File: src/deployment.ts
-import { defineDeployment, LAYER_ORDER } from '@ketvietlab/ketjs'
+import { defineDeployment, LAYER_ORDER } from '@faifoapp/ketjs'
 
 export default defineDeployment({
   name: 'shop',
@@ -387,7 +387,7 @@ stylesheet into a named layer instead of linking it:
 
 ```ts
 // File: modules/storefront/module.ts
-import { defineModule } from '@ketvietlab/ketjs'
+import { defineModule } from '@faifoapp/ketjs'
 
 export default defineModule({
   name: 'storefront',

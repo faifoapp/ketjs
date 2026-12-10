@@ -31,7 +31,7 @@ compatibility. See [Upgrading KetJS](/docs/upgrading/) before changing a pinned 
 | Linux | Supported for development and production. The verification gate runs the full framework suite on Linux against live PostgreSQL. |
 | macOS | Supported for development. The verification gate runs the development CLI and native SQLite smoke tests. |
 | Windows | Unsupported. |
-| PostgreSQL 17 | Supported by `@ketvietlab/ketjs-postgres` and tested against a live server in the Linux gate. Other PostgreSQL majors are outside the support matrix. |
+| PostgreSQL 17 | Supported by `@faifoapp/ketjs-postgres` and tested against a live server in the Linux gate. Other PostgreSQL majors are outside the support matrix. |
 
 A minor release may raise the minimum Node.js patch version within a supported major to require a
 Node.js security fix. Dropping a supported Node.js major requires a KetJS major release. Check
@@ -43,5 +43,5 @@ into `master`. See [Publishing packages](/docs/releasing/#verification-gates) fo
 
 ## Security fixes and disclosure
 
-See the [repository security policy](https://github.com/ketvietlab/ketjs/security/policy) for supported
+See the [repository security policy](https://github.com/faifoapp/ketjs/security/policy) for supported
 release lines, response expectations, and how to report a vulnerability privately on GitHub.

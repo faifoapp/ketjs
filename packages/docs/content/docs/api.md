@@ -13,26 +13,26 @@ from documented package entrypoints; deep imports into `dist/` or `src/` are imp
 
 | Entrypoint | Runtime |
 | --- | --- |
-| `@ketvietlab/ketjs` | Framework composition, server, data, jobs, sessions, integrations, and selected view helpers. |
-| `@ketvietlab/ketjs/pdf` | Report-safe KTL compilation, constrained markup, HTML preview, fonts, and PDF rendering. |
-| `@ketvietlab/ketjs/smtp` | Server-side outbound email over verified TLS with optional SMTP authentication. |
-| `@ketvietlab/ketjs/theme` | Theme compilation and presentation helpers without the wider server API. |
-| `@ketvietlab/ketjs/testing` | Isolated headless applications, test clients, cookie jars, and fixture types. |
-| `@ketvietlab/ketjs-view` | Browser-safe signals, rendering, SSR, hydration, and islands. |
-| `@ketvietlab/ketjs-view/i18n` | Browser-safe translation, locale formatting, and catalog audits. |
-| `@ketvietlab/ketjs-view/mirror` | Experimental server-state cache for API answers, with shared reads, invalidation, optimistic writes, pages and snapshots. |
-| `@ketvietlab/ketjs-view/store` | Experimental island stores with read-only state, batched actions, async tasks and browser wiring after mount. |
-| `@ketvietlab/ketjs-view/jsx-runtime` | Automatic JSX runtime. |
-| `@ketvietlab/ketjs-view/jsx-dev-runtime` | Automatic JSX development runtime. |
-| `@ketvietlab/ketjs-view-tools` | Static page rendering, asset bundling, local development, preview, and project validation. |
-| `@ketvietlab/ketjs-view-tools/island-build` | Island compilation and affected-entry discovery for development servers. |
-| `@ketvietlab/create-view` | Runnable static ketjs-view project generator. |
-| `@ketvietlab/ketjs-postgres` | Optional PostgreSQL adapter. |
+| `@faifoapp/ketjs` | Framework composition, server, data, jobs, sessions, integrations, and selected view helpers. |
+| `@faifoapp/ketjs/pdf` | Report-safe KTL compilation, constrained markup, HTML preview, fonts, and PDF rendering. |
+| `@faifoapp/ketjs/smtp` | Server-side outbound email over verified TLS with optional SMTP authentication. |
+| `@faifoapp/ketjs/theme` | Theme compilation and presentation helpers without the wider server API. |
+| `@faifoapp/ketjs/testing` | Isolated headless applications, test clients, cookie jars, and fixture types. |
+| `@faifoapp/ketjs-view` | Browser-safe signals, rendering, SSR, hydration, and islands. |
+| `@faifoapp/ketjs-view/i18n` | Browser-safe translation, locale formatting, and catalog audits. |
+| `@faifoapp/ketjs-view/mirror` | Experimental server-state cache for API answers, with shared reads, invalidation, optimistic writes, pages and snapshots. |
+| `@faifoapp/ketjs-view/store` | Experimental island stores with read-only state, batched actions, async tasks and browser wiring after mount. |
+| `@faifoapp/ketjs-view/jsx-runtime` | Automatic JSX runtime. |
+| `@faifoapp/ketjs-view/jsx-dev-runtime` | Automatic JSX development runtime. |
+| `@faifoapp/ketjs-view-tools` | Static page rendering, asset bundling, local development, preview, and project validation. |
+| `@faifoapp/ketjs-view-tools/island-build` | Island compilation and affected-entry discovery for development servers. |
+| `@faifoapp/create-view` | Runnable static ketjs-view project generator. |
+| `@faifoapp/ketjs-postgres` | Optional PostgreSQL adapter. |
 
-All packages require Node.js 24.22.3 or later on 24.x, or 26.13.1 or later for their supported server/tooling use. `@ketvietlab/ketjs-view` has no runtime
+All packages require Node.js 24.22.3 or later on 24.x, or 26.13.1 or later for their supported server/tooling use. `@faifoapp/ketjs-view` has no runtime
 dependencies and its browser-facing entrypoint avoids Node APIs.
 
-## `@ketvietlab/ketjs`
+## `@faifoapp/ketjs`
 
 ### Composition and application model
 
@@ -171,8 +171,8 @@ The `Adapter`, `Transaction`, `Scope`, `Schema`, `MigrationOp`, `Dialect`, `Sql`
 | `interFontUrl` | Resolve the framework-vendored Inter Regular, SemiBold, or Bold asset. |
 | `parseTrueType`, `parseImage` | Parse supported embedded font and image assets. |
 
-These APIs are exported from `@ketvietlab/ketjs` so application packages stay on the framework's main public
-contract. The narrow `@ketvietlab/ketjs/pdf` entrypoint exposes the same report-specific surface for independent tooling. Related types
+These APIs are exported from `@faifoapp/ketjs` so application packages stay on the framework's main public
+contract. The narrow `@faifoapp/ketjs/pdf` entrypoint exposes the same report-specific surface for independent tooling. Related types
 include `ReportDocument`, `ReportElement`, `ReportNode`, `PdfRenderOptions`, `TrueTypeFont`, and `PdfImage`.
 
 ### Presentation, menus, and capabilities
@@ -186,7 +186,7 @@ include `ReportDocument`, `ReportElement`, `ReportNode`, `PdfRenderOptions`, `Tr
 | `tokensToCss`, `scopedCss` | Convert design tokens into layered and scoped CSS. |
 | `checkLayerOrder`, `layerOrderCss`, `layeredStylesheet` | Check a host's cascade layer order, write its `@layer` statement, and import an unlayered stylesheet into a named layer. |
 | `isTokenValue`, `partitionTokens` | Check a token value typed into a form, and split a record into renderable and refused tokens. |
-| `renderToString`, `hydrateRoot`, `mount`, `mountHydrated` | Selected `@ketvietlab/ketjs-view` rendering helpers. |
+| `renderToString`, `hydrateRoot`, `mount`, `mountHydrated` | Selected `@faifoapp/ketjs-view` rendering helpers. |
 | `defineIsland`, `renderIsland`, `hydrateIslands`, `createIslandManager`, `ISLAND_TAG` | Type, server-render, hydrate, and reconcile named islands. |
 | `BrowserBehavior`, `BrowserBehaviorContext`, `BrowserNavigation` | Document-wide progressive enhancement and the public fragment-navigation service. |
 | `reachOf`, `functionsOf`, `formatReach`, `formatInventory` | Inspect function and data/effect permission reach. |
@@ -194,7 +194,7 @@ include `ReportDocument`, `ReportElement`, `ReportNode`, `PdfRenderOptions`, `Tr
 | `agentTools`, `agentDescriptor`, `compositionSchema` | Experimental descriptors of the composed application for tooling and agents. |
 | `generateDts` | Generate manifest-derived TypeScript declarations. |
 
-## `@ketvietlab/ketjs/theme`
+## `@faifoapp/ketjs/theme`
 
 Use the narrow theme entrypoint in presentation packages:
 
@@ -210,18 +210,18 @@ import {
   scopedCss,
   sealScope,
   tokensToCss,
-} from '@ketvietlab/ketjs/theme'
+} from '@faifoapp/ketjs/theme'
 ```
 
 It also exports `LAYER_ORDER`, `LAYER_ORDER_CSS`, `checkLayerOrder`, `isLayerName`, `layerOrderCss` and the `Compiled`, `Filter`, `Scope`, and `Joints` types.
 
-## `@ketvietlab/ketjs/smtp`
+## `@faifoapp/ketjs/smtp`
 
 `smtpTransport(options: SmtpTransportOptions)` creates an `OutboundTransport` for use in
 `serve.openTransport`. See [SMTP transport](/docs/integrations/#smtp-transport) for deployment
 configuration and delivery semantics.
 
-## `@ketvietlab/ketjs/testing`
+## `@faifoapp/ketjs/testing`
 
 ```ts
 // File: test/order.test.ts
@@ -230,14 +230,14 @@ import {
   TestClient,
   TestHttpError,
   createTestDeployment,
-} from '@ketvietlab/ketjs/testing'
+} from '@faifoapp/ketjs/testing'
 ```
 
 The entrypoint also exports `TestDeployment`, `CreateTestDeploymentOptions`, `TestClientOptions`, `TestIdentity`,
 `TestCallOptions`, `TestFixtures`, `TestFixtureCallOptions`, and `TestFixtureTenant`. See
 [Testing](/ketjs/testing/) for the lifecycle and isolation contract.
 
-## `@ketvietlab/ketjs-view`
+## `@faifoapp/ketjs-view`
 
 | API | Purpose |
 | --- | --- |
@@ -265,10 +265,10 @@ The view entrypoint also exports `EachResult`, `IslandDefinition`, `IslandFactor
 `RenderIslandOptions`, and their related prop/instance types.
 
 The experimental form session helpers and their types (`FormContract`, `FormSession`, `FormSubmission`,
-`FormOutcome`, `FormAttempt`, and `FormTransport`) are available from both `@ketvietlab/ketjs-view` and
-`@ketvietlab/ketjs`. The framework also re-exports selected rendering and form validation APIs.
+`FormOutcome`, `FormAttempt`, and `FormTransport`) are available from both `@faifoapp/ketjs-view` and
+`@faifoapp/ketjs`. The framework also re-exports selected rendering and form validation APIs.
 
-## `@ketvietlab/ketjs-view/mirror`
+## `@faifoapp/ketjs-view/mirror`
 
 All exports from this entrypoint are experimental.
 
@@ -285,10 +285,10 @@ All exports from this entrypoint are experimental.
 The entrypoint also exports `Mirror`, `MirrorKey`, `MirrorStatus`, `MirrorOptions`,
 `MirrorReadOptions`, `MirrorReading`, `MirrorPagesOptions`, `MirrorPaging`, `MirrorWriteOptions`,
 `MirrorWriting`, `MirrorWriteOutcome`, `MirrorPatch`, `MirrorRetry`, `MirrorSnapshot` and their
-related types. `@ketvietlab/ketjs` does not re-export it. See
+related types. `@faifoapp/ketjs` does not re-export it. See
 [Server state with Mirror](/docs/view-mirror/).
 
-## `@ketvietlab/ketjs-view/store`
+## `@faifoapp/ketjs-view/store`
 
 All exports from this entrypoint are experimental.
 
@@ -302,7 +302,7 @@ All exports from this entrypoint are experimental.
 | `store.attach(lifetime)`, `dispose`, `snapshot` | Start wiring for one lifetime; end everything; copy top-level state as JSON. |
 
 The entrypoint also exports `Store`, `StoreFactory`, `StoreMembers`, `StoreScope`, `Task`,
-`TaskOptions`, `TaskOutcome` and `TaskConcurrency`. `@ketvietlab/ketjs` does not re-export it. See
+`TaskOptions`, `TaskOutcome` and `TaskConcurrency`. `@faifoapp/ketjs` does not re-export it. See
 [Island state with stores](/docs/view-stores/).
 
 TypeScript projects using automatic JSX can configure:
@@ -312,16 +312,16 @@ TypeScript projects using automatic JSX can configure:
 {
   "compilerOptions": {
     "jsx": "react-jsx",
-    "jsxImportSource": "@ketvietlab/ketjs-view"
+    "jsxImportSource": "@faifoapp/ketjs-view"
   }
 }
 ```
 
-## `@ketvietlab/ketjs-postgres`
+## `@faifoapp/ketjs-postgres`
 
 ```ts
 // File: src/database.ts
-import { postgresAdapter, type PostgresOptions } from '@ketvietlab/ketjs-postgres'
+import { postgresAdapter, type PostgresOptions } from '@faifoapp/ketjs-postgres'
 ```
 
 The app installs the optional `postgres` peer dependency and owns its connection configuration. The adapter
@@ -333,7 +333,7 @@ implements KetJS's public `Adapter` contract; core does not import a PostgreSQL 
 - Depend on package entrypoints, not file layout.
 - Generate types from the exact composed app with `ket types`.
 - Pin versions while KetJS remains pre-release. `ket new` writes the exact release, and overrides the
-  `@ketvietlab/ketjs-view` that `@ketvietlab/ketspec` depends on so one renderer is installed.
+  `@faifoapp/ketjs-view` that `@ketvietlab/ketspec` depends on so one renderer is installed.
 - Review manifest and migration diffs when upgrading.
 - Treat identifiers persisted in databases, queues, storage, and cookies as compatibility contracts even
   when TypeScript signatures still compile.

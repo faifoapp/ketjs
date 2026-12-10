@@ -275,7 +275,7 @@ model of the application must declare a scope; the scaffold's own model failed w
 Installing KetSuite therefore requires source changes the installer must not make.
 
 **Two framework copies pass composition and fail at runtime.** The published KetSuite 0.1.41 depends on
-`@ketvietlab/ketjs` 0.2.0 and `@ketvietlab/ketjs-view` 0.2.0, so the project held two copies of each.
+`@faifoapp/ketjs` 0.2.0 and `@faifoapp/ketjs-view` 0.2.0, so the project held two copies of each.
 After scoping the model and adding the missing `./package.json` export by hand, `product` and `uom`
 composed with 28 warnings and `ket check` reported no errors. A call to `product.listAttributes` then
 failed with `E_INTERNAL`: its handler used the query helpers of the nested 0.2.0 copy on columns created by
@@ -297,7 +297,7 @@ Large workspaces were not measured.
 
 KetSuite work, independent of the framework phases, done after KetSuite moves to KetJS 0.6.1.
 
-1. Declare `@ketvietlab/ketjs` and `@ketvietlab/ketjs-view` as `peerDependencies` with the same range.
+1. Declare `@faifoapp/ketjs` and `@faifoapp/ketjs-view` as `peerDependencies` with the same range.
    Before 1.0 a minor release is breaking, so the range covers one minor, for example `>=0.7.0 <0.8.0`; a
    caret range on 0.6 would not accept 0.7. Publish a new version built against the current KetJS: the
    published 0.1.41 still depends on KetJS 0.2.0 and fails at runtime in a current application.
@@ -315,7 +315,7 @@ KetSuite work, independent of the framework phases, done after KetSuite moves to
    modules by name.
 
 Done when a project created by `ket new` with the KetSuite tarball shows one copy each of
-`@ketvietlab/ketjs` and `@ketvietlab/ketjs-view` in `npm ls`, `ket modules` resolves `product` with
+`@faifoapp/ketjs` and `@faifoapp/ketjs-view` in `npm ls`, `ket modules` resolves `product` with
 `uom`, `ket check` reports no errors or warnings, `ket migrate --dry-run` only creates tables, and a call
 to a `product` function through `/_ket/fn` succeeds.
 
@@ -326,7 +326,7 @@ to a `product` function through `/_ket/fn` succeeds.
 2. `ket install --plan` builds the candidate as C2 describes, with lifecycle scripts disabled, and prints
    the three-part report from C3 together with package versions, integrity, provenance and install
    scripts.
-3. The plan refuses more than one copy of `@ketvietlab/ketjs` or `@ketvietlab/ketjs-view`, a KetJS version
+3. The plan refuses more than one copy of `@faifoapp/ketjs` or `@faifoapp/ketjs-view`, a KetJS version
    outside the package's peer range, mismatched peer ranges for the two, missing provenance and any source
    outside the allowed scope.
 4. Document package roots in Module discovery and CLI configuration, add an installation guide, and list

@@ -1,4 +1,4 @@
-import { compose, dateBucket, dateTimeFormatter, defineModule, translator } from '@ketvietlab/ketjs'
+import { compose, dateBucket, dateTimeFormatter, defineModule, translator } from '@faifoapp/ketjs'
 
 const messages = defineModule({
   name: 'benchmark',

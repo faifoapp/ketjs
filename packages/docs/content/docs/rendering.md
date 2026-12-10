@@ -5,26 +5,26 @@ group: ketjs-view and KTL
 order: 1
 ---
 
-`@ketvietlab/ketjs-view` is KetJS's browser-safe, zero-dependency rendering package. It uses runtime signals and
+`@faifoapp/ketjs-view` is KetJS's browser-safe, zero-dependency rendering package. It uses runtime signals and
 cached template shapes instead of a virtual DOM. Server rendering and hydration walk the same static
 template structure, so updates touch only changed holes.
 
 ## Install and import
 
-`@ketvietlab/ketjs` already depends on `@ketvietlab/ketjs-view`. Applications may also install and use the view package alone:
+`@faifoapp/ketjs` already depends on `@faifoapp/ketjs-view`. Applications may also install and use the view package alone:
 
 ```bash
 # Run from: /path/to/example-app
-npm install @ketvietlab/ketjs-view
+npm install @faifoapp/ketjs-view
 ```
 
 ```ts
 // File: src/ui/order-page.tsx
-import { each, signal, when } from '@ketvietlab/ketjs-view'
+import { each, signal, when } from '@faifoapp/ketjs-view'
 ```
 
 An application that has both packages need not remember which half a name lives in:
-`@ketvietlab/ketjs` re-exports the view entrypoint whole, so the same import works from there.
+`@faifoapp/ketjs` re-exports the view entrypoint whole, so the same import works from there.
 
 ## TSX templates
 
@@ -86,7 +86,7 @@ Handlers are not serialized into server HTML. Hydration attaches the listener on
 
 ```ts
 // File: src/ui/order-page.tsx
-import { batch, computed, effect, signal } from '@ketvietlab/ketjs-view'
+import { batch, computed, effect, signal } from '@faifoapp/ketjs-view'
 
 const quantity = signal(2)
 const unitPrice = signal(15)
@@ -122,7 +122,7 @@ Mount a reactive view into a DOM container:
 
 ```ts
 // File: src/ui/order-page.tsx
-import { domHost, mount } from '@ketvietlab/ketjs-view'
+import { domHost, mount } from '@faifoapp/ketjs-view'
 
 const mounted = mount(domHost(document), container, Counter)
 
@@ -136,7 +136,7 @@ mounted.dispose()
 
 ```ts
 // File: src/ui/order-page.tsx
-import { renderToString } from '@ketvietlab/ketjs-view'
+import { renderToString } from '@faifoapp/ketjs-view'
 
 const markup = renderToString(orderCard(order))
 ```
@@ -170,7 +170,7 @@ browser will hydrate. It walks the template directly without emitting and then s
 
 ```tsx
 // File: tools/render-static.tsx
-import { renderToStaticString } from '@ketvietlab/ketjs-view'
+import { renderToStaticString } from '@faifoapp/ketjs-view'
 
 const markup = renderToStaticString(
   <main>
@@ -200,7 +200,7 @@ Configure TypeScript's automatic runtime:
 {
   "compilerOptions": {
     "jsx": "react-jsx",
-    "jsxImportSource": "@ketvietlab/ketjs-view"
+    "jsxImportSource": "@faifoapp/ketjs-view"
   }
 }
 ```
@@ -209,7 +209,7 @@ Then write TSX without React:
 
 ```tsx
 // File: src/ui/order-page.tsx
-import { signal } from '@ketvietlab/ketjs-view'
+import { signal } from '@faifoapp/ketjs-view'
 
 const count = signal(0)
 
@@ -240,8 +240,8 @@ for the distinction between theme assets and module-owned runtime registrations.
 
 ```tsx
 // File: src/modules/example/islands.tsx
-import { defineModule } from '@ketvietlab/ketjs'
-import { defineIsland, signal } from '@ketvietlab/ketjs-view'
+import { defineModule } from '@faifoapp/ketjs'
+import { defineIsland, signal } from '@faifoapp/ketjs-view'
 
 type CartCounterProps = { cartId: string; initial: number }
 
@@ -284,7 +284,7 @@ Low-level callers may render an island into a standard `div`:
 
 ```ts
 // File: tools/render-static.ts
-import { renderIsland } from '@ketvietlab/ketjs-view'
+import { renderIsland } from '@faifoapp/ketjs-view'
 
 const counter = renderIsland(
   'cart.counter',
@@ -325,8 +325,8 @@ A factory may still return a plain view, or return a lifecycle controller:
 
 ```tsx
 // File: src/ui/order-page.tsx
-import { signal } from '@ketvietlab/ketjs-view'
-import type { IslandController, IslandFactory } from '@ketvietlab/ketjs-view'
+import { signal } from '@faifoapp/ketjs-view'
+import type { IslandController, IslandFactory } from '@faifoapp/ketjs-view'
 
 const cartCounter: IslandFactory = (initialProps) => {
   const props = signal(initialProps)
@@ -387,7 +387,7 @@ export default defineModule({
 
 ```ts
 // File: src/modules/backend/client/backend-shell.ts
-import type { BrowserBehavior } from '@ketvietlab/ketjs'
+import type { BrowserBehavior } from '@faifoapp/ketjs'
 
 export const backendShell: BrowserBehavior = ({ document, navigation, lifetime }) => {
   document.addEventListener('submit', handleSubmit, { signal: lifetime })
@@ -409,7 +409,7 @@ Framework pages normally load the generated bootstrap. Low-level applications ca
 
 ```ts
 // File: src/ui/order-page.tsx
-import { createIslandManager, domHost, hydrateIslands } from '@ketvietlab/ketjs-view'
+import { createIslandManager, domHost, hydrateIslands } from '@faifoapp/ketjs-view'
 
 const live = hydrateIslands(domHost(document), document.body, registry)
 
@@ -479,7 +479,7 @@ helpers such as the static toolkit's `island()` own that trust decision internal
 
 ```tsx
 // File: src/ui/order-page.tsx
-import { trustedMarkup } from '@ketvietlab/ketjs-view'
+import { trustedMarkup } from '@faifoapp/ketjs-view'
 
 const ThemeRegion = () => <section>{trustedMarkup(compiledThemeOutput)}</section>
 ```
@@ -498,7 +498,7 @@ document, outside any island or other hydrated root:
 
 ```tsx
 // File: src/ui/order-page.tsx
-import { trustedMarkup } from '@ketvietlab/ketjs-view'
+import { trustedMarkup } from '@faifoapp/ketjs-view'
 
 const PrintStyles = () => <style>{trustedMarkup(compiledPrintCss)}</style>
 ```

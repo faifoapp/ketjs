@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const frameworkVersion = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).dependencies[
-  '@ketvietlab/ketjs'
+  '@faifoapp/ketjs'
 ]
 const course = JSON.parse(readFileSync(join(root, 'course.json'), 'utf8'))
 const checkpoints = {
@@ -27,7 +27,7 @@ const run = (args, env = {}) => {
   if (child.status !== 0) process.exit(child.status ?? 1)
 }
 const build = () => run(['node_modules/typescript/bin/tsc', '-p', 'tsconfig.json'])
-const ket = 'node_modules/@ketvietlab/ketjs/dist/cli.js'
+const ket = 'node_modules/@faifoapp/ketjs/dist/cli.js'
 const fingerprint = () => {
   const digest = createHash('sha256')
   for (const path of [

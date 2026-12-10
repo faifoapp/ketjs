@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { scryptSync } from 'node:crypto'
 import { test } from 'node:test'
-import { hashPassword, verifyPassword } from '@ketvietlab/ketjs'
+import { hashPassword, verifyPassword } from '@faifoapp/ketjs'
 
 test('passwords: salted Unicode credentials round-trip without normalization', async () => {
   const password = 'A long e\u0301 credential 🔑'

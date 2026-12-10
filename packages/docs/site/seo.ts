@@ -1,4 +1,4 @@
-import type { PageHead } from '@ketvietlab/ketjs-view-tools'
+import type { PageHead } from '@faifoapp/ketjs-view-tools'
 import { frameworkVersion } from './release.ts'
 import type { ContentPage } from './model.ts'
 import { blogDetails } from './blog-data.mjs'
@@ -69,7 +69,7 @@ export function pageHead(route: string, page?: ContentPage): PageHead {
           name: 'KetJS',
           description,
           url: `${origin}/`,
-          codeRepository: 'https://github.com/ketvietlab/ketjs',
+          codeRepository: 'https://github.com/faifoapp/ketjs',
           programmingLanguage: 'TypeScript',
           version: frameworkVersion,
           license: 'https://opensource.org/license/mit',

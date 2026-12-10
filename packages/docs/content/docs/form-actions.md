@@ -34,7 +34,7 @@ Creation of the template is a separate command.
 ```ts
 // File: src/modules/catalog/save-variants.ts
 import { randomUUID } from 'node:crypto'
-import { defineFormAction, formConflict, validationIssue } from '@ketvietlab/ketjs'
+import { defineFormAction, formConflict, validationIssue } from '@faifoapp/ketjs'
 import { variantForm } from './variant-form.ts'
 
 export const saveVariants = defineFormAction(variantForm, {

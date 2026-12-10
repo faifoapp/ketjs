@@ -32,7 +32,7 @@ Declare how many rows each published function returns:
 
 ```ts
 // File: src/modules/shop/index.ts
-import { defineModule, KetError } from '@ketvietlab/ketjs'
+import { defineModule, KetError } from '@faifoapp/ketjs'
 
 export const shop = defineModule({
   name: 'shop',
@@ -79,7 +79,7 @@ Then publish them from the module that owns the API surface:
 
 ```ts
 // File: src/modules/shop_api/index.ts
-import { defineModule, httpRoutes } from '@ketvietlab/ketjs'
+import { defineModule, httpRoutes } from '@faifoapp/ketjs'
 
 export const shopApi = defineModule({
   name: 'shop_api',
@@ -361,7 +361,7 @@ express:
 
 ```ts
 // File: src/modules/catalogue_api/index.ts
-import { defineModule, json } from '@ketvietlab/ketjs'
+import { defineModule, json } from '@faifoapp/ketjs'
 
 export const catalogueApi = defineModule({
   name: 'catalogue_api',
@@ -482,7 +482,7 @@ and handwritten contracts alike:
 ```ts
 // File: tools/openapi.ts
 import { writeFileSync } from 'node:fs'
-import { compose, httpOpenApiDocument } from '@ketvietlab/ketjs'
+import { compose, httpOpenApiDocument } from '@faifoapp/ketjs'
 import { app } from '../src/app.ts'
 
 const manifest = compose(app.modules, { headless: true })

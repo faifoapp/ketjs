@@ -17,7 +17,7 @@ The completed View project uses this configuration:
 
 ```ts
 // File: learn-view/ket-view.config.ts
-import { defineConfig } from '@ketvietlab/ketjs-view-tools'
+import { defineConfig } from '@faifoapp/ketjs-view-tools'
 
 export default defineConfig({
   pages: 'src/pages',

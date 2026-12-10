@@ -7,7 +7,7 @@ order: 4
 
 Island stores are [experimental](/docs/api/#compatibility-policy).
 
-`@ketvietlab/ketjs-view/store` groups the state of one island instance:
+`@faifoapp/ketjs-view/store` groups the state of one island instance:
 
 - its signals and derived values;
 - the actions that write them;
@@ -22,8 +22,8 @@ A few signals in the island closure remain the simplest choice. Reach for a stor
 
 ```ts
 // File: src/client/members-store.ts
-import type { Mirror } from '@ketvietlab/ketjs-view/mirror'
-import { defineStore } from '@ketvietlab/ketjs-view/store'
+import type { Mirror } from '@faifoapp/ketjs-view/mirror'
+import { defineStore } from '@faifoapp/ketjs-view/store'
 import { parseMembers } from './member-contract.ts'
 
 export const createMembersStore = defineStore(
@@ -117,8 +117,8 @@ Server answers belong in Mirror, not in a task: a task has no cache, no deduplic
 
 ```ts
 // File: src/client/members-island.ts
-import type { IslandFactory } from '@ketvietlab/ketjs-view'
-import { createMirror } from '@ketvietlab/ketjs-view/mirror'
+import type { IslandFactory } from '@faifoapp/ketjs-view'
+import { createMirror } from '@faifoapp/ketjs-view/mirror'
 import { createMembersStore } from './members-store.ts'
 import { membersView } from './members-view.ts'
 
@@ -160,7 +160,7 @@ This mirror lives and dies with the island. To share answers between islands, pa
 // File: test/members-store.test.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createMirror } from '@ketvietlab/ketjs-view/mirror'
+import { createMirror } from '@faifoapp/ketjs-view/mirror'
 import { createMembersStore } from '../src/client/members-store.ts'
 
 test('a new search clears the selection', () => {

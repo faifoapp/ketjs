@@ -1,4 +1,4 @@
-import { definePage, island } from '@ketvietlab/ketjs-view-tools'
+import { definePage, island } from '@faifoapp/ketjs-view-tools'
 import todo from '../islands/todo.tsx'
 export default definePage({
   head: {

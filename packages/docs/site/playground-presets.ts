@@ -5,7 +5,7 @@ export const presets = [
     label: 'Counter · signals',
     lesson: '/learn/counter/',
     code: `// File: src/islands/counter.tsx
-import { signal } from '@ketvietlab/ketjs-view'
+import { signal } from '@faifoapp/ketjs-view'
 
 export default function Counter() {
   const count = signal(0)
@@ -22,7 +22,7 @@ export default function Counter() {
     label: 'Todo · keyed lists',
     lesson: '/learn/todo/',
     code: `// File: src/islands/todo.tsx
-import { signal, each } from '@ketvietlab/ketjs-view'
+import { signal, each } from '@faifoapp/ketjs-view'
 
 export default function Todo() {
   const tasks = signal([{ id: 1, title: 'Learn signals', done: false }])
@@ -71,7 +71,7 @@ export default function Website() {
     label: 'Form · shared validation',
     lesson: '/learn/forms/',
     code: `// File: src/islands/signup.tsx
-import { signal, defineFormSchema, validateForm } from '@ketvietlab/ketjs-view'
+import { signal, defineFormSchema, validateForm } from '@faifoapp/ketjs-view'
 
 export default function Signup() {
   const schema = defineFormSchema({ fields: { email: { type: 'text', required: true, trim: true, pattern: /^[^@]+@[^@]+$/ } }, unknown: 'reject' })

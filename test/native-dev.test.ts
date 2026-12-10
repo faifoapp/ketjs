@@ -44,9 +44,9 @@ test('npm run dev in a scaffold rebuilds one browser island and keeps the server
     await mkdir(dirname(to), { recursive: true })
     await symlink(from, to)
   }
-  await link('@ketvietlab/ketjs', join(packages, 'ketjs'))
-  await link('@ketvietlab/ketjs-view', join(packages, 'ketjs-view'))
-  await link('@ketvietlab/ketjs-view-tools', join(packages, 'ketjs-view-tools'))
+  await link('@faifoapp/ketjs', join(packages, 'ketjs'))
+  await link('@faifoapp/ketjs-view', join(packages, 'ketjs-view'))
+  await link('@faifoapp/ketjs-view-tools', join(packages, 'ketjs-view-tools'))
   for (const name of ['typescript', 'tsx', '@types/node']) await link(name, resolve('node_modules', name))
   await link('.bin/ket', cli)
   assert.match(await readFile(join(root, 'package.json'), 'utf8'), /ket dev --source/)
@@ -69,8 +69,8 @@ test('npm run dev in a scaffold rebuilds one browser island and keeps the server
   await writeFile(
     join(root, 'ket.workspace.ts'),
     [
-      'import { defineDeployment, defineModule, json, page } from "@ketvietlab/ketjs"',
-      'import { html, renderIsland, trustedMarkup } from "@ketvietlab/ketjs-view"',
+      'import { defineDeployment, defineModule, json, page } from "@faifoapp/ketjs"',
+      'import { html, renderIsland, trustedMarkup } from "@faifoapp/ketjs-view"',
       'const counter = () => () => html`<div>initial counter</div>`',
       'const note = () => () => html`<div>initial note</div>`',
       'const module = defineModule({ name: "shop", assets: new URL("./modules/assets/", import.meta.url),',

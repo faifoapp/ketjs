@@ -20,11 +20,11 @@ deployment contracts may still change before 1.0.
 
 ## Scaffold an application
 
-Run the `ket` binary from the `@ketvietlab/ketjs` package:
+Run the `ket` binary from the `@faifoapp/ketjs` package:
 
 ```bash
 # Run from: /path/to/projects
-npx -y @ketvietlab/ketjs@{{VERSION}} new notes
+npx -y @faifoapp/ketjs@{{VERSION}} new notes
 cd notes
 npm install
 npm run dev
@@ -35,7 +35,7 @@ the app identifier from its directory name:
 
 ```bash
 # Run from: /path/to/projects
-npx -y @ketvietlab/ketjs@{{VERSION}} new my_app --dir ./my-app
+npx -y @faifoapp/ketjs@{{VERSION}} new my_app --dir ./my-app
 ```
 
 The version in these commands matches this guide, including when it covers a prerelease. Keep the
@@ -108,7 +108,7 @@ Projects that already use emitted JavaScript can still run `ket dev` to watch th
 
 ```ts
 // File: modules/notes.ts
-import { defineModule, from, httpRoutes } from '@ketvietlab/ketjs'
+import { defineModule, from, httpRoutes } from '@faifoapp/ketjs'
 
 export default defineModule({
   name: 'notes',
@@ -152,7 +152,7 @@ response are checked against a contract derived from the function. The operation
 
 ```ts
 // File: ket.workspace.ts
-import { defineDeployment, defineWorkspace, json } from '@ketvietlab/ketjs'
+import { defineDeployment, defineWorkspace, json } from '@faifoapp/ketjs'
 import notes from './modules/notes.ts'
 
 export const deployment = defineDeployment({

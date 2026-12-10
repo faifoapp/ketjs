@@ -38,7 +38,7 @@ import type { Logger } from './log/logger.ts'
 import { claimRateSlot } from './ratelimit.ts'
 import type { RatePolicy } from './ratelimit.ts'
 import type { RouteParams } from '../kernel/routes.ts'
-import { html, trustedMarkup } from '@ketvietlab/ketjs-view'
+import { html, trustedMarkup } from '@faifoapp/ketjs-view'
 import { acceptWebSocket, isWebSocketUpgrade, rejectUpgrade } from './websocket.ts'
 import type { WebSocketPeer } from './websocket.ts'
 import type { Duplex } from 'node:stream'
@@ -943,7 +943,7 @@ export async function createHttpServer(
       prefix: '/_ket/view/',
       // `tsx` resolves the workspace package to src/index.ts while production
       // resolves its export to dist/index.js. Both entries share this dist root.
-      dir: fileURLToPath(new URL('../dist/', import.meta.resolve('@ketvietlab/ketjs-view'))),
+      dir: fileURLToPath(new URL('../dist/', import.meta.resolve('@faifoapp/ketjs-view'))),
     },
     ...configuredMounts,
   ]

@@ -1,6 +1,6 @@
 import { frameworkVersion } from './release.ts'
-import { trustedMarkup } from '@ketvietlab/ketjs-view'
-import { definePage, island } from '@ketvietlab/ketjs-view-tools'
+import { trustedMarkup } from '@faifoapp/ketjs-view'
+import { definePage, island } from '@faifoapp/ketjs-view-tools'
 import { ActionGroup, Badge, Button, ContentCard, Icon, LinkButton, Text } from '@ketvietlab/design-system'
 import controls from './controls.tsx'
 import documentation from './documentation.tsx'
@@ -37,8 +37,8 @@ const Footer = () => (
     <nav aria-label="Project">
       <strong>Project</strong>
       <a href="/blog/">Blog</a>
-      <a href="https://github.com/ketvietlab/ketjs">GitHub</a>
-      <a href="https://github.com/ketvietlab/ketjs/releases">Releases</a>
+      <a href="https://github.com/faifoapp/ketjs">GitHub</a>
+      <a href="https://github.com/faifoapp/ketjs/releases">Releases</a>
     </nav>
     <div class="footer-note">
       Explicit contracts.

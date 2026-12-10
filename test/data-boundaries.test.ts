@@ -15,8 +15,8 @@ import {
   parseDateTime,
   sqliteAdapter,
   validateForm,
-} from '@ketvietlab/ketjs'
-import type { Ctx, Expr } from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
+import type { Ctx, Expr } from '@faifoapp/ketjs'
 
 /**
  * Values that reach SQL text or storage from a request. A query operator or sort

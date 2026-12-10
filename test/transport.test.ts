@@ -13,8 +13,8 @@ import {
   memoryTransport,
   sqliteAdapter,
   validateOutboundMessage,
-} from '@ketvietlab/ketjs'
-import type { JobContext, OutboundMessage, WorkerLog } from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
+import type { JobContext, OutboundMessage, WorkerLog } from '@faifoapp/ketjs'
 
 const message = (idempotencyKey = 'delivery-1'): OutboundMessage => ({
   idempotencyKey,

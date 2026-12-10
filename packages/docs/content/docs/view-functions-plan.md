@@ -6,7 +6,7 @@ order: 8
 ---
 
 **Status: proposed in [D83](/docs/architecture-decisions/#d83-a-function-client-for-mirror-generated-from-the-manifest), not built.**
-This page records the plan for `@ketvietlab/ketjs-view/fn` and `ket client`. Nothing described here exists
+This page records the plan for `@faifoapp/ketjs-view/fn` and `ket client`. Nothing described here exists
 in the current release.
 
 ## Goal
@@ -40,7 +40,7 @@ returns, whether it is idempotent, and which models it reads and writes. The goa
 
 ```ts
 // File: src/client/orders.ts
-import { fnRead, fnWrite } from '@ketvietlab/ketjs-view/fn'
+import { fnRead, fnWrite } from '@faifoapp/ketjs-view/fn'
 import { mirror } from './mirror.ts'
 import { sales } from './ket.client.ts'
 
@@ -60,7 +60,7 @@ These decisions and behaviors shape the design and are not reopened by it:
 - [D81](/docs/architecture-decisions/#d81-mirror-server-state-is-a-cache-on-signals-with-no-transport-of-its-own):
   Mirror has no transport of its own and stays backend-agnostic. The client is a separate subpath that builds
   ordinary `load` and `run` functions for Mirror. Mirror does not import it and does not change.
-- ketjs-view is browser-safe and does not depend on `@ketvietlab/ketjs`. The client cannot import a module's
+- ketjs-view is browser-safe and does not depend on `@faifoapp/ketjs`. The client cannot import a module's
   `FnSpec`; everything it knows about a function arrives as generated data.
 - [The generic transport](/docs/functions/#the-generic-transport) keeps every boundary it has. Permissions,
   tenant scope, CSRF, `internal` exposure and identity-bound inputs are enforced by the server. The client adds no
@@ -99,8 +99,8 @@ flowchart TD
 - **`ket client`** reads the composed manifest and writes one TypeScript file of function descriptors. A
   descriptor is data: name, kind, `returns`, output field types, idempotency and default tags, with input and
   output types attached.
-- **`@ketvietlab/ketjs-view/fn`** turns a descriptor into a transport call, a parser and Mirror options. It has
-  no dependency on `@ketvietlab/ketjs`.
+- **`@faifoapp/ketjs-view/fn`** turns a descriptor into a transport call, a parser and Mirror options. It has
+  no dependency on `@faifoapp/ketjs`.
 - **Mirror** is unchanged. `fnRead()` and `fnWrite()` return the same readings and writers as `mirror.read()` and
   `mirror.write()`.
 
@@ -191,7 +191,7 @@ the client calls an `onSkew` callback once. It never reloads the page on its own
 
 ### P1: the runtime with hand-written descriptors
 
-- `@ketvietlab/ketjs-view/fn`: `fnClient`, `fnRef`, `fnRead`, `fnWrite` and `FnError`.
+- `@faifoapp/ketjs-view/fn`: `fnClient`, `fnRef`, `fnRead`, `fnWrite` and `FnError`.
 - `fnRef({ name, kind, returns, output, idempotent, effects })` lets an application write a descriptor by hand,
   so the runtime is useful and testable before any generator exists.
 - `formActionTransport()` uses the shared transport.
@@ -242,7 +242,7 @@ These choices are the recommended defaults and need confirmation in review:
 
 | Question | Recommended |
 | --- | --- |
-| Where the runtime lives | The `@ketvietlab/ketjs-view/fn` subpath, not a sixth package |
+| Where the runtime lives | The `@faifoapp/ketjs-view/fn` subpath, not a sixth package |
 | Command name | `ket client`, beside `ket types` |
 | Selection | Explicit `--include` patterns; nothing derived from `allowFor` |
 | Default tags | Derived from `read:` and `write:` effects, with `defaultTags: false` to opt out |

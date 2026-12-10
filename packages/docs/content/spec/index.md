@@ -27,7 +27,7 @@ New KetJS projects already include Spec and an OpenAPI exporter:
 
 ```bash
 # Run from: projects
-npx -y @ketvietlab/ketjs@{{VERSION}} new notes
+npx -y @faifoapp/ketjs@{{VERSION}} new notes
 cd notes
 npm install
 npm run api:docs

@@ -176,7 +176,7 @@ or moved browser logic, prefer the existing island or behavior entrypoint.
 
 ```ts
 // File: examples/catalogue/ket.workspace.ts
-import { defineDeployment } from '@ketvietlab/ketjs'
+import { defineDeployment } from '@faifoapp/ketjs'
 
 export const deployment = defineDeployment({
   name: 'catalogue',
@@ -216,8 +216,8 @@ Install the optional driver in the deployment package and make adapter ownership
 
 ```ts
 // File: src/app.ts
-import { defineDeployment } from '@ketvietlab/ketjs'
-import { postgresAdapter } from '@ketvietlab/ketjs-postgres'
+import { defineDeployment } from '@faifoapp/ketjs'
+import { postgresAdapter } from '@faifoapp/ketjs-postgres'
 
 export const erp = defineDeployment({
   name: 'erp',
@@ -234,7 +234,7 @@ export const erp = defineDeployment({
 })
 ```
 
-Install both `@ketvietlab/ketjs-postgres` and its optional `postgres` peer dependency. The application owns the driver
+Install both `@faifoapp/ketjs-postgres` and its optional `postgres` peer dependency. The application owns the driver
 dependency, opens the adapter in `openStore`, and returns it ready for use; KetJS core owns only the
 `Adapter` contract. Graceful shutdown closes the returned adapter.
 

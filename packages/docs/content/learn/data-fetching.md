@@ -48,7 +48,7 @@ An HTTP 404 or 500 does not reject `fetch` by itself. Calling `response.json()` 
 
 ```tsx
 // File: learn-view/src/islands/task-search.tsx
-import { effect, signal, each, type IslandFactory } from '@ketvietlab/ketjs-view'
+import { effect, signal, each, type IslandFactory } from '@faifoapp/ketjs-view'
 import { fetchTodos, type Todo } from '../data/todos.ts'
 
 type Props = { endpoint: string; initial?: Todo[] }

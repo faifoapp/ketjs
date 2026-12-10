@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { compose, createJoints, defineModule } from '@ketvietlab/ketjs'
-import type { KetModule } from '@ketvietlab/ketjs'
-import { html, renderToStaticString } from '@ketvietlab/ketjs-view'
+import { compose, createJoints, defineModule } from '@faifoapp/ketjs'
+import type { KetModule } from '@faifoapp/ketjs'
+import { html, renderToStaticString } from '@faifoapp/ketjs-view'
 
 /**
  * A view is the only data a theme receives. A theme could declare its own view

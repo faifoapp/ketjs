@@ -1,6 +1,6 @@
 import { createCodeEditor } from './code-editor.ts'
 import { Button, Select, Text, Surface, WorkspacePage } from '@ketvietlab/design-system'
-import type { IslandFactory } from '@ketvietlab/ketjs-view'
+import type { IslandFactory } from '@faifoapp/ketjs-view'
 import { presets } from './playground-presets.ts'
 import { previewDocument } from './playground-frame.mjs'
 import { frameworkVersion } from './release.ts'
@@ -144,7 +144,7 @@ const playground: IslandFactory<Record<string, never>> = () => ({
           loader: 'tsx',
           format: 'cjs',
           jsx: 'automatic',
-          jsxImportSource: '@ketvietlab/ketjs-view',
+          jsxImportSource: '@faifoapp/ketjs-view',
           target: 'es2022',
           sourcefile: 'app.tsx',
         })

@@ -1,6 +1,6 @@
 import { attachDiagrams } from './diagrams.ts'
 import { Button, Field, Icon, IconButton, Text } from '@ketvietlab/design-system'
-import type { IslandFactory } from '@ketvietlab/ketjs-view'
+import type { IslandFactory } from '@faifoapp/ketjs-view'
 import { BrandMark, BrandPreview, BrandWordmark } from './logo.tsx'
 import { DiagramViewer } from './diagram-viewer.tsx'
 import { MenuIcon, ThemeIcon } from './header-icons.tsx'
@@ -47,7 +47,7 @@ const controls: IslandFactory<Props> = (props) => ({
           <span class="mobile-theme">
             <IconButton id="theme-toggle-mobile" label="Switch theme" icon={<ThemeIcon />} />
           </span>
-          <a class="github-link" href="https://github.com/ketvietlab/ketjs">
+          <a class="github-link" href="https://github.com/faifoapp/ketjs">
             GitHub ↗
           </a>
         </div>
@@ -66,7 +66,7 @@ const controls: IslandFactory<Props> = (props) => ({
               </a>
             ))}
             <a href="/search/">Browse all topics</a>
-            <a href="https://github.com/ketvietlab/ketjs">GitHub ↗</a>
+            <a href="https://github.com/faifoapp/ketjs">GitHub ↗</a>
           </nav>
         </div>
       </header>

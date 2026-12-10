@@ -7,11 +7,11 @@ order: 6
 
 KetJS releases five public packages with one version:
 
-1. `@ketvietlab/ketjs-view`
-2. `@ketvietlab/ketjs-view-tools`
-3. `@ketvietlab/create-view`
-4. `@ketvietlab/ketjs`
-5. `@ketvietlab/ketjs-postgres`
+1. `@faifoapp/ketjs-view`
+2. `@faifoapp/ketjs-view-tools`
+3. `@faifoapp/create-view`
+4. `@faifoapp/ketjs`
+5. `@faifoapp/ketjs-postgres`
 
 The KetSuite packages (`design-system`, `ketsuite`, `flow-ui`, `flow-client`, `website-client` and `ketspec`) are
 released from the KetSuite source, not from this repository.
@@ -105,7 +105,7 @@ Only the scoped `@ketvietlab` packages are part of the supported package set. Pr
 versioning without promising API stability before 1.0. The [support policy](/docs/support-policy/) defines
 the compatibility rules from 1.0. Before promoting the security policy to `develop`,
 [enable private vulnerability reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository)
-on `ketvietlab/ketjs` so the form in the [repository security policy](https://github.com/ketvietlab/ketjs/security/policy)
+on `faifoapp/ketjs` so the form in the [repository security policy](https://github.com/faifoapp/ketjs/security/policy)
 accepts reports.
 
 ## Verification gates
@@ -180,7 +180,7 @@ No publish command is part of either local script.
 
 ```bash
 # Run from: /path/to/projects
-npx -y @ketvietlab/ketjs@{{VERSION}} new public_smoke
+npx -y @faifoapp/ketjs@{{VERSION}} new public_smoke
 cd public_smoke
 npm install
 npm test

@@ -2,12 +2,12 @@ import {
   missingMessages as missingCatalogMessages,
   PSEUDO_LOCALE,
   translator as catalogTranslator,
-} from '@ketvietlab/ketjs-view/i18n'
-import type { TranslateOptions, Translator } from '@ketvietlab/ketjs-view/i18n'
+} from '@faifoapp/ketjs-view/i18n'
+import type { TranslateOptions, Translator } from '@faifoapp/ketjs-view/i18n'
 import type { Manifest } from '../types.ts'
 
-export { formatMissing, PSEUDO_LOCALE } from '@ketvietlab/ketjs-view/i18n'
-export type { Catalog, Message, Messages, TranslateOptions, Translator } from '@ketvietlab/ketjs-view/i18n'
+export { formatMissing, PSEUDO_LOCALE } from '@faifoapp/ketjs-view/i18n'
+export type { Catalog, Message, Messages, TranslateOptions, Translator } from '@faifoapp/ketjs-view/i18n'
 
 export function translator(manifest: Manifest, locale: string, options: TranslateOptions = {}): Translator {
   return catalogTranslator(manifest.messages ?? {}, locale, {

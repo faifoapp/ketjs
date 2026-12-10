@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { compose, defineModule, diffManifests, httpRoutes, json } from '@ketvietlab/ketjs'
-import type { HttpEndpoint, HttpRouteGroup, JsonSchema, KetModule, RouteEntry } from '@ketvietlab/ketjs'
+import { compose, defineModule, diffManifests, httpRoutes, json } from '@faifoapp/ketjs'
+import type { HttpEndpoint, HttpRouteGroup, JsonSchema, KetModule, RouteEntry } from '@faifoapp/ketjs'
 
 /**
  * A binding publishes a server function as an HTTP operation. Composition derives

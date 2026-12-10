@@ -1,5 +1,5 @@
-import { renderIsland, trustedMarkup } from '@ketvietlab/ketjs-view'
-import type { IslandProps, Markup } from '@ketvietlab/ketjs-view'
+import { renderIsland, trustedMarkup } from '@faifoapp/ketjs-view'
+import type { IslandProps, Markup } from '@faifoapp/ketjs-view'
 import type { PageDefinition, StaticIslandFactory, StaticIslandOptions, ViewConfig } from './types.ts'
 
 export { buildProject, checkProject, loadConfig } from './project.ts'

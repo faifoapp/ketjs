@@ -14,22 +14,22 @@
     "skipLibCheck": true,
     "types": ["node"],
     "paths": {
-      "@ketvietlab/ketjs-view": ["./packages/ketjs-view/src/index.ts"],
-      "@ketvietlab/ketjs-view/i18n": ["./packages/ketjs-view/src/i18n.ts"],
-      "@ketvietlab/ketjs-view/mirror": ["./packages/ketjs-view/src/mirror.ts"],
-      "@ketvietlab/ketjs-view/store": ["./packages/ketjs-view/src/store.ts"],
-      "@ketvietlab/ketjs-view/jsx-runtime": ["./packages/ketjs-view/src/jsx-runtime.ts"],
-      "@ketvietlab/ketjs-view/jsx-dev-runtime": ["./packages/ketjs-view/src/jsx-dev-runtime.ts"],
-      "@ketvietlab/ketjs-view-tools": ["./packages/ketjs-view-tools/src/index.ts"],
-      "@ketvietlab/create-view": ["./packages/create-view/src/index.ts"],
-      "@ketvietlab/ketjs": ["./packages/ketjs/src/index.ts"],
-      "@ketvietlab/ketjs/theme": ["./packages/ketjs/src/theme/index.ts"],
-      "@ketvietlab/ketjs/pdf": ["./packages/ketjs/src/pdf/index.ts"],
-      "@ketvietlab/ketjs/smtp": ["./packages/ketjs/src/smtp/index.ts"],
-      "@ketvietlab/ketjs/testing": ["./packages/ketjs/src/testing.ts"],
-      "@ketvietlab/ketjs-postgres": ["./packages/ketjs-postgres/src/index.ts"]
+      "@faifoapp/ketjs-view": ["./packages/ketjs-view/src/index.ts"],
+      "@faifoapp/ketjs-view/i18n": ["./packages/ketjs-view/src/i18n.ts"],
+      "@faifoapp/ketjs-view/mirror": ["./packages/ketjs-view/src/mirror.ts"],
+      "@faifoapp/ketjs-view/store": ["./packages/ketjs-view/src/store.ts"],
+      "@faifoapp/ketjs-view/jsx-runtime": ["./packages/ketjs-view/src/jsx-runtime.ts"],
+      "@faifoapp/ketjs-view/jsx-dev-runtime": ["./packages/ketjs-view/src/jsx-dev-runtime.ts"],
+      "@faifoapp/ketjs-view-tools": ["./packages/ketjs-view-tools/src/index.ts"],
+      "@faifoapp/create-view": ["./packages/create-view/src/index.ts"],
+      "@faifoapp/ketjs": ["./packages/ketjs/src/index.ts"],
+      "@faifoapp/ketjs/theme": ["./packages/ketjs/src/theme/index.ts"],
+      "@faifoapp/ketjs/pdf": ["./packages/ketjs/src/pdf/index.ts"],
+      "@faifoapp/ketjs/smtp": ["./packages/ketjs/src/smtp/index.ts"],
+      "@faifoapp/ketjs/testing": ["./packages/ketjs/src/testing.ts"],
+      "@faifoapp/ketjs-postgres": ["./packages/ketjs-postgres/src/index.ts"]
     },
     "jsx": "react-jsx",
-    "jsxImportSource": "@ketvietlab/ketjs-view"
+    "jsxImportSource": "@faifoapp/ketjs-view"
   }
 }

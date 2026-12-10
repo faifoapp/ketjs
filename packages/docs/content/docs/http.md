@@ -14,7 +14,7 @@ Declare reusable routes on the module that owns them:
 
 ```ts
 // File: src/modules/sales/index.ts
-import { defineModule, json } from '@ketvietlab/ketjs'
+import { defineModule, json } from '@faifoapp/ketjs'
 
 export const sales = defineModule({
   name: 'sales',
@@ -83,7 +83,7 @@ and `/_ket/health/ready` for platform liveness and readiness checks.
 
 ```ts
 // File: src/app.ts
-import { defineDeployment, json } from '@ketvietlab/ketjs'
+import { defineDeployment, json } from '@faifoapp/ketjs'
 
 const app = defineDeployment({
   name: 'orders_api',
@@ -110,8 +110,8 @@ the `{ handler, cors }` form of an app route. An HTTP binding can inherit `cors`
 
 ```ts
 // File: examples/catalogue/modules/catalogue-api.ts
-import { httpRoutes, json } from '@ketvietlab/ketjs'
-import type { RouteEntry } from '@ketvietlab/ketjs'
+import { httpRoutes, json } from '@faifoapp/ketjs'
+import type { RouteEntry } from '@faifoapp/ketjs'
 
 const countries: RouteEntry = {
   anonymous: true,
@@ -205,11 +205,11 @@ type it was given and never guesses HTML.
 
 ## Safe HTML
 
-Write TSX with the `ketjs-view` automatic JSX runtime, then return `page` or `fragment` from `@ketvietlab/ketjs`:
+Write TSX with the `ketjs-view` automatic JSX runtime, then return `page` or `fragment` from `@faifoapp/ketjs`:
 
 ```tsx
 // File: src/modules/order/routes.tsx
-import { page } from '@ketvietlab/ketjs'
+import { page } from '@faifoapp/ketjs'
 
 routes: {
   '/orders/{id}': (ctx) => async (url, request, params) => {
@@ -234,7 +234,7 @@ Use `navigablePage()` when one GET route can return either a complete document o
 
 ```tsx
 // File: src/modules/order/routes.tsx
-import { navigablePage } from '@ketvietlab/ketjs'
+import { navigablePage } from '@faifoapp/ketjs'
 
 return navigablePage(request, {
   title: 'Orders',

@@ -23,8 +23,8 @@ the others:
 | KetSuite domain | D25, D26, D34, D45, D49, D51, D52, D56–D65 | A decision about KetSuite modules, kept as history. KetSuite owns and documents those modules; none of it is a KetJS contract. |
 | Accepted, not built | D79 | The contracts are decided and no code exists yet. [Plan: installing modules](/docs/module-installation-plan/) tracks the phases. |
 | Accepted, not built | D80 | The split is decided; `ket check --strict` exists, the rule pack and `ket lint` do not yet. |
-| Accepted, unreleased | D81 | `@ketvietlab/ketjs-view/mirror` is built and first ships in 0.8.0. |
-| Accepted, unreleased | D82 | `@ketvietlab/ketjs-view/store` is built and first ships in 0.8.0. |
+| Accepted, unreleased | D81 | `@faifoapp/ketjs-view/mirror` is built and first ships in 0.8.0. |
+| Accepted, unreleased | D82 | `@faifoapp/ketjs-view/store` is built and first ships in 0.8.0. |
 | Proposed | D83 | Under review; nothing is built. [Plan: calling functions from Mirror](/docs/view-functions-plan/) tracks the phases. |
 
 Numbers identify an entry and are not chronological. D40 and D55 were never recorded.
@@ -75,7 +75,7 @@ riskiest work does not sit on the critical path.
 
 ### D4a — Keep the PostgreSQL dependency in its own adapter package
 
-**Current boundary:** `@ketvietlab/ketjs-postgres` owns the external SQL driver. The core framework uses Node built-ins plus `@ketvietlab/ketjs-view`; standalone `ketjs-view` has no dependencies. Importing the PostgreSQL adapter is an explicit application choice.
+**Current boundary:** `@faifoapp/ketjs-postgres` owns the external SQL driver. The core framework uses Node built-ins plus `@faifoapp/ketjs-view`; standalone `ketjs-view` has no dependencies. Importing the PostgreSQL adapter is an explicit application choice.
 
 **Why:** the adapter contract isolates the driver from the rest of the framework. The dependency audit enforces public package boundaries. The original driver comparison is historical and was not rerun; current installation measurements are in [Benchmarks](/docs/benchmarks/).
 
@@ -107,7 +107,7 @@ tested locally.
 Browser islands follow the same rule. In source development KetJS keeps an esbuild graph per entry
 and serves changed browser bundles through its development asset endpoint. The production island
 build writes ESM under the owning module's asset root.
-The browser build keeps `@ketvietlab/ketjs-view` external and resolves it to the framework copy served at
+The browser build keeps `@faifoapp/ketjs-view` external and resolves it to the framework copy served at
 `/_ket/view/`, so islands share one renderer instead of bundling private copies.
 **Cost:** a compiler is a required development dependency and startup waits for an
 initial build. It remains absent from runtime dependencies.
@@ -781,7 +781,7 @@ ketjs, so a framework that reached for it would be a cycle. An app that wants it
 hands `serve.openStore` in. The dependency audit is what keeps this true rather
 than a comment — it failed this change twice and was right both times, once for
 importing the driver and once for scaffold templates whose *string literals*
-contained `from '@ketvietlab/ketjs'`. The templates are files now, which makes "this is data,
+contained `from '@faifoapp/ketjs'`. The templates are files now, which makes "this is data,
 not code" a shape instead of an exception.
 
 **`install` replaced `autoInstall`, and gained the case that was missing.**
@@ -1109,16 +1109,16 @@ self-reference at build time. This is the argument for writing a vertical rather
 than more framework.
 
 ## D19 — Monorepo, so the fences become shapes
-**Chosen:** four packages — `@ketvietlab/ketjs-view`, `@ketvietlab/ketjs`, `@ketvietlab/ketjs-postgres`, `@ketvietlab/ketsuite` —
+**Chosen:** four packages — `@faifoapp/ketjs-view`, `@faifoapp/ketjs`, `@faifoapp/ketjs-postgres`, `@ketvietlab/ketsuite` —
 in one repository under npm workspaces.
 
 **Each boundary earns its place:**
-- `@ketvietlab/ketjs-view` is browser-safe and depends on nothing, so a client that never
+- `@faifoapp/ketjs-view` is browser-safe and depends on nothing, so a client that never
   touches the server half can install it alone.
-- `@ketvietlab/ketjs-postgres` exists *because of* D4a. The driver is no longer "allowed in one
+- `@faifoapp/ketjs-postgres` exists *because of* D4a. The driver is no longer "allowed in one
   file" — it lives in the one package that declares it, and every other package is
   structurally unable to reach it.
-- `@ketvietlab/ketsuite` may only import `@ketvietlab/ketjs`'s public entry. If the suite needs something
+- `@ketvietlab/ketsuite` may only import `@faifoapp/ketjs`'s public entry. If the suite needs something
   deeper, so does every third-party module, and it should be exported rather than
   smuggled. This is the rule that keeps the framework honest, and it is now checked
   rather than promised.
@@ -1128,7 +1128,7 @@ kernel, while the theme layer imported the view. A single line, and the only thi
 that would have made the two packages mutually dependent. The view layer now carries
 its own errors, which is better layering regardless of packaging.
 
-**Verified by trying to break it:** a suite file importing `@ketvietlab/ketjs/src/kernel/...` is
+**Verified by trying to break it:** a suite file importing `@faifoapp/ketjs/src/kernel/...` is
 rejected; a core file importing `postgres` is rejected.
 
 ## D18 — Module-owned islands and theme browser assets
@@ -1308,7 +1308,7 @@ own, because that is the lego pillar, and Ecto never faces this. Deferred on pur
 until the query shape has run against real data.
 
 ## D10 — Name
-`Ket`, from *kết* — to join. npm `@ketvietlab/ketjs` is free; `ket` is held by a dead 2022
+`Ket`, from *kết* — to join. npm `@faifoapp/ketjs` is free; `ket` is held by a dead 2022
 package. Flagged: `ket` is UK slang for ketamine and bra-ket notation in physics.
 
 ## D42 — Menus are declared in the module, and hidden by permission
@@ -2615,7 +2615,7 @@ source-side rules with regular-expression audits that needed a build, ran late i
 
 **Chosen:** a rule that the syntax of one file decides runs in Biome, which KetJS and its consumers already
 pin for formatting and linting: Biome's own rules first, GritQL plugins for the rest. One configuration
-then serves the editor, the pre-commit hook and CI. `@ketvietlab/ketjs` ships the framework's plugins in
+then serves the editor, the pre-commit hook and CI. `@faifoapp/ketjs` ships the framework's plugins in
 `lint/`; the first is `raw-no-interpolation`, because an interpolated `raw()` body is an injection path
 that escaping cannot reach. A rule that needs the composition runs in `ket lint`, which loads the built
 workspace like every other command, with a Node module-resolution hook that records each import edge.
@@ -2662,7 +2662,7 @@ to bring a data library. A browser runtime that reads an API, whether a client-r
 that loads after hydration, then repeats the same hand-written reader. KetSuite's Flow workspace has 11
 such loading/error signals in one 6,500-line island.
 
-**Chosen:** `@ketvietlab/ketjs-view/mirror`, a subpath of the existing browser-safe package. `createMirror`
+**Chosen:** `@faifoapp/ketjs-view/mirror`, a subpath of the existing browser-safe package. `createMirror`
 holds entries by JSON key. A reading observes one key through signals; readers of a key share one entry
 and one request; the latest load wins; an answer is shown while a background refetch runs. `write()`
 runs a mutation and resolves to an outcome instead of throwing. It sends a stable idempotency key across
@@ -2728,7 +2728,7 @@ Flow workspace writes one shared data signal from 41 places in a 6,500-line isla
 A global store in the Redux style does not fit KetJS. Islands are isolated instances, and an island factory
 also runs during a server render, where module-level state would be shared between requests.
 
-**Chosen:** `@ketvietlab/ketjs-view/store`, a subpath of the browser-safe package.
+**Chosen:** `@faifoapp/ketjs-view/store`, a subpath of the browser-safe package.
 
 - `defineStore(id, setup)` returns a factory that is called once per island instance. It receives
   serializable `input` and services as `deps`.
@@ -2807,9 +2807,9 @@ could stay free of any transport.
 **Proposed:** two pieces that keep that separation. [Plan: calling functions from Mirror](/docs/view-functions-plan/)
 records the contracts and phases.
 
-- **`@ketvietlab/ketjs-view/fn`**, a browser-safe subpath. It turns a function descriptor into a transport
+- **`@faifoapp/ketjs-view/fn`**, a browser-safe subpath. It turns a function descriptor into a transport
   call, a parser built at runtime and the options of `mirror.read()` or `mirror.write()`. It does not depend on
-  `@ketvietlab/ketjs`, and Mirror does not import it.
+  `@faifoapp/ketjs`, and Mirror does not import it.
 - **`ket client`**, which writes descriptors and types for an explicit list of functions from the composed
   manifest, with `--check` for CI.
 

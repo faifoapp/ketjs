@@ -23,8 +23,8 @@ The sections below summarize; they do not replace the documentation. Before you 
 **read in full** every page that the task touches, for the version the consumer runs. Name the pages
 you read in the pull request description. A change whose author cannot name the pages is not ready.
 
-- The version is the `@ketvietlab/ketjs` and `@ketvietlab/ketjs-view` versions installed in the consumer
-  (`node_modules/@ketvietlab/ketjs/package.json`). Do not use an API that only exists in a newer release.
+- The version is the `@faifoapp/ketjs` and `@faifoapp/ketjs-view` versions installed in the consumer
+  (`node_modules/@faifoapp/ketjs/package.json`). Do not use an API that only exists in a newer release.
 - The npm packages ship `dist` only, not the documentation. Read each release's pages from this
   repository at the release tag, cloning it if the consumer machine has no checkout:
 
@@ -66,7 +66,7 @@ you read in the pull request description. A change whose author cannot name the 
 | Working on KetJS itself, not a consumer | `contributing.md`, `releasing.md`, `module-installation-plan.md` |
 
 Use `support-policy.md` to check versioning and deprecations, supported Node.js and PostgreSQL versions,
-and the platform matrix. Follow [`SECURITY.md`](https://github.com/ketvietlab/ketjs/security/policy) for
+and the platform matrix. Follow [`SECURITY.md`](https://github.com/faifoapp/ketjs/security/policy) for
 private vulnerability reporting.
 
 For a scaffolded app's `npm run dev`, use the **Development islands** contract in
@@ -213,7 +213,7 @@ For a domain refusal that is not a conflict (a rule says no), write it one way:
   identity.
 - Keep the input small: store payloads in models or storage, and enqueue references.
 - Declare every data, enqueue, storage and transport effect. Check the abort signal during long work.
-- Configure built-in SMTP with `smtpTransport()` from `@ketvietlab/ketjs/smtp` in `serve.openTransport`.
+- Configure built-in SMTP with `smtpTransport()` from `@faifoapp/ketjs/smtp` in `serve.openTransport`.
   Keep credentials in deployment secrets and plan for duplicate delivery on retry. See the SMTP section
   of `integrations.md` for TLS, authentication, and receipt behavior.
 - `uniqueKey` coalesces **active** jobs with the same name and key in the same company. A job that
@@ -235,7 +235,7 @@ For a worker-only OpenTelemetry attachment, load this code after starting your a
 // File: src/telemetry/worker.ts
 import { tracingChannel } from 'node:diagnostics_channel'
 import { ROOT_CONTEXT, SpanStatusCode, propagation, trace, type Span } from '@opentelemetry/api'
-import type { TraceEnd, TraceError, TraceSpan } from '@ketvietlab/ketjs'
+import type { TraceEnd, TraceError, TraceSpan } from '@faifoapp/ketjs'
 
 const tracer = trace.getTracer('ketjs')
 const spans = new WeakMap<TraceSpan, Span>()

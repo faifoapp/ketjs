@@ -1,5 +1,5 @@
 import { frameworkVersion } from './release.ts'
-import { trustedMarkup } from '@ketvietlab/ketjs-view'
+import { trustedMarkup } from '@faifoapp/ketjs-view'
 import { LinkButton } from '@ketvietlab/design-system'
 import type { ContentPage, DocNavItem } from './model.ts'
 import { BenchmarkCharts, type BenchmarkReport } from './benchmark-charts.tsx'
@@ -68,7 +68,7 @@ export function DocLayout({ page, content }: { page: ContentPage; content: DocNa
           <Prose page={page} />
           <div class="article-end">
             <a
-              href={`https://github.com/ketvietlab/ketjs/blob/integration/packages/docs/content/docs/${page.slug}.md`}
+              href={`https://github.com/faifoapp/ketjs/blob/integration/packages/docs/content/docs/${page.slug}.md`}
             >
               View source on GitHub ↗
             </a>
