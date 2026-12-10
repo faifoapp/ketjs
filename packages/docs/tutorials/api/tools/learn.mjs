@@ -50,7 +50,10 @@ try {
         ' preview\n\nCommands:\n  doctor                 Check Node, SQLite and local dependencies\n  list                   List lessons and their execution environment\n  lesson <slug>          Read a bundled lesson\n  check <api|isolation|jobs>  Build and run one behavioral checkpoint\n  status                 Show checkpoint results and detect changed source\n  serve                  Start the local development API at 127.0.0.1:3711\n  worker                 Run the learning queue against the same lab database\n\nRun with: npm run learn -- <command>\nLessons without an automated checkpoint have a manual acceptance checklist.\nThe dev identity is for local learning; this lab is not a production auth setup.',
     )
   } else if (command === 'doctor') {
-    const [major, minor] = process.versions.node.split('.').map(Number)
+    // The package's engine range does not opt in to prerelease Node.js builds.
+    const version = /^(\d+)\.(\d+)\.\d+(?:\+[0-9A-Za-z.-]+)?$/.exec(process.versions.node)
+    const major = Number(version?.[1])
+    const minor = Number(version?.[2])
     const supported24 = major === 24 && minor >= 24
     const supported26OrLater = major > 26 || (major === 26 && minor >= 15)
     if (!supported24 && !supported26OrLater)

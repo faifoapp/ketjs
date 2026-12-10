@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import test from 'node:test'
+import { pathToFileURL } from 'node:url'
 import { assess, NODE_ENGINES, parseRange, parseVersion, readEngines } from './node-security.mjs'
 
 /** @param {string} version @param {string} date @param {boolean} [security] */
@@ -173,4 +177,56 @@ test('the repository pin and manifest ranges pass the December security gate', (
     strictEngines: true,
   })
   assert.deepEqual(report.errors, [])
+})
+
+test('learning doctor rejects prereleases and accepts the exact stable floors', async (t) => {
+  const source = new URL('../packages/docs/tutorials/api/', import.meta.url)
+  const lab = mkdtempSync(join(tmpdir(), 'ket-learn-node-floor-'))
+  t.after(() => rmSync(lab, { recursive: true, force: true }))
+  mkdirSync(join(lab, 'tools'))
+  for (const file of ['package.json', 'course.json', 'tools/learn.mjs'])
+    copyFileSync(new URL(file, source), join(lab, file))
+  const manifest = JSON.parse(readFileSync(join(lab, 'package.json'), 'utf8'))
+  const framework = Object.keys(manifest.dependencies).find((name) => name.endsWith('/ketjs'))
+  assert.ok(framework)
+  // Doctor checks that these files exist. It does not load them for its SQLite probe.
+  for (const file of [`node_modules/${framework}/dist/cli.js`, 'node_modules/typescript/bin/tsc']) {
+    const path = join(lab, file)
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, '')
+  }
+
+  for (const [version, expected] of /** @type {const} */ ([
+    ['24.24.0-rc.1', 1],
+    ['24.24.0', 0],
+    ['26.15.0-rc.1', 1],
+    ['26.15.0', 0],
+  ])) {
+    await t.test(version, () => {
+      const result = spawnSync(
+        process.execPath,
+        [
+          '--input-type=module',
+          '--eval',
+          `
+            const [version, cli] = process.argv.slice(1)
+            Object.defineProperty(process.versions, 'node', { value: version })
+            process.argv.splice(1, 2, cli, 'doctor')
+            await import(cli)
+          `,
+          version,
+          pathToFileURL(join(lab, 'tools/learn.mjs')).href,
+        ],
+        { encoding: 'utf8' },
+      )
+      assert.ifError(result.error)
+      assert.equal(result.status, expected, result.stdout + result.stderr)
+      if (expected === 0) assert.ok(result.stdout.includes(`Ready: Node ${version}, native SQLite`))
+      else
+        assert.match(
+          result.stderr,
+          /Node\.js 24\.24\.0 or later on 24\.x, or 26\.15\.0 or later, is required/,
+        )
+    })
+  }
 })
