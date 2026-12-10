@@ -19,6 +19,8 @@ Use [npm](https://www.npmjs.com/package/@ketvietlab/ketjs) and the [{{VERSION}} 
 
 This release candidate coordinates all five KetJS packages. Pin every KetJS package you use to the same exact candidate version. The stable npm tag stays at the latest stable release. See [Changes in 1.0](/docs/upgrading/#changes-in-1-0) for the migration checklist.
 
+- **Node.js security floor.** Use [Node.js 24.24.0](https://nodejs.org/en/blog/release/v24.24.0) or later on 24.x, or [26.15.0](https://nodejs.org/en/blog/release/v26.15.0) or later. Both scaffolds declare this floor, and the `ket new` container template uses Node.js 26.15.0.
+
 - **Composition and public API.** Undeclared cross-module read and write effects fail composition. Declare required modules in `depends` and soft integrations in `optional`. Composition warnings now cover only token conflicts. Remove `registerFunctions`, `registerJobs` and `_resetIdempotency`, and use `ParsedType` in place of `TypeParse`. Check the public API documentation for exports marked experimental.
 - **Deployment and HTTP.** `ket serve` binds to loopback by default. Containers that accept external traffic must set `HOST=0.0.0.0`. Review framing, HSTS, CSP nonces, cache behavior and opt-in CORS. Switch platform probes to `/_ket/health/live` or `/_ket/health/ready`, and use CLI commands for workspace diagnostics in production.
 - **Datastores and observability.** Rehearse the persisted-format upgrade in staging. Preserve session signing secrets and tenant bindings. Review the nullable queue `traceparent` column before deploying HTTP and worker roles together. KetJS also reuses committed queue and idempotency schema setup on SQLite and PostgreSQL.

@@ -127,7 +127,7 @@ clients live in the KetSuite source and consume KetJS from npm.
 
 ## Get started
 
-Requires **Node.js 24.22.3 or later on 24.x, or 26.13.1 or later**, and npm.
+Requires **Node.js 24.24.0 or later on 24.x, or 26.15.0 or later**, and npm.
 
 See the [support policy](https://ketjs.dev/docs/support-policy/) for version and platform support and
 [SECURITY.md](SECURITY.md) for private vulnerability reporting.

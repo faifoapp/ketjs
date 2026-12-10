@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { assess, NODE_ENGINES, parseRange, parseVersion, readEngines } from './node-security.mjs'
 
@@ -37,6 +38,14 @@ const schedule = {
 }
 const today = '2026-11-11'
 const engines = { 'package.json': '>=24.0.0' }
+const decemberIndex = [
+  release('v26.15.0', '2026-12-07', true),
+  release('v26.14.0', '2026-11-30'),
+  release('v24.24.0', '2026-12-07', true),
+  release('v24.23.0', '2026-11-30'),
+  ...index,
+]
+const decemberToday = '2026-12-10'
 
 test('a pinned version older than its line latest security release fails', () => {
   const report = assess({ index, schedule, nvmrc: '26.13.0\n', engines, today })
@@ -116,11 +125,11 @@ test('ranges follow npm semantics for the supported comparators', () => {
     parseRange(range)(/** @type {[number, number, number]} */ (parseVersion(version)))
   assert.equal(admits('>=24.0.0', '26.1.0'), true)
   assert.equal(admits('>=24.0.0', '22.9.0'), false)
-  assert.equal(admits(NODE_ENGINES, '24.22.2'), false)
-  assert.equal(admits(NODE_ENGINES, '24.22.3'), true)
+  assert.equal(admits(NODE_ENGINES, '24.23.0'), false)
+  assert.equal(admits(NODE_ENGINES, '24.24.0'), true)
   assert.equal(admits(NODE_ENGINES, '25.9.0'), false)
-  assert.equal(admits(NODE_ENGINES, '26.13.0'), false)
-  assert.equal(admits(NODE_ENGINES, '26.13.1'), true)
+  assert.equal(admits(NODE_ENGINES, '26.14.0'), false)
+  assert.equal(admits(NODE_ENGINES, '26.15.0'), true)
   assert.equal(admits('>=24.22.1 <25', '24.30.0'), true)
   assert.equal(admits('>=24.22.1 <25', '25.0.0'), false)
   assert.equal(admits('~24.22.1', '24.23.0'), false)
@@ -129,8 +138,24 @@ test('ranges follow npm semantics for the supported comparators', () => {
   assert.equal(admits('24.22', '24.23.0'), false)
 })
 
-test('every manifest declares NODE_ENGINES, and it passes the strict check on this data', () => {
-  const declared = readEngines(new URL('../', import.meta.url).href)
+test('the previous pin and engines range fail the December security gate', () => {
+  const report = assess({
+    index: decemberIndex,
+    schedule,
+    nvmrc: '26.13.1',
+    engines: { 'package.json': '^24.22.3 || >=26.13.1' },
+    today: decemberToday,
+    strictEngines: true,
+  })
+  assert.equal(report.errors.length, 3)
+  assert.match(report.errors[0], /26\.13\.1 lacks security release\(s\) 26\.15\.0/)
+  assert.match(report.errors[1], /admits 24\.22\.3.*latest is 24\.24\.0/)
+  assert.match(report.errors[2], /admits 26\.13\.1.*latest is 26\.15\.0/)
+})
+
+test('the repository pin and manifest ranges pass the December security gate', () => {
+  const root = new URL('../', import.meta.url)
+  const declared = readEngines(root.href)
   for (const manifest of [
     'packages/docs/tutorials/api/package.json',
     'packages/docs/tutorials/view/package.json',
@@ -140,11 +165,11 @@ test('every manifest declares NODE_ENGINES, and it passes the strict check on th
     assert.equal(declared[manifest], NODE_ENGINES, manifest)
   for (const [manifest, range] of Object.entries(declared)) assert.equal(range, NODE_ENGINES, manifest)
   const report = assess({
-    index,
+    index: decemberIndex,
     schedule,
-    nvmrc: '26.13.1',
-    engines: { 'package.json': NODE_ENGINES },
-    today,
+    nvmrc: readFileSync(new URL('.nvmrc', root), 'utf8'),
+    engines: declared,
+    today: decemberToday,
     strictEngines: true,
   })
   assert.deepEqual(report.errors, [])
