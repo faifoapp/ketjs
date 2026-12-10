@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const frameworkVersion = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).dependencies[
-  '@ketvietlab/ketjs'
+  '@faifoapp/ketjs'
 ]
 const course = JSON.parse(readFileSync(join(root, 'course.json'), 'utf8'))
 const checkpoints = {
@@ -27,7 +27,7 @@ const run = (args, env = {}) => {
   if (child.status !== 0) process.exit(child.status ?? 1)
 }
 const build = () => run(['node_modules/typescript/bin/tsc', '-p', 'tsconfig.json'])
-const ket = 'node_modules/@ketvietlab/ketjs/dist/cli.js'
+const ket = 'node_modules/@faifoapp/ketjs/dist/cli.js'
 const fingerprint = () => {
   const digest = createHash('sha256')
   for (const path of [
@@ -45,7 +45,7 @@ const fingerprint = () => {
 try {
   if (command === 'help') {
     console.log(
-      'KetJS learning lab · ' +
+      'ketjs learning lab · ' +
         frameworkVersion +
         ' preview\n\nCommands:\n  doctor                 Check Node, SQLite and local dependencies\n  list                   List lessons and their execution environment\n  lesson <slug>          Read a bundled lesson\n  check <api|isolation|jobs>  Build and run one behavioral checkpoint\n  status                 Show checkpoint results and detect changed source\n  serve                  Start the local development API at 127.0.0.1:3711\n  worker                 Run the learning queue against the same lab database\n\nRun with: npm run learn -- <command>\nLessons without an automated checkpoint have a manual acceptance checklist.\nThe dev identity is for local learning; this lab is not a production auth setup.',
     )
@@ -68,7 +68,7 @@ try {
       db.close()
     }
     console.log(
-      `Ready: Node ${process.versions.node}, native SQLite, local KetJS dependencies.\nProject: ${root}`,
+      `Ready: Node ${process.versions.node}, native SQLite, local ketjs dependencies.\nProject: ${root}`,
     )
   } else if (command === 'list') {
     for (const lesson of course)

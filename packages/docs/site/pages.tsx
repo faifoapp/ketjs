@@ -1,7 +1,7 @@
 import { frameworkVersion } from './release.ts'
-import { trustedMarkup } from '@ketvietlab/ketjs-view'
-import { definePage, island } from '@ketvietlab/ketjs-view-tools'
-import { ActionGroup, Badge, Button, ContentCard, Icon, LinkButton, Text } from '@ketvietlab/design-system'
+import { trustedMarkup } from '@faifoapp/ketjs-view'
+import { definePage, island } from '@faifoapp/ketjs-view-tools'
+import { ActionGroup, Badge, Button, ContentCard, Icon, LinkButton, Text } from 'faifo-design'
 import controls from './controls.tsx'
 import documentation from './documentation.tsx'
 import learn from './learn.tsx'
@@ -18,27 +18,26 @@ const Footer = () => (
     <div class="footer-brand">
       <a class="brand" href="/">
         <BrandMark />
-        <Text variant="headingLg">KetJS</Text>
-        <Badge label="Preview" tone="neutral" />
+        <Text variant="headingLg">ketjs</Text>
       </a>
-      <p>A framework that fits together.</p>
+      <p>One framework for your entire stack.</p>
       <p class="metadata">MIT licensed. Built with ketjs-view.</p>
       <p class="metadata">
-        Preview for evaluation. APIs may change before 1.0; not ready for production workloads.
+        APIs may change before 1.0. This release is intended for evaluation, not production workloads.
       </p>
     </div>
     <nav aria-label="Resources">
       <strong>Resources</strong>
       <a href="/docs/">Documentation</a>
       <a href="/spec/">Spec API reference</a>
-      <a href="/learn/">Learn KetJS</a>
+      <a href="/learn/">Learn ketjs</a>
       <a href="/playground/">Playground</a>
     </nav>
     <nav aria-label="Project">
       <strong>Project</strong>
       <a href="/blog/">Blog</a>
-      <a href="https://github.com/ketvietlab/ketjs">GitHub</a>
-      <a href="https://github.com/ketvietlab/ketjs/releases">Releases</a>
+      <a href="https://github.com/faifoapp/ketjs">GitHub</a>
+      <a href="https://github.com/faifoapp/ketjs/releases">Releases</a>
     </nav>
     <div class="footer-note">
       Explicit contracts.
@@ -159,9 +158,9 @@ function Home({ page, content }: { page: ContentPage; content: ContentPage[] }) 
           </div>
           <p class="hero-meta">
             Node.js 24.24.0+ or 26.15.0+ <span>·</span> MIT licensed <span>·</span>{' '}
-            <Badge label={`${frameworkVersion} preview`} tone="info" />
+            <Badge label={frameworkVersion} tone="info" />
           </p>
-          <p class="metadata">Preview for evaluation. APIs may change before 1.0.</p>
+          <p class="metadata">APIs may change before 1.0.</p>
         </div>
         <div class="hero-foundation">
           <span>One deployment</span>
@@ -200,7 +199,7 @@ function Home({ page, content }: { page: ContentPage; content: ContentPage[] }) 
             Your modules.
             <br />A complete application.
           </h2>
-          <p>A deployment selects the modules. KetJS checks their contracts and composes the runtime.</p>
+          <p>A deployment selects the modules. ketjs checks their contracts and composes the runtime.</p>
         </div>
         <div
           class="architecture-map"
@@ -229,7 +228,7 @@ function Home({ page, content }: { page: ContentPage; content: ContentPage[] }) 
       </section>
       <section class="marketing-section choice-section">
         <div class="section-intro">
-          <p class="eyebrow">WHY CHOOSE KETJS?</p>
+          <p class="eyebrow">WHY CHOOSE ketjs?</p>
           <h2>{data.choiceTitle}</h2>
           <p>{data.choiceIntro}</p>
         </div>
@@ -265,7 +264,7 @@ function Home({ page, content }: { page: ContentPage; content: ContentPage[] }) 
             <br />
             Room to compose.
           </h2>
-          <p>A fullstack application or a static site. Both start with the public KetJS contracts.</p>
+          <p>A fullstack application or a static site. Both start with the public ketjs contracts.</p>
         </div>
         <div class="starter-grid">
           {content
@@ -287,11 +286,11 @@ function Home({ page, content }: { page: ContentPage; content: ContentPage[] }) 
         <p>Start with SQLite. Ship the modules you need. Keep the boundaries explicit.</p>
         <LinkButton
           href="/docs/quick-start/"
-          label="Build with KetJS"
+          label="Build with ketjs"
           variant="primary"
           icon="chevron-right"
         />
-        <p class="metadata">KetJS {frameworkVersion} is preview software. APIs may change before 1.0.</p>
+        <p class="metadata">APIs may change before 1.0.</p>
       </section>
     </main>
   )
@@ -322,7 +321,7 @@ function Collection({ page, content }: { page: ContentPage; content: ContentPage
                 title={child.title}
                 summary={child.description}
                 href={child.route}
-                eyebrow={child.date ?? (page.kind === 'examples' ? 'Runnable example' : 'KetJS')}
+                eyebrow={child.date ?? (page.kind === 'examples' ? 'Runnable example' : 'ketjs')}
               />
             ))}
           </div>
@@ -363,7 +362,7 @@ function Search({ content }: { content: ContentPage[] }) {
     <main id="main-content" class="editorial-main search-page">
       <header class="editorial-header">
         <p class="eyebrow">FIND YOUR WAY</p>
-        <h1>Search KetJS</h1>
+        <h1>Search ketjs</h1>
         <p>Browse guides and examples, or use the search button to find a topic.</p>
       </header>
       <div class="search-directory">
@@ -391,7 +390,7 @@ export function createPage(route: string, content: ContentPage[]) {
           route,
           title: 'ketjs-view playground',
           description:
-            'Edit and run KetJS TSX examples in your browser. Practice signals, keyed lists, shared form validation and pure views with the real ketjs-view runtime.',
+            'Edit and run ketjs TSX examples in your browser. Practice signals, keyed lists, shared form validation and pure views with the real ketjs-view runtime.',
           group: '',
           order: 0,
           date: null,
@@ -405,7 +404,7 @@ export function createPage(route: string, content: ContentPage[]) {
     path: route,
     head: pageHead(route, page),
     view: () => (
-      <div data-kv-design-system="" class="site">
+      <div data-faifo-design="" class="site">
         <a class="skip-link" href="#main-content">
           Skip to content
         </a>

@@ -1,14 +1,14 @@
 ---
-title: How to evaluate a preview framework without betting your product on it
-description: A practical KetJS evaluation plan covering a complete workflow, failure tests, deployment boundaries, reproducible upgrades and useful project feedback.
+title: How to evaluate a pre-1.0 framework without betting your product on it
+description: A practical ketjs evaluation plan covering a complete workflow, failure tests, deployment boundaries, reproducible upgrades and useful project feedback.
 category: Project
-author: KetJS team
+author: ketjs team
 date: "2026-10-06"
 order: 8
 ---
 Trying a framework should answer a concrete engineering question. A successful counter demo establishes that interaction works; it does not establish that your team can maintain an application with permissions, database migrations and background jobs.
 
-This guide was written during the KetJS 0.2.0 preview. The same evaluation process applies to the 1.0 release candidate. For the current package version and changes that affect an existing application, use the [release notes](/docs/release-notes/) and [upgrade guide](/docs/upgrading/).
+This guide was written during the ketjs 0.2.0 release cycle. The same evaluation process applies to the 1.0 release candidate. For the current package version and changes that affect an existing application, use the [release notes](/docs/release-notes/) and [upgrade guide](/docs/upgrading/).
 
 The objective is to discover whether the framework's boundaries fit your application and to produce specific evidence where they do not.
 
@@ -24,7 +24,7 @@ Define acceptance criteria before writing code. For example: company A cannot re
 
 The [playground](/playground/) is a place to edit TSX and observe signals, DOM updates and form interaction with the real ketjs-view runtime. It helps make a dependency or rendering concept visible without requiring a server setup.
 
-It is not a hosted KetJS backend with a production database. Server, database and job exercises belong in a local Node project, where the runtime and operational behavior can be inspected directly. The [learning path](/learn/) separates those environments and provides local tutorial projects for the backend work.
+It is not a hosted ketjs backend with a production database. Server, database and job exercises belong in a local Node project, where the runtime and operational behavior can be inspected directly. The [learning path](/learn/) separates those environments and provides local tutorial projects for the backend work.
 
 This distinction prevents a convenient demo from quietly teaching a different execution model. When learning a transaction, use a database transaction. When learning browser cleanup, remove the actual island. A mock may explain a shape, but it should not be mistaken for the behavior under evaluation.
 

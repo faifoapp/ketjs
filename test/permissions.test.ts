@@ -9,8 +9,8 @@ import {
   formatInventory,
   permissionInventory,
   from,
-} from '@ketvietlab/ketjs'
-import type { Ctx } from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
+import type { Ctx } from '@faifoapp/ketjs'
 
 /**
  * The question this answers: "the user needs orders but must not have products".

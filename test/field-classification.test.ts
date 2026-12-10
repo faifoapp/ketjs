@@ -12,7 +12,7 @@ import {
   schemaFromManifest,
   sqliteAdapter,
   type Manifest,
-} from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
 
 const plain = defineModule({
   name: 'plain',

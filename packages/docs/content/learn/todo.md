@@ -17,7 +17,7 @@ The local reference project adds this island in `src/islands/todo.tsx`:
 
 ```tsx
 // File: learn-view/src/islands/todo.tsx
-import { signal, each } from '@ketvietlab/ketjs-view'
+import { signal, each } from '@faifoapp/ketjs-view'
 
 export default function Todo(_props: Record<string, unknown>) {
   const tasks = signal([{ id: 1, title: 'Learn signals', done: false }])
@@ -56,7 +56,7 @@ Register `todo: 'src/islands/todo.tsx'` in the config's `islands` map. Then crea
 
 ```tsx
 // File: learn-view/src/pages/todo.tsx
-import { definePage, island } from '@ketvietlab/ketjs-view-tools'
+import { definePage, island } from '@faifoapp/ketjs-view-tools'
 import todo from '../islands/todo.tsx'
 export default definePage({
  head: { title: 'Todo lab | learn-view', description: 'Add and complete tasks with signals and keyed lists.', lang: 'en' },

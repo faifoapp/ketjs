@@ -1,5 +1,5 @@
 {
-  "name": "@ketvietlab/create-view",
+  "name": "@faifoapp/create-view",
   "version": "1.0.0-rc.2",
   "description": "Create a static HTML project powered by ketjs-view.",
   "type": "module",
@@ -11,12 +11,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ketvietlab/ketjs.git",
+    "url": "git+https://github.com/faifoapp/ketjs.git",
     "directory": "packages/create-view"
   },
-  "homepage": "https://github.com/ketvietlab/ketjs#readme",
+  "homepage": "https://github.com/faifoapp/ketjs#readme",
   "bugs": {
-    "url": "https://github.com/ketvietlab/ketjs/issues"
+    "url": "https://github.com/faifoapp/ketjs/issues"
   },
   "keywords": [
     "create",

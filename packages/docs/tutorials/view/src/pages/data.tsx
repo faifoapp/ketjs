@@ -1,4 +1,4 @@
-import { definePage, island } from '@ketvietlab/ketjs-view-tools'
+import { definePage, island } from '@faifoapp/ketjs-view-tools'
 import taskSearch from '../islands/task-search.tsx'
 
 export default definePage({

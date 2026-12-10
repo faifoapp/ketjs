@@ -20,8 +20,8 @@ import {
   traceOf,
   type LogDriver,
   type LogRecord,
-} from '@ketvietlab/ketjs'
-import { createTestDeployment } from '@ketvietlab/ketjs/testing'
+} from '@faifoapp/ketjs'
+import { createTestDeployment } from '@faifoapp/ketjs/testing'
 
 const record = (over: Partial<LogRecord> = {}): LogRecord => ({
   at: '2026-09-04T00:00:00.000Z',

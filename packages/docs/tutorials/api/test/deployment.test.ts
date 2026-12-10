@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createTestDeployment } from '@ketvietlab/ketjs/testing'
+import { createTestDeployment } from '@faifoapp/ketjs/testing'
 import { deployment } from '../ket.workspace.ts'
 
 test('learn_api: real HTTP CRUD, validation and method contracts', async () => {
@@ -9,11 +9,11 @@ test('learn_api: real HTTP CRUD, validation and method contracts', async () => {
     const created = await e2e.client.request('/api/todos', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: '  Learn KetJS  ' }),
+      body: JSON.stringify({ title: '  Learn ketjs  ' }),
     })
     assert.equal(created.status, 201)
     const todo = (await created.json()) as { id: string; title: string; done: boolean }
-    assert.equal(todo.title, 'Learn KetJS')
+    assert.equal(todo.title, 'Learn ketjs')
     assert.equal(todo.done, false)
     const listed = await e2e.client.request('/api/todos')
     assert.deepEqual(await listed.json(), [todo])

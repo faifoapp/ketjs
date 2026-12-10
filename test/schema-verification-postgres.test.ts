@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
-import { compose, defineModule, migrateOne, verifyPhysicalSchema } from '@ketvietlab/ketjs'
-import type { Adapter, IndexDef } from '@ketvietlab/ketjs'
-import { postgresAdapter } from '@ketvietlab/ketjs-postgres'
+import { compose, defineModule, migrateOne, verifyPhysicalSchema } from '@faifoapp/ketjs'
+import type { Adapter, IndexDef } from '@faifoapp/ketjs'
+import { postgresAdapter } from '@faifoapp/ketjs-postgres'
 import { adminUrl, live } from './postgres-live.ts'
 
 // `schema_verify_count_conversion_revision__<index>`: past 63 bytes for both names

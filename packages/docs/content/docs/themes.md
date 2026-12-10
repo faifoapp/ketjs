@@ -1,6 +1,6 @@
 ---
 title: Themes and KTL
-description: Build KetJS themes with KTL templates, browser JavaScript, styles, tokens, regions, joints, sections, and islands.
+description: Build ketjs themes with KTL templates, browser JavaScript, styles, tokens, regions, joints, sections, and islands.
 group: ketjs-view and KTL
 order: 7
 ---
@@ -19,8 +19,8 @@ isolation.
 
 ```ts
 // File: src/themes/paper/index.ts
-import { defineTheme } from '@ketvietlab/ketjs'
-import { loadTemplates } from '@ketvietlab/ketjs/theme'
+import { defineTheme } from '@faifoapp/ketjs'
+import { loadTemplates } from '@faifoapp/ketjs/theme'
 
 export const paper = defineTheme({
   name: 'theme_paper',
@@ -329,7 +329,7 @@ library, with `serve.cascadeLayers`:
 
 ```ts
 // File: src/deployment.ts
-import { defineDeployment, LAYER_ORDER } from '@ketvietlab/ketjs'
+import { defineDeployment, LAYER_ORDER } from '@faifoapp/ketjs'
 
 export default defineDeployment({
   name: 'shop',
@@ -375,7 +375,7 @@ whatever its specificity. Write application CSS with that in mind:
   in every tier, and it overrides the values the library switches for dark mode or other states.
   Map in one direction: the library's variables from the theme's tokens, as shown below.
 
-KetJS does not check for that collision. It would have to read the library's CSS to learn which
+ketjs does not check for that collision. It would have to read the library's CSS to learn which
 variables the library sets, and a stylesheet can define them under any selector, media query or
 state.
 
@@ -387,7 +387,7 @@ stylesheet into a named layer instead of linking it:
 
 ```ts
 // File: modules/storefront/module.ts
-import { defineModule } from '@ketvietlab/ketjs'
+import { defineModule } from '@faifoapp/ketjs'
 
 export default defineModule({
   name: 'storefront',
@@ -417,7 +417,7 @@ Three things change with the import:
 
 ### Theming another design system
 
-Theme tokens become `--ket-*` custom properties and nothing else. KetJS does not write them into
+Theme tokens become `--ket-*` custom properties and nothing else. ketjs does not write them into
 another library's variables, such as `--md-sys-color-primary`, `--p-color-bg` or `--cds-interactive`.
 To theme such a library, the deployment maps its variables to tokens in a layer above the library's:
 

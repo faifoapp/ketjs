@@ -1,5 +1,5 @@
 // File: packages/docs/ket-view.config.ts
-import { defineConfig } from '@ketvietlab/ketjs-view-tools'
+import { defineConfig } from '@faifoapp/ketjs-view-tools'
 
 export default defineConfig({
   pages: 'pages',

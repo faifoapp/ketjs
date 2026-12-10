@@ -1,6 +1,6 @@
 import { performance } from 'node:perf_hooks'
-import { tableNameFor, type Adapter, type Row } from '@ketvietlab/ketjs'
-import type { TestDeployment } from '@ketvietlab/ketjs/testing'
+import { tableNameFor, type Adapter, type Row } from '@faifoapp/ketjs'
+import type { TestDeployment } from '@faifoapp/ketjs/testing'
 
 export const SSR_NAVIGATION_PARTNER_COUNTS = [10_000, 100_000] as const
 

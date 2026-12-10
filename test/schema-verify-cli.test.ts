@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { test } from 'node:test'
-import { compose, defineModule, migrateOne, schemaFromManifest, sqliteAdapter } from '@ketvietlab/ketjs'
+import { compose, defineModule, migrateOne, schemaFromManifest, sqliteAdapter } from '@faifoapp/ketjs'
 
 const cli = fileURLToPath(new URL('../packages/ketjs/src/cli.js', import.meta.url))
 

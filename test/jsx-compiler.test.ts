@@ -5,16 +5,16 @@ import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { transform } from 'esbuild'
-import { scaffoldView } from '@ketvietlab/create-view'
+import { scaffoldView } from '@faifoapp/create-view'
 import {
   HydrationMismatch,
   domHost,
   mountHydrated,
   renderToStaticString,
   renderToString,
-} from '@ketvietlab/ketjs-view'
-import type { HostNode, Signal, TemplateResult } from '@ketvietlab/ketjs-view'
-import { buildProject, transformKetJsx } from '@ketvietlab/ketjs-view-tools'
+} from '@faifoapp/ketjs-view'
+import type { HostNode, Signal, TemplateResult } from '@faifoapp/ketjs-view'
+import { buildProject, transformKetJsx } from '@faifoapp/ketjs-view-tools'
 import { document, parseFragment } from './helpers/dom.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -23,7 +23,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 // runtime: entities, JSX whitespace, spread, style objects, refs-free components,
 // fragments, nested lists, svg, and characters a template literal treats specially.
 const FIXTURES = `
-import { signal } from '@ketvietlab/ketjs-view'
+import { signal } from '@faifoapp/ketjs-view'
 type P = { id: number; name: string; qty: number }
 export const products = (n: number): P[] =>
   Array.from({ length: n }, (_, id) => ({ id, name: \`Product \${id} <&>\`, qty: id + 1 }))
@@ -113,7 +113,7 @@ async function load(): Promise<{ runtime: Fixtures; compiled: Fixtures; code: st
   const runtime = await transform(FIXTURES, {
     loader: 'tsx',
     jsx: 'automatic',
-    jsxImportSource: '@ketvietlab/ketjs-view',
+    jsxImportSource: '@faifoapp/ketjs-view',
     format: 'esm',
   })
   const compiled = await transformKetJsx(FIXTURES)
@@ -216,7 +216,7 @@ test('view tools: compileJsx renders TSX pages to the same static markup', async
     symlinkSync(join(ROOT, 'node_modules'), join(dir, 'node_modules'), 'dir')
     writeFileSync(
       join(dir, 'src/pages/catalog.tsx'),
-      `import { definePage } from '@ketvietlab/ketjs-view-tools'
+      `import { definePage } from '@faifoapp/ketjs-view-tools'
 const items = ['Tea & cake', 'Coffee']
 export default definePage({
   head: { title: 'Catalog' },
@@ -231,13 +231,13 @@ export default definePage({
     )
     writeFileSync(
       join(dir, 'src/islands/note.tsx'),
-      `import type { IslandFactory } from '@ketvietlab/ketjs-view'
+      `import type { IslandFactory } from '@faifoapp/ketjs-view'
 const note: IslandFactory<{ text: string }> = (props) => () => <p class="note">{props.text}</p>
 export default note
 `,
     )
     const config = (compileJsx: boolean) =>
-      `import { defineConfig } from '@ketvietlab/ketjs-view-tools'
+      `import { defineConfig } from '@faifoapp/ketjs-view-tools'
 export default defineConfig({
   styles: ['src/styles/main.css'],
   islands: { counter: 'src/islands/counter.tsx', note: 'src/islands/note.tsx' },

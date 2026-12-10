@@ -10,15 +10,15 @@ Install the adapter and its optional peer driver:
 
 ```bash
 # Run from: /path/to/app
-npm install @ketvietlab/ketjs-postgres postgres
+npm install @faifoapp/ketjs-postgres postgres
 ```
 
 ```ts
 // File: src/database.ts
-import { postgresAdapter } from '@ketvietlab/ketjs-postgres'
+import { postgresAdapter } from '@faifoapp/ketjs-postgres'
 ```
 
-The core `@ketvietlab/ketjs` package remains independent of database drivers; this package is the explicit
+The core `@faifoapp/ketjs` package remains independent of database drivers; this package is the explicit
 PostgreSQL boundary.
 
 PostgreSQL 17 is supported and tested against a live server in the framework verification gate. See the
@@ -28,4 +28,4 @@ Queue and idempotency schema setup uses a transaction-scoped advisory lock to se
 first use across replicas. Once the setup commits, subsequent transactions on the same
 pool skip the lock and schema introspection.
 
-Documentation and source: [github.com/ketvietlab/ketjs](https://github.com/ketvietlab/ketjs)
+Documentation and source: [github.com/faifoapp/ketjs](https://github.com/faifoapp/ketjs)

@@ -14,9 +14,9 @@ import {
   schemaFromManifest,
   sqliteAdapter,
   validationIssue,
-} from '@ketvietlab/ketjs'
-import type { Adapter, FormOutcome } from '@ketvietlab/ketjs'
-import { postgresAdapter } from '@ketvietlab/ketjs-postgres'
+} from '@faifoapp/ketjs'
+import type { Adapter, FormOutcome } from '@faifoapp/ketjs'
+import { postgresAdapter } from '@faifoapp/ketjs-postgres'
 import { adminUrl, live } from './postgres-live.ts'
 import {
   bootDeployment,
@@ -24,7 +24,7 @@ import {
   formActionTransport,
   httpRoutes,
   diffManifests,
-} from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
 
 type Values = { variants: Array<{ rowKey: string; id: string | null; weight: string }> }
 const contract = defineFormContract<Values>('example.variants.v1', {

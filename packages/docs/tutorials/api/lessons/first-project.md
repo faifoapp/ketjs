@@ -7,7 +7,7 @@ lab: "Terminal + browser"
 order: 2
 ---
 
-Before you start: complete [Choose your route through KetJS](/learn/orientation/), or make sure you can pass its checkpoint.
+Before you start: complete [Choose your route through ketjs](/learn/orientation/), or make sure you can pass its checkpoint.
 
 ## Create the project
 
@@ -15,7 +15,7 @@ Use a new directory. The generator creates the package scripts and TSX configura
 
 ```bash
 # Run from: your-projects
-npx -y @ketvietlab/create-view@1.0.0-rc.2 learn-view
+npx -y @faifoapp/create-view@1.0.0-rc.2 learn-view
 cd learn-view
 npm install
 npm run dev
@@ -33,11 +33,11 @@ Open the URL printed by `ket-view`. The starter includes a static page and a cou
 | `ket-view.config.ts` | Page roots, CSS inputs and named browser island entries |
 | `tsconfig.json` | TypeScript and ketjs-view JSX compilation |
 
-Open `package.json`: the standalone project depends on View and View Tools. It does not need `@ketvietlab/ketjs` or a database. Keep that boundary when adding frontend dependencies.
+Open `package.json`: the standalone project depends on View and View Tools. It does not need `@faifoapp/ketjs` or a database. Keep that boundary when adding frontend dependencies.
 
 ## Make the first change
 
-Change the homepage heading to “My KetJS learning journal.” Save and verify that the browser updates. Then change `head.title`; inspect the browser tab separately. Visible headings and document titles have different owners.
+Change the homepage heading to “My ketjs learning journal.” Save and verify that the browser updates. Then change `head.title`; inspect the browser tab separately. Visible headings and document titles have different owners.
 
 ## Check and build
 
@@ -54,7 +54,7 @@ npm run preview
 
 ## Troubleshoot setup
 
-If JSX types are missing, compare `jsxImportSource` with `@ketvietlab/ketjs-view` in the generated tsconfig. If an import is unresolved, run `npm install` in this directory. Do not “fix” a browser example by importing the server framework. If the page is blank, read the terminal error before repeatedly refreshing.
+If JSX types are missing, compare `jsxImportSource` with `@faifoapp/ketjs-view` in the generated tsconfig. If an import is unresolved, run `npm install` in this directory. Do not “fix” a browser example by importing the server framework. If the page is blank, read the terminal error before repeatedly refreshing.
 
 ## Checkpoint
 

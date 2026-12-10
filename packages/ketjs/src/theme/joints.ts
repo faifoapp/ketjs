@@ -17,8 +17,8 @@
 import { compileKtl } from './ktl/compile.ts'
 import { assertFillReach, createJointWiring } from './joint-runtime.ts'
 import type { CompiledFill } from './joint-runtime.ts'
-import { trustedMarkup } from '@ketvietlab/ketjs-view'
-import type { IslandRegistry, Markup } from '@ketvietlab/ketjs-view'
+import { trustedMarkup } from '@faifoapp/ketjs-view'
+import type { IslandRegistry, Markup } from '@faifoapp/ketjs-view'
 import type { Manifest } from '../types.ts'
 
 export type Joints = {

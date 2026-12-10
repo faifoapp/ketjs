@@ -51,7 +51,7 @@ try {
   }
   if (!input || typeof input.login !== 'string' || typeof input.password !== 'string')
     throw new Error('Provide a JSON object with login and password on stdin')
-  const cli = fileURLToPath(new URL('../node_modules/@ketvietlab/ketjs/dist/cli.js', import.meta.url))
+  const cli = fileURLToPath(new URL('../node_modules/@faifoapp/ketjs/dist/cli.js', import.meta.url))
   const child = spawn(
     process.execPath,
     [cli, 'provision', 'auth.addUser', '--workspace', 'dist/ket.workspace.js', '--input', '-'],

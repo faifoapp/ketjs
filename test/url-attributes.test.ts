@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { compileKtl } from '@ketvietlab/ketjs'
-import { countingHost, createRoot, html, renderToString, safeUrl } from '@ketvietlab/ketjs-view'
-import { jsx } from '@ketvietlab/ketjs-view/jsx-runtime'
+import { compileKtl } from '@faifoapp/ketjs'
+import { countingHost, createRoot, html, renderToString, safeUrl } from '@faifoapp/ketjs-view'
+import { jsx } from '@faifoapp/ketjs-view/jsx-runtime'
 
 /**
  * A URL attribute bound from data is where escaping stops helping: the danger is

@@ -6,8 +6,8 @@ import type { AddressInfo, Socket } from 'node:net'
 import { test } from 'node:test'
 import type { TestContext } from 'node:test'
 import { createSecureContext, createServer as createTlsServer, TLSSocket } from 'node:tls'
-import type { OutboundMessage } from '@ketvietlab/ketjs'
-import { smtpTransport } from '@ketvietlab/ketjs/smtp'
+import type { OutboundMessage } from '@faifoapp/ketjs'
+import { smtpTransport } from '@faifoapp/ketjs/smtp'
 
 // These credentials are fixtures for a loopback-only SMTP relay.
 const key = readFileSync('test/fixtures/smtp/localhost-key.pem')

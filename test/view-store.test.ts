@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { effect, signal } from '@ketvietlab/ketjs-view'
-import { createMirror } from '@ketvietlab/ketjs-view/mirror'
-import type { Mirror } from '@ketvietlab/ketjs-view/mirror'
-import { defineStore } from '@ketvietlab/ketjs-view/store'
-import type { StoreScope } from '@ketvietlab/ketjs-view/store'
+import { effect, signal } from '@faifoapp/ketjs-view'
+import { createMirror } from '@faifoapp/ketjs-view/mirror'
+import type { Mirror } from '@faifoapp/ketjs-view/mirror'
+import { defineStore } from '@faifoapp/ketjs-view/store'
+import type { StoreScope } from '@faifoapp/ketjs-view/store'
 
 type Row = { id: number; name: string }
 

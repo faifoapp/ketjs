@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
  */
 const root = fileURLToPath(new URL('../', import.meta.url))
 const probe = `
-import { compose, defineModule } from '@ketvietlab/ketjs'
+import { compose, defineModule } from '@faifoapp/ketjs'
 const module = (name) => defineModule({ name, functions: { ping: { input: {}, effects: [], handler: () => null } } })
 const manifest = compose([module('kz'), module('kaa'), module('ab')], { headless: true })
 console.log(JSON.stringify({ order: manifest.order, digest: manifest.permissions.digest }))

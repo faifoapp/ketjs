@@ -8,8 +8,8 @@ import {
   defineModule,
   defineTheme,
   text,
-} from '@ketvietlab/ketjs'
-import type { Ctx, FnSpec, Placement } from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
+import type { Ctx, FnSpec, Placement } from '@faifoapp/ketjs'
 
 /**
  * A section whose presenter needs more than its settings - a form needs its fields - names a

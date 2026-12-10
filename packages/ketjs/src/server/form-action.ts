@@ -1,5 +1,5 @@
-import { formIssuePath, validateForm, validationIssue } from '@ketvietlab/ketjs-view'
-import type { FormContract, FormOutcome, FormValues } from '@ketvietlab/ketjs-view'
+import { formIssuePath, validateForm, validationIssue } from '@faifoapp/ketjs-view'
+import type { FormContract, FormOutcome, FormValues } from '@faifoapp/ketjs-view'
 import type { Ctx, FnSpec } from '../types.ts'
 
 /** Internal unwind: a normal domain refusal must roll back earlier writes as well. */

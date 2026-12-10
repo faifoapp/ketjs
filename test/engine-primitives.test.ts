@@ -9,7 +9,7 @@ import {
   renderSql,
   schemaFromManifest,
   sqliteAdapter,
-} from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
 
 const ledger = defineModule({
   name: 'ledger',

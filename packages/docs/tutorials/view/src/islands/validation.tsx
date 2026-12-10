@@ -1,5 +1,5 @@
 // File: src/islands/signup.tsx
-import { signal, defineFormSchema, validateForm } from '@ketvietlab/ketjs-view'
+import { signal, defineFormSchema, validateForm } from '@faifoapp/ketjs-view'
 
 export default function Signup(_props: Record<string, unknown>) {
   const schema = defineFormSchema({

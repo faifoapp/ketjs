@@ -21,7 +21,7 @@ The browser `effect()` API is unrelated to the backend function's `effects` decl
 
 ```ts
 // File: learn-view/src/effect-exercise.ts
-import { signal, effect, batch } from '@ketvietlab/ketjs-view'
+import { signal, effect, batch } from '@faifoapp/ketjs-view'
 
 const active = signal(true)
 const count = signal(0)
@@ -48,7 +48,7 @@ Move browser-specific effects into the controller's `mount({ lifetime })`. Creat
 
 ```tsx
 // File: learn-view/src/islands/title-counter.tsx
-import { signal, effect, type IslandFactory } from '@ketvietlab/ketjs-view'
+import { signal, effect, type IslandFactory } from '@faifoapp/ketjs-view'
 
 const titleCounter: IslandFactory<Record<string, never>> = () => {
   const count = signal(0)

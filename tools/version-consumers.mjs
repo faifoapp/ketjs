@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -149,6 +149,8 @@ export async function synchronizeConsumerLocks({ root = ROOT } = {}) {
       mkdirSync(copy, { recursive: true })
       for (const file of ['package.json', 'package-lock.json'])
         cpSync(join(root, directory, file), join(copy, file))
+      const compatibility = join(root, directory, 'compat')
+      if (existsSync(compatibility)) cpSync(compatibility, join(copy, 'compat'), { recursive: true })
       const lock = prepareCandidate(copy, tarballs, manifests, run, basename(directory), false)
       json(join(root, directory, 'package-lock.json'), lock)
     }

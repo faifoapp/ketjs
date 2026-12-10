@@ -57,7 +57,7 @@ Build navigation for one viewer:
 
 ```ts
 // File: src/modules/example/index.ts
-import { activeMenuRoot, buildMenu } from '@ketvietlab/ketjs'
+import { activeMenuRoot, buildMenu } from '@faifoapp/ketjs'
 
 const tree = buildMenu(liveManifest, {
   allow: grantedFunctionKeys,
@@ -122,7 +122,7 @@ Messages may be strings or plural-category maps using `Intl.PluralRules` categor
 
 ```ts
 // File: src/modules/example/index.ts
-import { translator } from '@ketvietlab/ketjs'
+import { translator } from '@faifoapp/ketjs'
 
 const t = translator(manifest, 'en', {
   fallback: 'vi',
@@ -153,7 +153,7 @@ Use the shared formatter when a server-rendered list formats dates repeatedly:
 
 ```ts
 // File: src/modules/example/screens/orders.ts
-import { dateTimeFormatter } from '@ketvietlab/ketjs'
+import { dateTimeFormatter } from '@faifoapp/ketjs'
 
 const formatter = dateTimeFormatter(locale, {
   dateStyle: 'medium',
@@ -185,7 +185,7 @@ The filter is used instead of putting a function in template scope. KTL scope re
 
 ```ts
 // File: src/modules/example/index.ts
-import { formatMissing, missingMessages } from '@ketvietlab/ketjs'
+import { formatMissing, missingMessages } from '@faifoapp/ketjs'
 
 console.log(formatMissing(missingMessages(manifest, ['en', 'vi', 'fr'])))
 ```
@@ -207,14 +207,14 @@ language text. Test both left-to-right expansion and your actual longest support
 
 ## Catalogues for static sites
 
-Static sites and browser islands can import `@ketvietlab/ketjs-view/i18n` directly and supply
+Static sites and browser islands can import `@faifoapp/ketjs-view/i18n` directly and supply
 catalogues without a deployment manifest. Namespace flat keys yourself, using the same message,
 plural and placeholder formats used by composed modules.
 
 ```ts
 // File: src/i18n.ts
-import { formatMissing, missingMessages, PSEUDO_LOCALE, translator } from '@ketvietlab/ketjs-view/i18n'
-import type { Messages } from '@ketvietlab/ketjs-view/i18n'
+import { formatMissing, missingMessages, PSEUDO_LOCALE, translator } from '@faifoapp/ketjs-view/i18n'
+import type { Messages } from '@faifoapp/ketjs-view/i18n'
 
 const messages = {
   en: { 'site.welcome': 'Hello, {name}!' },

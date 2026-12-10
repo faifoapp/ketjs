@@ -1,12 +1,12 @@
 ---
-title: KetJS — Composable TypeScript framework (Preview)
-description: Evaluate KetJS, a TypeScript framework for composable modules, checked contracts, reactive islands and durable jobs. Explore the preview docs and examples.
+title: ketjs — Composable TypeScript framework
+description: Evaluate ketjs, a TypeScript framework for composable modules, checked contracts, reactive islands and durable jobs. Explore the docs and examples.
 eyebrow: COMPOSE MORE. COUPLE LESS.
-headline: The fullstack framework
-accent: that fits together.
-command: npx -y @ketvietlab/ketjs@{{VERSION}} new my_app
+headline: One framework
+accent: for your entire stack.
+command: npx -y @faifoapp/ketjs@{{VERSION}} new my_app
 choiceTitle: One contract across your application.
-choiceIntro: A router or a UI library solves one part of the stack. KetJS is useful when reusable business modules need their data, permissions, routes and background work to stay aligned.
+choiceIntro: A router or a UI library solves one part of the stack. ketjs is useful when reusable business modules need their data, permissions, routes and background work to stay aligned.
 reasons:
   - title: Catch composition errors before requests arrive
     description: The build composes one manifest and rejects missing dependencies and unpublished extension points. You can inspect what each deployment actually contains.
@@ -25,8 +25,8 @@ reasons:
     href: /docs/view-static-sites/
     link: Build with ketjs-view alone
 fitTitle: A good fit for modular business applications.
-fitDescription: Evaluate KetJS when building tenant-aware tools, operational workflows, reusable feature modules or agent-accessible business operations. This site itself uses the standalone rendering layer and static generation.
-fitLimit: KetJS is still a preview for evaluation and feedback. APIs and data formats can change before 1.0, and production workloads are not recommended yet. If you need a mature ecosystem and long-term compatibility today, weigh that requirement before adopting it.
+fitDescription: Evaluate ketjs when building tenant-aware tools, operational workflows, reusable feature modules or agent-accessible business operations. This site itself uses the standalone rendering layer and static generation.
+fitLimit: ketjs is available for evaluation and feedback. APIs and data formats can change before 1.0, and production workloads are not recommended yet. If you need a mature ecosystem and long-term compatibility today, weigh that requirement before adopting it.
 features:
   - title: Modules with real boundaries
     description: Compose features through published extension points. Catch missing dependencies before serving requests.

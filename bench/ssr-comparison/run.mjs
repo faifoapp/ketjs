@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { jsx as ket } from '@ketvietlab/ketjs-view/jsx-runtime'
-import { renderToStaticString } from '@ketvietlab/ketjs-view'
+import { jsx as ket } from '@faifoapp/ketjs-view/jsx-runtime'
+import { renderToStaticString } from '@faifoapp/ketjs-view'
 import { createElement as react } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { h as vue } from 'vue'
@@ -74,7 +74,7 @@ const tree = (h, products) =>
   )
 /** @type {Element} */
 const ketElement = (tag, props, children) =>
-  ket(tag, { ...props, children: /** @type {import('@ketvietlab/ketjs-view').JSXChild} */ (children) })
+  ket(tag, { ...props, children: /** @type {import('@faifoapp/ketjs-view').JSXChild} */ (children) })
 // React uses className; the other element functions accept class.
 /** @type {Element} */
 const reactElement = (tag, props, children) => {
@@ -89,7 +89,7 @@ const candidates = [
     version: JSON.parse(readFileSync(join(here, '../../packages/ketjs-view/package.json'), 'utf8')).version,
     render: (products) =>
       renderToStaticString(
-        /** @type {import('@ketvietlab/ketjs-view').TemplateResult} */ (tree(ketElement, products)),
+        /** @type {import('@faifoapp/ketjs-view').TemplateResult} */ (tree(ketElement, products)),
       ),
   },
   {

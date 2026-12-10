@@ -17,8 +17,8 @@ In your local starter, the equivalent island is:
 
 ```tsx
 // File: learn-view/src/islands/counter.tsx
-import { signal } from '@ketvietlab/ketjs-view'
-import type { IslandFactory } from '@ketvietlab/ketjs-view'
+import { signal } from '@faifoapp/ketjs-view'
+import type { IslandFactory } from '@faifoapp/ketjs-view'
 
 type CounterProps = { initial: number }
 

@@ -10,7 +10,7 @@
 // So the probe asks for the permission the tests actually use, and every
 // caller creates its scratch database inside the try whose finally closes the
 // admin connection.
-import { postgresAdapter } from '@ketvietlab/ketjs-postgres'
+import { postgresAdapter } from '@faifoapp/ketjs-postgres'
 
 const configured =
   process.env.KET_TEST_PG ?? process.env.DATABASE_URL ?? 'postgres://dev:devpassword@127.0.0.1:5435/ketjs_dev'

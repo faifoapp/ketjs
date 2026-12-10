@@ -5,26 +5,26 @@ group: ketjs-view and KTL
 order: 1
 ---
 
-`@ketvietlab/ketjs-view` is KetJS's browser-safe, zero-dependency rendering package. It uses runtime signals and
+`@faifoapp/ketjs-view` is ketjs's browser-safe, zero-dependency rendering package. It uses runtime signals and
 cached template shapes instead of a virtual DOM. Server rendering and hydration walk the same static
 template structure, so updates touch only changed holes.
 
 ## Install and import
 
-`@ketvietlab/ketjs` already depends on `@ketvietlab/ketjs-view`. Applications may also install and use the view package alone:
+`@faifoapp/ketjs` already depends on `@faifoapp/ketjs-view`. Applications may also install and use the view package alone:
 
 ```bash
 # Run from: /path/to/example-app
-npm install @ketvietlab/ketjs-view
+npm install @faifoapp/ketjs-view
 ```
 
 ```ts
 // File: src/ui/order-page.tsx
-import { each, signal, when } from '@ketvietlab/ketjs-view'
+import { each, signal, when } from '@faifoapp/ketjs-view'
 ```
 
 An application that has both packages need not remember which half a name lives in:
-`@ketvietlab/ketjs` re-exports the view entrypoint whole, so the same import works from there.
+`@faifoapp/ketjs` re-exports the view entrypoint whole, so the same import works from there.
 
 ## TSX templates
 
@@ -86,7 +86,7 @@ Handlers are not serialized into server HTML. Hydration attaches the listener on
 
 ```ts
 // File: src/ui/order-page.tsx
-import { batch, computed, effect, signal } from '@ketvietlab/ketjs-view'
+import { batch, computed, effect, signal } from '@faifoapp/ketjs-view'
 
 const quantity = signal(2)
 const unitPrice = signal(15)
@@ -122,7 +122,7 @@ Mount a reactive view into a DOM container:
 
 ```ts
 // File: src/ui/order-page.tsx
-import { domHost, mount } from '@ketvietlab/ketjs-view'
+import { domHost, mount } from '@faifoapp/ketjs-view'
 
 const mounted = mount(domHost(document), container, Counter)
 
@@ -136,7 +136,7 @@ mounted.dispose()
 
 ```ts
 // File: src/ui/order-page.tsx
-import { renderToString } from '@ketvietlab/ketjs-view'
+import { renderToString } from '@faifoapp/ketjs-view'
 
 const markup = renderToString(orderCard(order))
 ```
@@ -157,7 +157,7 @@ island is not a mismatch.
 
 The first hydrated render is also the first reactive dependency-collection pass. The browser calls
 the view once, adopts the existing nodes during that call, and subscribes to every signal it reads.
-Later signal changes re-run the view normally. If that first pass fails, KetJS rolls back its partial
+Later signal changes re-run the view normally. If that first pass fails, ketjs rolls back its partial
 dependencies and DOM behavior before surfacing the error.
 
 Write valid explicit HTML structure on both server and client. Do not suppress a mismatch caused by
@@ -170,7 +170,7 @@ browser will hydrate. It walks the template directly without emitting and then s
 
 ```tsx
 // File: tools/render-static.tsx
-import { renderToStaticString } from '@ketvietlab/ketjs-view'
+import { renderToStaticString } from '@faifoapp/ketjs-view'
 
 const markup = renderToStaticString(
   <main>
@@ -200,7 +200,7 @@ Configure TypeScript's automatic runtime:
 {
   "compilerOptions": {
     "jsx": "react-jsx",
-    "jsxImportSource": "@ketvietlab/ketjs-view"
+    "jsxImportSource": "@faifoapp/ketjs-view"
   }
 }
 ```
@@ -209,7 +209,7 @@ Then write TSX without React:
 
 ```tsx
 // File: src/ui/order-page.tsx
-import { signal } from '@ketvietlab/ketjs-view'
+import { signal } from '@faifoapp/ketjs-view'
 
 const count = signal(0)
 
@@ -240,8 +240,8 @@ for the distinction between theme assets and module-owned runtime registrations.
 
 ```tsx
 // File: src/modules/example/islands.tsx
-import { defineModule } from '@ketvietlab/ketjs'
-import { defineIsland, signal } from '@ketvietlab/ketjs-view'
+import { defineModule } from '@faifoapp/ketjs'
+import { defineIsland, signal } from '@faifoapp/ketjs-view'
 
 type CartCounterProps = { cartId: string; initial: number }
 
@@ -277,14 +277,14 @@ Use `defineIsland<Props>()` rather than annotating a heterogeneous registry with
 `Record<string, IslandDefinition>`. The helper keeps the props schema, identity keys, `view()` input,
 and `update()` input on one TypeScript contract; a broad registry annotation erases those checks.
 
-The browser client export must create the same view for the same props. KetJS publishes a tenant-aware
+The browser client export must create the same view for the same props. ketjs publishes a tenant-aware
 island bootstrap and serves the module under `/_ket/asset/<module>/`.
 
 Low-level callers may render an island into a standard `div`:
 
 ```ts
 // File: tools/render-static.ts
-import { renderIsland } from '@ketvietlab/ketjs-view'
+import { renderIsland } from '@faifoapp/ketjs-view'
 
 const counter = renderIsland(
   'cart.counter',
@@ -312,7 +312,7 @@ Every server-rendered island carries canonical JSON in `data-key`. Its identity 
 
 A key field must name a required scalar prop. Optional, missing, or `json` props fail composition
 because they cannot provide a stable identity contract. Two instances with the same identity in one
-replacement boundary are ambiguous: KetJS warns and remounts them instead of preserving an arbitrary
+replacement boundary are ambiguous: ketjs warns and remounts them instead of preserving an arbitrary
 one. `key: []` therefore suits a singleton shell indicator, not repeated row widgets.
 
 During fragment reconciliation, an island with the same identity and unchanged props keeps its exact
@@ -325,8 +325,8 @@ A factory may still return a plain view, or return a lifecycle controller:
 
 ```tsx
 // File: src/ui/order-page.tsx
-import { signal } from '@ketvietlab/ketjs-view'
-import type { IslandController, IslandFactory } from '@ketvietlab/ketjs-view'
+import { signal } from '@faifoapp/ketjs-view'
+import type { IslandController, IslandFactory } from '@faifoapp/ketjs-view'
 
 const cartCounter: IslandFactory = (initialProps) => {
   const props = signal(initialProps)
@@ -355,7 +355,7 @@ const cartCounter: IslandFactory = (initialProps) => {
 
 `mount()` runs once in the browser after hydration adopts the server DOM; it never runs during SSR.
 Scope DOM queries to `root`, and bind event listeners to `lifetime` where the browser supports an
-abort signal. On removal KetJS aborts `lifetime`, stops the reactive root, then calls `dispose()` once.
+abort signal. On removal ketjs aborts `lifetime`, stops the reactive root, then calls `dispose()` once.
 Use `dispose()` for resources that do not accept an abort signal. An exception from `update()` aborts
 fragment reconciliation so the navigation runtime can fall back to a full reload.
 
@@ -387,7 +387,7 @@ export default defineModule({
 
 ```ts
 // File: src/modules/backend/client/backend-shell.ts
-import type { BrowserBehavior } from '@ketvietlab/ketjs'
+import type { BrowserBehavior } from '@faifoapp/ketjs'
 
 export const backendShell: BrowserBehavior = ({ document, navigation, lifetime }) => {
   document.addEventListener('submit', handleSubmit, { signal: lifetime })
@@ -396,7 +396,7 @@ export const backendShell: BrowserBehavior = ({ document, navigation, lifetime }
 }
 ```
 
-`when` is an optional CSS selector. KetJS loads and mounts the behavior while it matches, aborts its
+`when` is an optional CSS selector. ketjs loads and mounts the behavior while it matches, aborts its
 lifetime and cleanup when it stops matching, then evaluates it again after every fragment update.
 Behavior failures emit `ket:behavior-error` and do not prevent unrelated enhancements from mounting.
 A behavior may listen, focus, toggle attributes, or submit through `navigation`; it must not take over
@@ -409,7 +409,7 @@ Framework pages normally load the generated bootstrap. Low-level applications ca
 
 ```ts
 // File: src/ui/order-page.tsx
-import { createIslandManager, domHost, hydrateIslands } from '@ketvietlab/ketjs-view'
+import { createIslandManager, domHost, hydrateIslands } from '@faifoapp/ketjs-view'
 
 const live = hydrateIslands(domHost(document), document.body, registry)
 
@@ -468,7 +468,7 @@ follow that slot and be reconciled.
 
 This is progressive hydration, not resumability. Initial HTML is still rendered on the server, and
 the browser still executes each island view once to attach behavior and collect signal dependencies.
-KetJS does not serialize closures or reactive graphs. A full reload always creates new island
+ketjs does not serialize closures or reactive graphs. A full reload always creates new island
 instances.
 
 ## Trusted markup
@@ -479,7 +479,7 @@ helpers such as the static toolkit's `island()` own that trust decision internal
 
 ```tsx
 // File: src/ui/order-page.tsx
-import { trustedMarkup } from '@ketvietlab/ketjs-view'
+import { trustedMarkup } from '@faifoapp/ketjs-view'
 
 const ThemeRegion = () => <section>{trustedMarkup(compiledThemeOutput)}</section>
 ```
@@ -498,7 +498,7 @@ document, outside any island or other hydrated root:
 
 ```tsx
 // File: src/ui/order-page.tsx
-import { trustedMarkup } from '@ketvietlab/ketjs-view'
+import { trustedMarkup } from '@faifoapp/ketjs-view'
 
 const PrintStyles = () => <style>{trustedMarkup(compiledPrintCss)}</style>
 ```

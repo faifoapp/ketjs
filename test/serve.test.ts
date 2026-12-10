@@ -14,9 +14,9 @@ import {
   eq,
   json,
   sqliteAdapter,
-} from '@ketvietlab/ketjs'
-import type { Ctx } from '@ketvietlab/ketjs'
-import { createTestDeployment } from '@ketvietlab/ketjs/testing'
+} from '@faifoapp/ketjs'
+import type { Ctx } from '@faifoapp/ketjs'
+import { createTestDeployment } from '@faifoapp/ketjs/testing'
 import { scaffold } from '../packages/ketjs/src/scaffold/index.ts'
 import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs'
 import { Server } from 'node:http'
@@ -536,10 +536,10 @@ test('ket new: writes a deployment whose workspace composes', async () => {
     overrides: Record<string, Record<string, string>>
   }
   assert.equal(pkg.engines.node, '^24.24.0 || >=26.15.0')
-  assert.match(pkg.dependencies['@ketvietlab/ketjs'] ?? '', /^\d+\.\d+\.\d+/)
+  assert.match(pkg.dependencies['@faifoapp/ketjs'] ?? '', /^\d+\.\d+\.\d+/)
   assert.equal(
-    pkg.overrides['@ketvietlab/ketspec']?.['@ketvietlab/ketjs-view'],
-    pkg.dependencies['@ketvietlab/ketjs'],
+    pkg.overrides['@ketvietlab/ketspec']?.['@faifoapp/ketjs-view'],
+    pkg.dependencies['@faifoapp/ketjs'],
   )
 })
 

@@ -1,6 +1,6 @@
 ---
 title: Models and scopes
-description: Declare KetJS models, field types, indexes, relations, extensions, and row isolation.
+description: Declare ketjs models, field types, indexes, relations, extensions, and row isolation.
 group: Data contracts
 order: 1
 ---
@@ -13,7 +13,7 @@ generated declarations from the same model definitions.
 
 ```ts
 // File: src/modules/sales/index.ts
-import { defineModule } from '@ketvietlab/ketjs'
+import { defineModule } from '@faifoapp/ketjs'
 
 export const sales = defineModule({
   name: 'sales',
@@ -81,11 +81,11 @@ Append `?` to make a field optional.
 
 One decimal value is limited to 4096 characters, including its sign and decimal point. Function input,
 changesets, direct context writes and filters enforce the same boundary; SQLite UDFs repeat it before
-regex or `BigInt` work as defense against rows written outside KetJS. Exponent-form strings are not part
+regex or `BigInt` work as defense against rows written outside ketjs. Exponent-form strings are not part
 of the public decimal syntax, though finite JavaScript numbers are expanded to plain text on write.
 
 SQLite stores decimals as text because numeric affinity cannot preserve arbitrary decimal text.
-PostgreSQL uses `NUMERIC`. KetJS decodes both adapters to exact strings; SQLite predicates, ordering,
+PostgreSQL uses `NUMERIC`. ketjs decodes both adapters to exact strings; SQLite predicates, ordering,
 group equivalence, `countDistinct`, `sum`, `min`, and `max` operate on normalized decimal text without
 coercing through `REAL`. Computed group and aggregate values use canonical spellings on both adapters.
 Ascending order puts nulls last and descending order puts them first. SQLite decimal
@@ -194,7 +194,7 @@ event means:
 
 ```ts
 // File: src/modules/pos/functions.ts
-import { auditHash, auditId } from '@ketvietlab/ketjs'
+import { auditHash, auditId } from '@faifoapp/ketjs'
 
 await ctx.db.insertIfAbsent('pos.AuditEvent', {
   id: auditId('pos', ['shift.close', shiftId, ctx.correlationId ?? '']),
@@ -219,7 +219,7 @@ A deployment scopes rows by company only when it sets `companies: true`:
 
 ```ts
 // File: ket.workspace.ts
-import { defineDeployment } from '@ketvietlab/ketjs'
+import { defineDeployment } from '@faifoapp/ketjs'
 import { sales } from './src/modules/sales/index.ts'
 
 export const deployment = defineDeployment({ name: 'erp', modules: [sales], companies: true })
@@ -240,7 +240,7 @@ With it, every model selects one isolation scope:
 In such a deployment there is no default. Accidentally treating company data as shared is a silent
 data leak, so omission is a composition error (`E_MODEL_NO_SCOPE`).
 
-KetJS adds and enforces scope columns centrally, so a `company` or `company+branch` model cannot declare
+ketjs adds and enforces scope columns centrally, so a `company` or `company+branch` model cannot declare
 `companyId` or `branchId` itself (`E_SCOPE_FIELD_RESERVED`); a `shared` model may still name a company in
 an ordinary field. A field name is letters, digits and underscores, starting with a letter or underscore,
 and cannot be `__proto__`, `constructor` or `prototype` (`E_FIELD_NAME`). A request scope separates reads
@@ -275,7 +275,7 @@ indexes: {
 }
 ```
 
-Include scope columns in a unique index when uniqueness belongs inside a company or branch. KetJS
+Include scope columns in a unique index when uniqueness belongs inside a company or branch. ketjs
 validates indexed fields while composing and uses stable index identities while planning migrations.
 The derived schema also adds non-unique framework indexes for mandatory company/branch filters and
 declared `hasMany` preload keys when no authored index already covers that prefix.
@@ -322,7 +322,7 @@ export const sales = defineModule({
 ```
 
 Relations never lazy-load. A query receives related rows only when it explicitly calls
-`.preload('customer', 'lines')`. KetJS fetches parents and related sets, avoiding an implicit query per
+`.preload('customer', 'lines')`. ketjs fetches parents and related sets, avoiding an implicit query per
 row. Large related sets are split into bounded parameter batches before they reach an adapter.
 
 The function must declare read effects for every preloaded target. Effect checks run before the query,

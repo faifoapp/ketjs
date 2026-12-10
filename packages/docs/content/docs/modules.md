@@ -1,11 +1,11 @@
 ---
 title: Modules and manifest
-description: Build composable KetJS modules and understand the immutable manifest derived from a deployment.
+description: Build composable ketjs modules and understand the immutable manifest derived from a deployment.
 group: Application composition
 order: 1
 ---
 
-A module is KetJS's unit of ownership and composition. It declares a capability's data, operations,
+A module is ketjs's unit of ownership and composition. It declares a capability's data, operations,
 presentation contracts, background work, assets, and messages in one object. `defineModule()` has no
 side effects; a `DeploymentSpec` explicitly selects which modules exist in a running system.
 
@@ -13,7 +13,7 @@ side effects; a `DeploymentSpec` explicitly selects which modules exist in a run
 
 ```ts
 // File: src/modules/inventory/index.ts
-import { defineModule, from } from '@ketvietlab/ketjs'
+import { defineModule, from } from '@faifoapp/ketjs'
 
 export const inventory = defineModule({
   name: 'inventory',
@@ -52,17 +52,18 @@ Local keys are qualified during composition. `Warehouse` becomes `inventory.Ware
 | Printable documents | `reports` |
 | Static resources | `assets`, `styles` |
 
-Unknown keys fail with `E_MODULE_UNKNOWN_KEY`. Module names must be snake_case and stable. KetJS has
+Unknown keys fail with `E_MODULE_UNKNOWN_KEY`. Module names must be snake_case and stable. ketjs has
 no module install state, module group catalogue, or runtime enable/disable lifecycle.
 
 String entries in `styles` resolve inside the module's `assets` directory. A module consuming a
-stylesheet owned by another installed package passes the resolved file URL instead; KetJS serves
+stylesheet owned by another installed package passes the resolved file URL instead; ketjs serves
 that package directory directly, so relative CSS imports continue to work and the consumer does not
-keep a copied bundle:
+keep a copied bundle. In this example, `@your-org/design-system` stands for the installed package
+that owns the stylesheet:
 
 ```ts
 // File: src/modules/backend/index.ts
-const designSystemStyles = new URL(import.meta.resolve('@ketvietlab/design-system/styles.css'))
+const designSystemStyles = new URL(import.meta.resolve('@your-org/design-system/styles.css'))
 
 export const backend = defineModule({
   name: 'backend',
@@ -173,7 +174,7 @@ A module that only reads or writes another module's models when that module is i
 
 ```ts
 // File: src/deployment.ts
-import { compose } from '@ketvietlab/ketjs'
+import { compose } from '@faifoapp/ketjs'
 import { inventory } from './modules/inventory/index.ts'
 import { stockForecast } from './modules/stock_forecast/index.ts'
 
@@ -203,7 +204,7 @@ The authored module list is the runtime contract:
 
 ```ts
 // File: src/deployment.ts
-import { defineDeployment } from '@ketvietlab/ketjs'
+import { defineDeployment } from '@faifoapp/ketjs'
 
 export const business = defineDeployment({
   name: 'business',

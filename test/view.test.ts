@@ -13,8 +13,8 @@ import {
   renderToString,
   signal,
   when,
-} from '@ketvietlab/ketjs-view'
-import type { TemplateResult } from '@ketvietlab/ketjs-view'
+} from '@faifoapp/ketjs-view'
+import type { TemplateResult } from '@faifoapp/ketjs-view'
 
 test('signals: effects track what they read, and a no-op write costs nothing', () => {
   const a = signal(1),

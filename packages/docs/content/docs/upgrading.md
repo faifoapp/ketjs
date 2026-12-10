@@ -1,20 +1,20 @@
 ---
-title: Upgrading KetJS
-description: Audit compatibility, physical schemas, queries, and tenant sessions before changing a KetJS version.
+title: Upgrading ketjs
+description: Audit compatibility, physical schemas, queries, and tenant sessions before changing a ketjs version.
 group: Project evolution
 order: 2
 ---
 
-Treat a KetJS version change as an application and datastore upgrade. Pin an exact released version or
+Treat a ketjs version change as an application and datastore upgrade. Pin an exact released version or
 commit, read the changed contracts, and rehearse the deployment against a recent production copy before
 moving the application lock. Include the [persisted format contracts](#persisted-format-contracts) in the rehearsal.
 
 ## Current package line
 
-The current coordinated release is `{{VERSION}}`. Use the same exact version for the KetJS packages your
+The current coordinated release is `{{VERSION}}`. Use the same exact version for the ketjs packages your
 application needs. KetSuite and its design system have their own release process.
 
-KetJS `{{VERSION}}` requires Node.js 24.24.0 or later on 24.x, or 26.15.0 or later.
+ketjs `{{VERSION}}` requires Node.js 24.24.0 or later on 24.x, or 26.15.0 or later.
 Update development, CI and production images before upgrading. See [Changes in 1.0](#changes-in-1-0)
 for the affected contracts, or [Changes in 0.9.0](#changes-in-0-9-0) for the previous line.
 
@@ -80,17 +80,17 @@ Use this checklist when upgrading from 0.9.0 to the 1.0 release candidate.
 | [Function effects](/docs/functions/#declared-effects) | An undeclared cross-module `read:` or `write:` effect now fails composition with `E_FN_EFFECT_NOT_DEPENDED`. Plain `ket check` and `ket check --strict` both fail. | Use `depends` for required modules and `optional` for soft integrations. Guard access to optional modules at runtime. |
 | [Composition warnings](/docs/cli-config/#compose-and-inspect) | `CompositionWarning` now allows only `E_TOKEN_CONFLICT`. This narrows `Manifest.diagnostics`, `Diagnostics.warnings`, and the argument to `Diagnostics.warn()`. Strict mode fails on these token conflicts between unrelated modules. | Update code that matches other composition warning codes. Use an application-owned diagnostic type or collection for application warnings. |
 | [Removed exports](#changes-in-0-6-0) | `registerFunctions`, `registerJobs`, and `_resetIdempotency` have been removed. | Delete their imports and calls. `compose()` binds function and job handlers to the manifest. Use a fresh test datastore for clean idempotency records. |
-| [Removed type](/docs/api/#composition-and-application-model) | `TypeParse` is no longer exported from `@ketvietlab/ketjs`. It described the return value of the internal field type parser. | Remove the import. Use the stable `ParsedType` to describe parsed field metadata. |
-| [Public API compatibility](/docs/api/#compatibility-policy) | Public exports are stable by default. Mirror, island stores, form actions and edit sessions, and the agent capability descriptors carry `@experimental`. The [API snapshot workflow](https://github.com/ketvietlab/ketjs#contributing) records published entry points, export names and declaration signatures. | Import from supported entry points and check the upgrade notes before changing minor versions if you use experimental APIs. |
+| [Removed type](/docs/api/#composition-and-application-model) | `TypeParse` is no longer exported from `@faifoapp/ketjs`. It described the return value of the internal field type parser. | Remove the import. Use the stable `ParsedType` to describe parsed field metadata. |
+| [Public API compatibility](/docs/api/#compatibility-policy) | Public exports are stable by default. Mirror, island stores, form actions and edit sessions, and the agent capability descriptors carry `@experimental`. The [API snapshot workflow](https://github.com/faifoapp/ketjs#contributing) records published entry points, export names and declaration signatures. | Import from supported entry points and check the upgrade notes before changing minor versions if you use experimental APIs. |
 | [Persisted formats](#persisted-format-contracts) | The contract records migration metadata, signed sessions, jobs, idempotency records and stream cursors from 0.9.0. The upgrade test exercises datastore reuse on SQLite and PostgreSQL. | Rehearse on a staging copy, keep the session signing secret and tenant binding, and use framework APIs to access these records. |
 | [Support policy](/docs/support-policy/) | The stable 1.x line follows SemVer, with a documented migration path and at least one minor release for deprecations. The support matrix covers Node.js 24 and 26, Linux for production, macOS for development, and PostgreSQL 17. The policy also defines when Node.js security fixes can raise the minimum patch version. | Check the runtime matrix and deprecation guidance before upgrading your application and deployment images. |
 | [HTTP listener](/docs/deployment/#run-separate-roles) | `ket serve` binds to `127.0.0.1` by default. | Set `HOST=0.0.0.0` in containers or pods that must accept traffic from outside their network namespace. |
-| [HTTP headers](/docs/deployment/#http-security-headers) and [CORS](/docs/http/#cross-origin-browser-access) | KetJS denies framing by default, sends HSTS for HTTPS, and applies a nonce-based CSP and `Cache-Control: no-store` to markup with KetJS-managed CSP. CORS is opt-in per route or HTTP binding group. | Add the nonce to application-authored scripts, configure a framing policy where necessary, list trusted TLS proxies if KetJS handles HSTS behind them, and declare the origins allowed on each cross-origin route. |
+| [HTTP headers](/docs/deployment/#http-security-headers) and [CORS](/docs/http/#cross-origin-browser-access) | ketjs denies framing by default, sends HSTS for HTTPS, and applies a nonce-based CSP and `Cache-Control: no-store` to markup with ketjs-managed CSP. CORS is opt-in per route or HTTP binding group. | Add the nonce to application-authored scripts, configure a framing policy where necessary, list trusted TLS proxies if ketjs handles HSTS behind them, and declare the origins allowed on each cross-origin route. |
 | [Liveness and readiness](/docs/deployment/#health-and-graceful-shutdown) | `/_ket/health/live` checks whether the process answers HTTP. `/_ket/health/ready` checks boot and readiness and returns 503 when a readiness check fails or shutdown begins. | Point platform probes at the matching endpoint and configure a readiness check if the deployment needs to verify a shared dependency. |
 | [Framework diagnostics](/docs/http/#framework-diagnostics) | `/_ket/agent` and `/_ket/manifest` require `KET_DEV=1` and return 404 in production. Production `/_ket/health` returns only `{ "ok": true }`. | Use `ket agent` and `ket manifest` for inspection and switch platform probes to the live and ready endpoints. Remove dependencies on the old production health response fields. |
 | [Lifecycle tracing](/docs/logging/#lifecycle-tracing) | Node.js diagnostics channels cover requests, functions, queries and job attempts. Queue schema setup adds nullable `ket_job.traceparent` on SQLite and PostgreSQL and preserves existing rows. Workers restore the stored W3C trace context across attempts. | Review the queue schema change before deploying HTTP and worker roles together. Subscribe to the lifecycle channels if your application collects traces. |
 | [Queue and idempotency schema setup](/docs/migrations/#adapter-contract) | SQLite and PostgreSQL reuse completed setup across transactions for the same opened datastore. | Custom adapters can opt in by implementing `databaseIdentity` and `afterCommit` according to the adapter contract. |
-| [SMTP transport](/docs/integrations/#smtp-transport) | The core package adds `smtpTransport()` at `@ketvietlab/ketjs/smtp`. | To use SMTP, return this transport from `serve.openTransport`. Existing providers can stay in place. |
+| [SMTP transport](/docs/integrations/#smtp-transport) | The core package adds `smtpTransport()` at `@faifoapp/ketjs/smtp`. | To use SMTP, return this transport from `serve.openTransport`. Existing providers can stay in place. |
 | [Scaffolded containers](/docs/deployment/#containerize-a-scaffolded-application) | Both `ket new` starters generate a multi-stage `Dockerfile` and `.dockerignore`. The image runs as a non-root user and checks `/_ket/health/ready`. | Commit the npm lockfile before building and follow the deployment guide for persistent data and worker configuration. |
 | [Prerelease publishing](/docs/releasing/#publish) | The release workflow publishes coordinated SemVer prereleases to npm's `next` tag and preserves `latest` for stable releases. | Pin the same exact candidate version across the framework packages you use. |
 
@@ -99,7 +99,7 @@ Use this checklist when upgrading from 0.9.0 to the 1.0 release candidate.
 | Area | What changes | What to do |
 | --- | --- | --- |
 | Development command | New projects use `ket dev --source` with project-local TypeScript and `tsx`. The artifact watcher remains available through `ket dev`. | Existing projects can opt into source development by updating their dev script. |
-| Browser islands | `ket.dev.json` declares entries and browser-only source paths. View Tools builds the affected entries and KetJS remounts changed browser-only islands. | Keep shared rendering sources outside `browserOnly`. Use `ket-view islands` to emit production bundles and deploy them with the server. |
+| Browser islands | `ket.dev.json` declares entries and browser-only source paths. View Tools builds the affected entries and ketjs remounts changed browser-only islands. | Keep shared rendering sources outside `browserOnly`. Use `ket-view islands` to emit production bundles and deploy them with the server. |
 | Runtime startup | The HTTP and worker CLI commands reuse the selected workspace manifest. | Upgrade the server and worker packages together using normal deployment procedures. |
 
 See [Development islands](/ketjs/quick-start/#development-islands) for configuration and build commands.
@@ -109,7 +109,7 @@ See [Development islands](/ketjs/quick-start/#development-islands) for configura
 | Area | What changes | What to do |
 | --- | --- | --- |
 | Node.js | The range is `^24.22.3 \|\| >=26.13.1`, including projects scaffolded by `ket new` and `create-view`. | Update Node.js in development, CI and production. For existing projects, mirror the range in your own manifest to surface incompatible runtimes. |
-| Catalogue translation | Static sites and islands can import `@ketvietlab/ketjs-view/i18n` with their own message catalogues. | Use the subpath for new browser-safe translation code. Existing server code can continue calling `translator(manifest, locale)`. |
+| Catalogue translation | Static sites and islands can import `@faifoapp/ketjs-view/i18n` with their own message catalogues. | Use the subpath for new browser-safe translation code. Existing server code can continue calling `translator(manifest, locale)`. |
 | WebSockets | An open connection applies its byte limit separately to each message. | Keep the configured per-message limits and deploy the updated server. |
 | OpenAPI | A handwritten route can declare multipart media and a request byte limit in its body contract. | When documenting uploads, regenerate OpenAPI after declaring the media type and limit that the route enforces. |
 
@@ -197,7 +197,7 @@ currently empty. Model fields do not carry SQL defaults that could make the tran
 
 ## Persisted format contracts
 
-KetJS 1.0 preserves the existing identifiers and encodings from 0.9.0 and adds nullable job trace
+ketjs 1.0 preserves the existing identifiers and encodings from 0.9.0 and adds nullable job trace
 context on SQLite and PostgreSQL.
 When a future release changes a persisted format, it must still read the existing data or migrate it
 explicitly. Use the supported runtime and migration APIs to work with these records.
@@ -251,7 +251,7 @@ aggregates, and pagination boundaries.
 
 Shared session stores bind every session to its tenant key. Legacy unbound rows fail closed and users must
 sign in again. Keep the session signing secret, cookie policy, anonymous scope, tenant binding, and backing
-store identity stable when a pooled tenant adapter is evicted and recreated; KetJS rejects policy drift
+store identity stable when a pooled tenant adapter is evicted and recreated; ketjs rejects policy drift
 rather than silently changing authentication behavior.
 
 `AdapterPool.close()` is terminal and idempotent. Create a new pool after shutdown; queued, concurrent,

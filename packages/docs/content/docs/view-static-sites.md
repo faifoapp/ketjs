@@ -15,7 +15,7 @@ Node.js 24.24.0 or later on 24.x, or 26.15.0 or later is required.
 
 ```bash
 # Run from: /path/to/projects
-npm create @ketvietlab/view@{{VERSION}} my-site
+npm create @faifoapp/view@{{VERSION}} my-site
 cd my-site
 npm install
 npm run dev
@@ -63,7 +63,7 @@ A page supplies document metadata and a body view. Its path normally comes from 
 
 ```tsx
 // File: src/pages/contact.tsx
-import { definePage } from '@ketvietlab/ketjs-view-tools'
+import { definePage } from '@faifoapp/ketjs-view-tools'
 
 export default definePage({
   head: { title: 'Contact', description: 'How to contact the team.', lang: 'en' },
@@ -81,7 +81,7 @@ browser. Keep props JSON-serializable so both sides receive exactly the same inp
 
 ```tsx
 // File: src/islands/counter.tsx
-import { signal, type IslandFactory } from '@ketvietlab/ketjs-view'
+import { signal, type IslandFactory } from '@faifoapp/ketjs-view'
 
 const counter: IslandFactory<{ initial: number }> = props => {
   const count = signal(props.initial)
@@ -94,7 +94,7 @@ Register the browser entry once:
 
 ```ts
 // File: ket-view.config.ts
-import { defineConfig } from '@ketvietlab/ketjs-view-tools'
+import { defineConfig } from '@faifoapp/ketjs-view-tools'
 
 export default defineConfig({
   styles: ['src/styles/main.css'],
@@ -109,7 +109,7 @@ Then place it in any page:
 
 ```tsx
 // File: src/pages/index.tsx
-import { definePage, island } from '@ketvietlab/ketjs-view-tools'
+import { definePage, island } from '@faifoapp/ketjs-view-tools'
 import counter from '../islands/counter.tsx'
 
 export default definePage({
@@ -133,7 +133,7 @@ prefix, use an absolute path ending in a slash:
 
 ```ts
 // File: ket-view.config.ts
-import { defineConfig } from '@ketvietlab/ketjs-view-tools'
+import { defineConfig } from '@faifoapp/ketjs-view-tools'
 
 export default defineConfig({
   base: '/company-site/',
@@ -152,7 +152,7 @@ build time:
 
 ```ts
 // File: ket-view.config.ts
-import { defineConfig } from '@ketvietlab/ketjs-view-tools'
+import { defineConfig } from '@faifoapp/ketjs-view-tools'
 
 export default defineConfig({
   styles: ['src/styles/main.css'],
@@ -174,8 +174,8 @@ static builder handles the collection; no separate HTML generation script is nee
 
 ```tsx
 // File: src/pages/guides.tsx
-import { trustedMarkup } from '@ketvietlab/ketjs-view'
-import { definePages } from '@ketvietlab/ketjs-view-tools'
+import { trustedMarkup } from '@faifoapp/ketjs-view'
+import { definePages } from '@faifoapp/ketjs-view-tools'
 import { loadSanitizedGuides } from '../content.ts'
 
 const guides = await loadSanitizedGuides()
@@ -200,7 +200,7 @@ lifetime signal. Preserve native navigation for modified clicks, failures and vi
 A singleton island can use `key: []`; its name is its stable identity. Use selected identity props
 for repeated instances. Avoid making content or navigation indexes part of identity.
 
-Configure `jsx: "react-jsx"` and `jsxImportSource: "@ketvietlab/ketjs-view"` in TypeScript. Standalone
+Configure `jsx: "react-jsx"` and `jsxImportSource: "@faifoapp/ketjs-view"` in TypeScript. Standalone
 SSG and client rendering need only View and the static tooling; they do not install the core server,
 PostgreSQL or job runtimes. CSS font and image imports are bundled as fingerprinted assets.
 
@@ -216,7 +216,7 @@ effects in that script/runtime; server views remain pure.
 
 ```tsx
 // File: my-site/src/pages/index.tsx
-import { definePage } from '@ketvietlab/ketjs-view-tools'
+import { definePage } from '@faifoapp/ketjs-view-tools'
 
 export default definePage({
   head: {

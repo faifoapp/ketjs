@@ -1,17 +1,17 @@
 ---
-title: Why KetJS starts with an application contract
+title: Why ketjs starts with an application contract
 description: How explicit modules, checked composition and deployment manifests help keep business applications understandable as their features grow.
 category: Architecture
-author: KetJS team
+author: ketjs team
 featured: true
 date: "2026-08-12"
 order: 1
 ---
 A small application can fit in a few routes and database tables. The difficult part arrives later: a second company needs a slightly different workflow, another module extends a model, and a background worker must follow the same permissions and data rules as HTTP requests. The application still runs, but nobody can easily explain what it contains or which component owns a behavior.
 
-KetJS approaches that problem through an explicit application contract. A module describes its contribution, a deployment selects modules, and composition produces a manifest of the resulting system. That choice is the starting point for understanding the framework, rather than a promise that every project needs its architecture.
+ketjs approaches that problem through an explicit application contract. A module describes its contribution, a deployment selects modules, and composition produces a manifest of the resulting system. That choice is the starting point for understanding the framework, rather than a promise that every project needs its architecture.
 
-This article describes **KetJS 0.2.0 Preview**, currently in active review. The contracts can change before 1.0; evaluate them in a disposable project before committing important workloads.
+This article describes **ketjs 0.2.0**, a pre-1.0 release. The contracts can change before 1.0; evaluate them in a disposable project before committing important workloads.
 
 ## The problem is ownership, not folder count
 
@@ -19,13 +19,13 @@ Imagine an order-management application with sales, inventory and accounting. A 
 
 The important questions are more specific than “where should this file go?” Who owns the stock model? Which operation may change it? What does a consumer depend on? Where may another module add a presentation component without replacing the entire screen?
 
-KetJS modules declare models, functions, effects, permissions, routes and presentation contracts. Local names become qualified during composition: a model named `Warehouse` in the `inventory` module becomes `inventory.Warehouse`. Qualified identity makes a contribution traceable to its owner and prevents unrelated modules from silently sharing an accidental name.
+ketjs modules declare models, functions, effects, permissions, routes and presentation contracts. Local names become qualified during composition: a model named `Warehouse` in the `inventory` module becomes `inventory.Warehouse`. Qualified identity makes a contribution traceable to its owner and prevents unrelated modules from silently sharing an accidental name.
 
 Folders still matter for navigation, but they do not substitute for those contracts. An application can have tidy folders and unclear boundaries at the same time.
 
 ## A declaration does not install a feature at runtime
 
-`defineModule()` is a declaration with no side effects. A deployment explicitly selects the modules that belong to a running application. KetJS does not maintain a mutable module installation catalogue or a runtime feature enable/disable lifecycle.
+`defineModule()` is a declaration with no side effects. A deployment explicitly selects the modules that belong to a running application. ketjs does not maintain a mutable module installation catalogue or a runtime feature enable/disable lifecycle.
 
 That distinction matters operationally. A deployment's module set is a property of its composition, not a switch that an HTTP request can flip. If two deployments ship different capabilities, they have different declared compositions. If they access a shared datastore, their compatibility must be checked as part of that arrangement.
 

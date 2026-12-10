@@ -11,7 +11,7 @@ import {
   from,
   memorySessionStore,
   sqliteAdapter,
-} from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
 import { createTenants } from '../packages/ketjs/src/server/tenants.ts'
 
 const request = (cookie: string) => ({ headers: { cookie: cookie.split(';')[0] } }) as IncomingMessage
