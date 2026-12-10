@@ -1109,7 +1109,7 @@ self-reference at build time. This is the argument for writing a vertical rather
 than more framework.
 
 ## D19 — Monorepo, so the fences become shapes
-**Chosen:** four packages — `@faifoapp/ketjs-view`, `@faifoapp/ketjs`, `@faifoapp/ketjs-postgres`, `@ketvietlab/ketsuite` —
+**Chosen:** four packages — `@faifoapp/ketjs-view`, `@faifoapp/ketjs`, `@faifoapp/ketjs-postgres`, KetSuite's module package —
 in one repository under npm workspaces.
 
 **Each boundary earns its place:**
@@ -1118,7 +1118,7 @@ in one repository under npm workspaces.
 - `@faifoapp/ketjs-postgres` exists *because of* D4a. The driver is no longer "allowed in one
   file" — it lives in the one package that declares it, and every other package is
   structurally unable to reach it.
-- `@ketvietlab/ketsuite` may only import `@faifoapp/ketjs`'s public entry. If the suite needs something
+- KetSuite's module package may only import `@faifoapp/ketjs`'s public entry. If the suite needs something
   deeper, so does every third-party module, and it should be exported rather than
   smuggled. This is the rule that keeps the framework honest, and it is now checked
   rather than promised.
@@ -2560,7 +2560,7 @@ in the developer's project and changes nothing until the project is built and re
 and `ket.install.json`. The workspace imports `ket.install.json` as JSON, so `tsc` copies the selection into
 the build artifact and D67's single composition list stays inside it. Package roots are found by Node
 resolution of `<package>/package.json` and its `ket.modules` field, never by a relative path. Until a source
-allowlist exists, only the `@ketvietlab` scope with npm provenance is accepted.
+allowlist exists, only the `@faifoapp` scope with npm provenance is accepted.
 
 **Five contracts come with it.**
 

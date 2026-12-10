@@ -15,8 +15,11 @@ Let an application add modules published as npm packages, starting with KetSuite
 
 ```bash
 # Run from: /path/to/example-app
-ket install product stock --from @ketvietlab/ketsuite@<version>
+ket install product stock --from @faifoapp/example-modules@<version>
 ```
+
+`@faifoapp/example-modules` is a placeholder for a future approved module source, not a package
+available to install today.
 
 The command must keep every guarantee the framework already makes about composition, migrations and
 access. It is a tool for the deployment owner at development time, not a runtime feature.
@@ -49,7 +52,7 @@ These existing decisions and behaviors shape the design and are not reopened by 
 | Question | Default | Reason |
 | --- | --- | --- |
 | Approach | Any package that ships module roots can be installed; KetSuite is the first such package | Keeps the framework independent of KetSuite and reuses the existing resolver |
-| Sources | Only the `@ketvietlab` scope, and only versions published with npm provenance, until a source allowlist exists | Scope ownership plus provenance ties a package to its repository and build |
+| Sources | Only the `@faifoapp` scope, and only versions published with npm provenance, until a source allowlist exists | Scope ownership plus provenance ties a package to its repository and build |
 | Where the selection lives | A data file owned by the CLI, `ket.install.json` | Rewriting TypeScript reliably needs a parser; the name stays distinct from the `ket.module.json` descriptor |
 | Command names | `ket install` and `ket uninstall` | The verb developers already use for packages; neither command runs in production |
 
@@ -213,7 +216,7 @@ dependencies, so `ket uninstall` can tell which modules were pulled in only by t
 ```jsonc
 // File: example-app/ket.install.json
 {
-  "packages": { "@ketvietlab/ketsuite": "<version>" },
+  "packages": { "@faifoapp/example-modules": "<version>" },
   "deployments": {
     "app": ["crm", "product"]
   }
@@ -242,7 +245,7 @@ Presets and bridges come from the package's data and never appear in the file as
 ## Spike results
 
 A throwaway spike on 2026-10-24 used a project created by `ket new` with KetJS 0.6.1 from npm, Node 26.7
-and npm 11.19 on macOS, a fixture package with two modules, and the published `@ketvietlab/ketsuite`
+and npm 11.19 on macOS, a fixture package with two modules, and the published KetSuite
 0.1.41. Nothing was changed in this repository.
 
 **Resolution already works.** With the fixture's root in `modulePaths` and one module selected by name,
@@ -473,7 +476,7 @@ Maintainers settled the open decisions on 2026-10-25:
 ## Basis and limits
 
 This plan is based on the framework's resolver, migration planner, boot sequence, CLI, scaffold and
-decision records, and on the published `@ketvietlab/ketsuite` 0.1.41 tarball: 106 module directories under
+decision records, and on the published KetSuite 0.1.41 tarball: 106 module directories under
 `dist/modules`, 8.9 MB packed, and `product` depending only on `uom` in its source. The
 [spike](#spike-results) exercised resolution, wiring, native dependencies without install scripts and
 staging cost on one small project. No `ket install` code exists. Linux and Windows, pnpm and Yarn

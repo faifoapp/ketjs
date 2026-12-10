@@ -5,7 +5,7 @@ description: Turn an OpenAPI document into a readable API reference and an inter
 
 **Spec** is the API documentation UI from KétSuite: an alternative to Swagger UI or Redoc for OpenAPI 3.0 and 3.1 documents. It groups operations, explains their input and response schemas, and lets a reader try a request from the browser.
 
-The npm package is [`@ketvietlab/ketspec`](https://www.npmjs.com/package/@ketvietlab/ketspec). Its current version is **0.1.41**; KetJS has its own version, **{{VERSION}}**. Spec uses the public Két Design System, supports English and Vietnamese, and includes light and dark themes and a responsive layout.
+Spec is released independently at version **0.1.41**; KetJS has its own version, **{{VERSION}}**. New KetJS projects declare the compatible Spec dependency for you. Spec uses the public Két Design System, supports English and Vietnamese, and includes light and dark themes and a responsive layout.
 
 ## What Spec does
 
@@ -41,11 +41,10 @@ To regenerate only the contract, run `npm run openapi`. Existing applications ca
 
 ## Use any OpenAPI document
 
-Install the published CLI in the project that owns your document:
+Use the Spec CLI already installed by the KetJS scaffold to render any OpenAPI document:
 
 ```bash
 # Run from: notes
-npm install --save-dev @ketvietlab/ketspec@0.1.41
 npx ketspec build openapi/notes.json --out .ket/api-docs --lang en --theme light
 ```
 
@@ -57,36 +56,18 @@ Operation selection, groups and search use query parameters (`?operation=`, `?gr
 
 ## Render inside an application
 
-For a host that needs its own server route, `renderSpecPage()` returns the complete HTML document. This example uses the assets emitted by the CLI above, served under `/spec/assets/`:
+For a host that needs its own server route, the installed Spec dependency exports
+`renderSpecPage()`, which returns a complete HTML document. Pass the parsed OpenAPI `document`,
+the current request `url`, a `locale` such as `en` or `vi`, and the asset URLs emitted by the CLI.
+Return the result with a `content-type` of `text/html; charset=utf-8`.
 
-```ts
-// File: notes/src/api-reference.ts
-import { readFileSync } from 'node:fs'
-import { renderSpecPage } from '@ketvietlab/ketspec'
+Serve the complete emitted `assets/` directory under a stable prefix such as `/spec/assets/`.
+The `assets` options name `script`, `designSystemStyles`, `styles`, `logo`, `logoDark` and `favicon`;
+keep their URLs aligned with those generated files. To load the document in the browser instead
+of embedding it, pass `specUrl: '/openapi.json'` instead of `document`.
 
-const document = JSON.parse(readFileSync('openapi/notes.json', 'utf8'))
-
-export function apiReference(request: Request): Response {
-  const html = renderSpecPage({
-    document,
-    url: request.url,
-    locale: 'en',
-    assets: {
-      script: '/spec/assets/ketspec.mjs',
-      designSystemStyles: '/spec/assets/design-system.css',
-      styles: '/spec/assets/ketspec.css',
-      logo: '/spec/assets/logo-light.svg',
-      logoDark: '/spec/assets/logo-dark.svg',
-      favicon: '/spec/assets/mark.svg',
-    },
-  })
-  return new Response(html, {
-    headers: { 'content-type': 'text/html; charset=utf-8' },
-  })
-}
-```
-
-Register `apiReference` in your host's route layer and serve those asset paths. To load a document in the browser instead of embedding it, replace `document` with `specUrl: '/openapi.json'`. The browser bundle does not need a KetJS `/_ket/view/` route. Hosts that compose their own page can use the exported `mountSpec` runtime; see the [package README](https://github.com/ketvietlab/ketsuite/tree/master/packages/ketspec).
+The browser bundle does not require a KetJS `/_ket/view/` route. Hosts that compose their own
+page can use the installed dependency's `mountSpec` runtime.
 
 ## Try requests safely
 
@@ -101,4 +82,3 @@ Requests go directly from the reader's browser to the API. Spec reports network 
 - [Declare HTTP contracts and generate OpenAPI](/docs/openapi/).
 - [Create and run a KetJS application](/docs/quick-start/).
 - [Review the KetJS {{VERSION}} release](/docs/release-notes/).
-- [Read Spec's package documentation](https://github.com/ketvietlab/ketsuite/tree/master/packages/ketspec).

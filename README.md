@@ -13,15 +13,12 @@ documentation site and learning downloads. npm manifests and locks are generated
 change has a commit with a `Version-Reason` trailer and executable documentation/lab evidence in
 [CHANGE_LOG](CHANGE_LOG). See [Publishing packages](https://ketjs.dev/docs/releasing/) for the workflow.
 
-The active repository is [faifoapp/ketjs](https://github.com/faifoapp/ketjs). The former
-[ketvietlab/ketjs](https://github.com/ketvietlab/ketjs) repository is archived. Framework packages
-now use the `@faifoapp` npm scope; this first release keeps version `1.0.0-rc.2` under the `next`
-tag. Install `@faifoapp/ketjs@next`, and migrate companion packages to the same exact version.
-Historical `@ketvietlab` releases remain available for existing applications.
-The standalone persisted-upgrade fixture keeps its pinned `@ketvietlab` dependencies and runs
-outside the current workspace compilation to verify that historical data still upgrades.
-The private documentation site uses a local compatibility bridge for its legacy design-system
-dependency; both package scopes resolve to the same `@faifoapp/ketjs-view` runtime instance.
+The active repository is [faifoapp/ketjs](https://github.com/faifoapp/ketjs). Framework packages
+use the `@faifoapp` npm scope; the current release is `1.0.0-rc.2` under the `next` tag.
+Install `@faifoapp/ketjs@next`, and pin companion packages to the same exact version.
+The standalone persisted-upgrade fixture retains its frozen dependencies and runs outside the
+current workspace compilation. The private documentation site bridges its legacy design-system
+dependency to the same `@faifoapp/ketjs-view` runtime instance.
 
 **[Get started](#get-started)** · [Create a static site](#static-site) ·
 [View packages](#a-small-core-optional-adapters)
@@ -108,7 +105,7 @@ HTML previews and deterministic PDF rendering for those report contracts.
 | Native HTTP routes and forms | Web behavior connected to your domain functions and validation contracts |
 | Transactional form actions | Shared nested contracts, scoped drafts, revision-aware commands and atomic retry receipts |
 | HTTP function bindings and OpenAPI | REST-style operations derived from server functions, checked both ways, with a generated OpenAPI 3.1 document |
-| API reference | New applications can build a static [Spec](https://github.com/ketvietlab/ketsuite/tree/develop/packages/ketspec) reference with `npm run api:docs` |
+| API reference | New applications can build a static [Spec](https://ketjs.dev/spec/) reference with `npm run api:docs` |
 | Sessions, permissions, and tenant isolation | Explicit identity and access boundaries for business operations |
 | Agent capability descriptors | Discoverable operations with declared permissions and effects |
 | Menus and localization | Module-owned navigation and messages that compose with the application |

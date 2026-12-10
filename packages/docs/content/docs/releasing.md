@@ -21,7 +21,7 @@ the package that names it.
 
 ## One-time npm setup
 
-The `@ketvietlab` scope must belong to the npm account or organization performing the release. Configure the
+The `@faifoapp` scope must belong to the npm account or organization performing the release. Configure the
 GitHub `npm` environment with required reviewers and an `NPM_TOKEN` secret that can publish public packages
 under that scope. Keep two-factor authentication enabled for the npm account.
 
@@ -101,7 +101,7 @@ These proofs establish historical source identity only; they do not assert that 
 change published packages or tags. The current version always needs an exact VERSION commit match
 and fresh source, document and consumer evidence, even when a historical proof exists for its version.
 
-Only the scoped `@ketvietlab` packages are part of the supported package set. Preview releases follow semantic
+Only the scoped `@faifoapp` packages are part of the supported package set. Preview releases follow semantic
 versioning without promising API stability before 1.0. The [support policy](/docs/support-policy/) defines
 the compatibility rules from 1.0. Before promoting the security policy to `develop`,
 [enable private vulnerability reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository)

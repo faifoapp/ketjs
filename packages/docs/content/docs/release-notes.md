@@ -147,7 +147,7 @@ This patch keeps public APIs and application data schemas unchanged. Deploy matc
 - **HTTP function bindings.** Publish server functions as ordinary HTTP operations using `httpRoutes()`, with input mapping and explicit public output projections. Validation, permissions and idempotency remain in `ctx.call`. See [HTTP contracts and OpenAPI](/docs/openapi/).
 - **Declared result cardinality.** Function contracts describe one result, many results or no result, so the runtime and generated response schemas agree.
 - **OpenAPI export.** Export the composed deployment with `httpOpenApiDocument()` or `ket openapi`. See [CLI and configuration](/docs/cli-config/).
-- **Spec in new projects.** `ket new` scaffolds `npm run openapi` and `npm run api:docs`, using the separately released `@ketvietlab/ketspec@0.1.41`. See [Spec](/spec/) for the static reference and try-it console.
+- **Spec in new projects.** `ket new` scaffolds `npm run openapi` and `npm run api:docs`, using the separately released Spec 0.1.41. See [Spec](/spec/) for the static reference and try-it console.
 
 The 0.3.0 history is recorded in its [GitHub release](https://github.com/faifoapp/ketjs/releases/tag/v0.3.0).
 

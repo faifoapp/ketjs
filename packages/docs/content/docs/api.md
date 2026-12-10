@@ -333,7 +333,7 @@ implements KetJS's public `Adapter` contract; core does not import a PostgreSQL 
 - Depend on package entrypoints, not file layout.
 - Generate types from the exact composed app with `ket types`.
 - Pin versions while KetJS remains pre-release. `ket new` writes the exact release, and overrides the
-  `@faifoapp/ketjs-view` that `@ketvietlab/ketspec` depends on so one renderer is installed.
+  view runtime used by Spec so one renderer is installed.
 - Review manifest and migration diffs when upgrading.
 - Treat identifiers persisted in databases, queues, storage, and cookies as compatibility contracts even
   when TypeScript signatures still compile.

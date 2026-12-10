@@ -522,7 +522,7 @@ published, and which renderer consumes it, remain application decisions.
 
 ## Reading the document
 
-[Spec](https://github.com/ketvietlab/ketsuite/tree/develop/packages/ketspec) is a static API reference and try-it
+[Spec](/spec/) is a static API reference and try-it
 console from KetSuite. A new `ket new` project includes it as a pinned development tool:
 
 ```sh

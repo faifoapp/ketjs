@@ -58,11 +58,12 @@ no module install state, module group catalogue, or runtime enable/disable lifec
 String entries in `styles` resolve inside the module's `assets` directory. A module consuming a
 stylesheet owned by another installed package passes the resolved file URL instead; KetJS serves
 that package directory directly, so relative CSS imports continue to work and the consumer does not
-keep a copied bundle:
+keep a copied bundle. In this example, `@your-org/design-system` stands for the installed package
+that owns the stylesheet:
 
 ```ts
 // File: src/modules/backend/index.ts
-const designSystemStyles = new URL(import.meta.resolve('@ketvietlab/design-system/styles.css'))
+const designSystemStyles = new URL(import.meta.resolve('@your-org/design-system/styles.css'))
 
 export const backend = defineModule({
   name: 'backend',
