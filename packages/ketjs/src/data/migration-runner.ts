@@ -8,6 +8,7 @@ import {
   writeDeployment,
 } from './fleet.ts'
 import { artifactPhysicalSchemaIssues } from './physical.ts'
+import { runManualMigration } from './manual-migration-sql.ts'
 import {
   emptySchema,
   internalModelTables,
@@ -253,7 +254,8 @@ export async function baselineMigrationArtifacts(
 }
 
 /** Explicitly apply application-owned DDL/backfill for the next reviewed manual artifact.
- * The callback receives the migration transaction. Do not start or end it inside the callback.
+ * The callback receives a guarded adapter for the migration transaction. Each
+ * SQL call accepts one ordinary data or table/index statement, not transaction control.
  * No SQL is read from external scripts by the framework. A retry checks history and does not
  * invoke the callback again once this artifact's manual outcome is recorded.
  */
@@ -275,7 +277,7 @@ export async function confirmArtifactMigration(
     if (state.phase !== 'artifact' || index !== state.history.length)
       invalidArtifact('manual artifact is not the next transition; apply its parent first')
     checkPolicy(artifact, options)
-    await change(tx)
+    await runManualMigration(tx, change)
     await checkPhysical(tx, footprint, artifact.metadata.target.schema)
     await record(tx, artifact, index + 1, 'manual')
   })

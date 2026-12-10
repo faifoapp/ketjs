@@ -19,8 +19,9 @@ Redirected or changed destinations keep their own URL and never inherit the orig
 ## Model migrations
 
 Set `migration: { mode: 'artifact', dialect, directory }` on a deployment to generate and commit SQL
-offline with `ket migrate generate`, then run `ket migrate apply` before HTTP, worker or provisioning
-access. The CLI records a verified history on each SQLite or PostgreSQL database, including each tenant.
+offline without loading a database driver with `ket migrate generate`. Run `ket migrate apply` before
+HTTP, worker or provisioning access. The CLI records a verified history on each SQLite or PostgreSQL
+database, including each tenant.
 Deployments without this setting keep legacy migration. See [Migrations and adapters](../docs/content/docs/migrations.md#committed-sql-artifacts).
 
 ## Create an application

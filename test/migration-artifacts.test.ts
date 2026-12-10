@@ -39,6 +39,7 @@ const moduleOf = (extra: 'none' | 'optional' | 'unique' | 'required' | 'remove' 
       Entry: {
         fields: {
           id: 'id',
+          price: 'decimal?',
           ...(extra !== 'remove' ? { title: 'text?' } : {}),
           ...(extra === 'none' || extra === 'remove' ? {} : { count: extra === 'required' ? 'int' : 'int?' }),
         },
@@ -229,6 +230,57 @@ test('SQLite concurrent connections never both execute the same artifact', async
   }
 })
 
+async function assertManualTransactionBoundary(
+  adapter: ReturnType<typeof sqliteAdapter>,
+  loc: ReturnType<typeof scratch>,
+) {
+  const first = generateMigrationArtifact(loc, dbKey, targetOf())!.artifact.metadata.id
+  await applyMigrationArtifacts(adapter, readMigrationArtifacts(loc, dbKey))
+  const next = generateMigrationArtifact(loc, dbKey, targetOf('required'), { manual: true })!.artifact
+    .metadata.id
+  const chain = readMigrationArtifacts(loc, dbKey)
+  const options = { ...loc, datastore: dbKey, id: next }
+  await adapter.exec("INSERT INTO catalog_entry (id, title) VALUES ('one', 'original')")
+  for (const sql of ['/* not a boundary */ COMMIT', "UPDATE catalog_entry SET title = 'wrong'; END"]) {
+    await assert.rejects(
+      confirmArtifactMigration(adapter, options, async (tx) => {
+        await tx.exec("UPDATE catalog_entry SET title = 'changed; still one statement'; -- trailing comment")
+        await assert.rejects(tx.exec(sql), /runner owns the transaction/)
+        await assert.rejects(
+          tx.run("UPDATE catalog_entry SET title = 'not allowed'"),
+          /runner owns the transaction/,
+        )
+      }),
+      /runner owns the transaction/,
+    )
+  }
+  const insert = adapter.name === 'sqlite' ? 'INSERT OR ROLLBACK' : 'INSERT'
+  await assert.rejects(
+    confirmArtifactMigration(adapter, options, async (tx) => {
+      await tx.exec("UPDATE catalog_entry SET title = 'must roll back'")
+      await assert.rejects(tx.exec(`${insert} INTO catalog_entry (id) VALUES ('one')`))
+      await assert.rejects(tx.exec("UPDATE catalog_entry SET title = 'not allowed'"))
+    }),
+    /unique/i,
+  )
+  assert.equal((await adapter.all('SELECT title FROM catalog_entry'))[0]?.title, 'original')
+  const status = await migrationArtifactStatus(adapter, chain)
+  assert.deepEqual(status.history, [{ id: first, outcome: 'executed' }])
+  assert.deepEqual(status.pending, [next])
+}
+
+test('SQLite manual migration blocks commit and cannot continue after automatic rollback', async () => {
+  const loc = scratch()
+  const adapter = sqliteAdapter()
+  await adapter.open()
+  try {
+    await assertManualTransactionBoundary(adapter, loc)
+  } finally {
+    await adapter.close()
+    loc.close()
+  }
+})
+
 test('CLI generates a shared union offline, inspects without files and reports partial fleet apply', async () => {
   const loc = scratch()
   try {
@@ -358,6 +410,134 @@ test('artifact-mode HTTP single/lazy tenant and worker refuse pending model DDL'
   }
 })
 
+test('CLI status and apply use the default store for an artifact-mode worker without serve', () => {
+  const loc = scratch()
+  try {
+    const workspace = join(loc.directory, 'workspace.mjs')
+    writeFileSync(
+      workspace,
+      `import { defineDeployment, defineModule } from ${JSON.stringify(ket)}
+const catalog = defineModule({ name: 'catalog', models: { Entry: { fields: { id: 'id' } } } })
+export const [jobs] = [defineDeployment({
+  name: 'jobs', modules: [catalog], headless: true, datastore: ${JSON.stringify(dbKey)},
+  worker: { queues: { background: 1 } },
+  migration: { mode: 'artifact', dialect: 'sqlite', directory: './history' },
+})]
+export const deployments = [jobs]`,
+    )
+    const run = (...args: string[]) =>
+      spawnSync(process.execPath, args, {
+        cwd: loc.directory,
+        encoding: 'utf8',
+        timeout: 15_000,
+        env: {
+          ...process.env,
+          DATABASE_URL: undefined,
+          KET_SQLITE: undefined,
+          KET_MIGRATE: '0',
+          KET_LOG: 'null',
+        },
+      })
+    const command = (...args: string[]) => run(cli, ...args, '--workspace', workspace)
+    const generate = command(
+      'migrate',
+      'generate',
+      '--datastore',
+      dbKey,
+      '--dialect',
+      'sqlite',
+      '--dir',
+      './history',
+    )
+    assert.equal(generate.status, 0, generate.stderr)
+    const status = () => command('migrate', 'status', '--deployment', 'jobs')
+    const fresh = status()
+    assert.equal(fresh.status, 0, fresh.stderr)
+    assert.match(fresh.stdout, /no database file; 1 pending/)
+    assert(!existsSync(join(loc.directory, '.ket')))
+    const applied = command('migrate', 'apply', '--deployment', 'jobs')
+    assert.equal(applied.status, 0, applied.stderr)
+    assert.match(applied.stdout, /jobs: executed/)
+    const ready = status()
+    assert.equal(ready.status, 0, ready.stderr)
+    assert.match(ready.stdout, /0 pending/)
+    const worker = run(
+      '--input-type=module',
+      '--eval',
+      `import { bootWorker } from ${JSON.stringify(ket)}
+import { jobs } from './workspace.mjs'
+const worker = await bootWorker(jobs)
+await worker.close()
+console.log('worker-ready')`,
+    )
+    assert.equal(worker.status, 0, worker.stderr)
+    assert.match(worker.stdout, /worker-ready/)
+  } finally {
+    loc.close()
+  }
+})
+
+test('CLI generates both dialects when native SQLite and PostgreSQL imports are unavailable', () => {
+  const loc = scratch()
+  try {
+    const workspace = join(loc.directory, 'workspace.mjs')
+    writeFileSync(
+      workspace,
+      `import { defineDeployment, defineModule } from ${JSON.stringify(ket)}
+const catalog = defineModule({ name: 'catalog', models: { Entry: { fields: { id: 'id', count: 'int?' } } } })
+export const deployments = [defineDeployment({ name: 'offline', modules: [catalog], headless: true })]`,
+    )
+    const importFence = join(loc.directory, 'no-drivers.mjs')
+    writeFileSync(
+      importFence,
+      `import { registerHooks } from 'node:module'
+registerHooks({ resolve(specifier, context, next) {
+  if (specifier === 'node:sqlite' || specifier === 'postgres' || specifier.startsWith('@ketvietlab/ketjs-postgres'))
+    throw Error('database driver unavailable: ' + specifier)
+  return next(specifier, context)
+} })`,
+    )
+    for (const [dialect, type] of [
+      ['sqlite', 'INTEGER'],
+      ['postgres', 'BIGINT'],
+    ] as const) {
+      const directory = join(loc.directory, dialect)
+      const result = spawnSync(
+        process.execPath,
+        [
+          '--no-experimental-sqlite',
+          '--import',
+          importFence,
+          cli,
+          'migrate',
+          'generate',
+          '--workspace',
+          workspace,
+          '--datastore',
+          'main',
+          '--dialect',
+          dialect,
+          '--dir',
+          directory,
+        ],
+        {
+          cwd: loc.directory,
+          encoding: 'utf8',
+          env: { ...process.env, DATABASE_URL: 'postgres://offline.invalid' },
+        },
+      )
+      assert.equal(result.status, 0, result.stderr)
+      const [file, ...extra] = readdirSync(directory)
+      assert(file)
+      assert.equal(extra.length, 0)
+      assert.match(readFileSync(join(directory, file), 'utf8'), new RegExp(`"count" ${type}`))
+    }
+    assert(!existsSync(join(loc.directory, '.ket')))
+  } finally {
+    loc.close()
+  }
+})
+
 test(
   'live PostgreSQL runs dialect SQL once across concurrent connections and rolls back a failed upgrade',
   live,
@@ -457,3 +637,151 @@ test('live PostgreSQL artifact status verifies primary keys under a SELECT-only 
     }
   }
 })
+
+async function withPostgresDatabase(
+  run: (
+    db: ReturnType<typeof postgresAdapter>,
+    url: URL,
+    admin: ReturnType<typeof postgresAdapter>,
+  ) => Promise<void>,
+) {
+  const name = `ket_artifact_${randomUUID().replaceAll('-', '')}`
+  const admin = postgresAdapter(adminUrl.toString())
+  const url = new URL(adminUrl)
+  url.pathname = `/${name}`
+  const db = postgresAdapter(url.toString())
+  await admin.open()
+  try {
+    await admin.exec(`CREATE DATABASE "${name}"`)
+    await db.open()
+    await run(db, url, admin)
+  } finally {
+    try {
+      await db.close()
+      await admin.exec(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`)
+    } finally {
+      await admin.close()
+    }
+  }
+}
+
+test(
+  'live PostgreSQL refuses legacy writers without access to the artifact history table',
+  live,
+  async (t) => {
+    const loc = scratch('postgres')
+    const role = `ket_legacy_${randomUUID().replaceAll('-', '')}`
+    const password = randomUUID()
+    let roleAdmin: ReturnType<typeof postgresAdapter> | undefined
+    try {
+      await withPostgresDatabase(async (db, url, admin) => {
+        const [adminRole] = await admin.all(
+          'SELECT rolcreaterole, current_user AS name FROM pg_roles WHERE rolname = current_user',
+        )
+        if (!adminRole?.rolcreaterole)
+          return t.skip('PostgreSQL fixture needs CREATEROLE for the legacy login')
+        await admin.exec(`CREATE ROLE "${role}" LOGIN PASSWORD '${password}'`)
+        roleAdmin = postgresAdapter(adminUrl.toString())
+        await db.exec(`GRANT USAGE, CREATE ON SCHEMA public TO "${role}"`)
+        url.username = role
+        url.password = password
+        const legacy = postgresAdapter(url.toString())
+        await legacy.open()
+        try {
+          const manifest = composeWorkspace([specOf()]).deployments.catalog!
+          await migrateOne(legacy, manifest, { deployment: 'catalog' })
+          await legacy.exec(
+            `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${db.quoteIdent(String(adminRole.name))}`,
+          )
+          const first = generateMigrationArtifact(loc, dbKey, targetOf())!.artifact.metadata.id
+          await baselineMigrationArtifacts(db, readMigrationArtifacts(loc, dbKey), first)
+          assert(!Object.hasOwn(await legacy.introspect(), 'ket_migration_history'))
+          const markers = () =>
+            Promise.all([
+              legacy.all('SELECT * FROM ket_migration'),
+              legacy.all('SELECT * FROM ket_migration_deployment'),
+            ])
+          const before = await markers()
+          const newer = composeWorkspace([specOf('optional')]).deployments.catalog!
+          await assert.rejects(migrateOne(legacy, newer, { deployment: 'catalog' }), /not a legacy writer/)
+          assert.deepEqual(await markers(), before)
+          assert.equal((await legacy.introspect()).catalog_entry?.count, undefined)
+        } finally {
+          await legacy.close()
+        }
+      })
+    } finally {
+      try {
+        if (roleAdmin) {
+          await roleAdmin.open()
+          await roleAdmin.exec(`DROP ROLE "${role}"`)
+        }
+      } finally {
+        await roleAdmin?.close()
+        loc.close()
+      }
+    }
+  },
+)
+
+test(
+  'live PostgreSQL readiness and baseline reject a numeric precision or scale modifier',
+  live,
+  async () => {
+    const loc = scratch('postgres')
+    const initial = generateMigrationArtifact(loc, dbKey, targetOf())!.artifact
+    const chain = readMigrationArtifacts(loc, dbKey)
+    const narrow = 'ALTER TABLE catalog_entry ALTER COLUMN price TYPE NUMERIC(6,0)'
+    const drift = /catalog_entry\.price has type numeric\(6,0\); expected numeric/
+    try {
+      await withPostgresDatabase(async (db, url) => {
+        await applyMigrationArtifacts(db, chain)
+        assert.deepEqual((await migrationArtifactStatus(db, chain)).pending, [])
+        const spec = {
+          ...specOf(),
+          migration: { directory: loc.directory, mode: 'artifact' as const, dialect: loc.dialect },
+          serve: {
+            openStore: async () => {
+              const store = postgresAdapter(url.toString())
+              await store.open()
+              return store
+            },
+          },
+          worker: { queues: { background: 1 } },
+        }
+        const worker = await bootWorker(spec, { env: { KET_LOG: 'null' } })
+        await worker.close()
+        await db.exec(narrow)
+        await assert.rejects(migrationArtifactStatus(db, chain), drift)
+        await assert.rejects(bootWorker(spec, { env: { KET_LOG: 'null' } }), drift)
+      })
+      await withPostgresDatabase(async (db) => {
+        const manifest = composeWorkspace([specOf()]).deployments.catalog!
+        await migrateOne(db, manifest, { deployment: 'catalog' })
+        await db.exec(narrow)
+        await assert.rejects(baselineMigrationArtifacts(db, chain, initial.metadata.id), drift)
+        assert.equal((await migrationArtifactStatus(db, chain)).phase, 'legacy')
+        await db.exec('ALTER TABLE catalog_entry ALTER COLUMN price TYPE NUMERIC')
+        assert.equal(
+          (await baselineMigrationArtifacts(db, chain, initial.metadata.id))[0]?.outcome,
+          'adopted',
+        )
+      })
+    } finally {
+      loc.close()
+    }
+  },
+)
+
+test(
+  'live PostgreSQL manual migration blocks commit and rolls back after a caught SQL error',
+  live,
+  async () => {
+    const loc = scratch('postgres')
+    try {
+      await withPostgresDatabase((db) => assertManualTransactionBoundary(db, loc))
+    } finally {
+      loc.close()
+    }
+  },
+)

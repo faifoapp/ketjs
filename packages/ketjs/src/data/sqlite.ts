@@ -1,5 +1,5 @@
 // SQLite adapter on node:sqlite. Zero dependencies - this ships inside Node.
-import { DatabaseSync } from 'node:sqlite'
+import type { DatabaseSync } from 'node:sqlite'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { statSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
@@ -306,7 +306,10 @@ function makeSqliteAdapter(path: string, readOnly: boolean): Adapter {
       return databaseIdentity
     },
     async open() {
-      await serialize(() => {
+      await serialize(async () => {
+        // Import only when opening a connection. Offline workspace composition
+        // can import the public KetJS entrypoint with no database drivers.
+        const { DatabaseSync } = await import('node:sqlite')
         db = new DatabaseSync(path, { readOnly })
         db.function('ket_date_bucket', (value, interval, timezone) =>
           dateBucket(value, String(interval) as Parameters<typeof dateBucket>[1], String(timezone)),

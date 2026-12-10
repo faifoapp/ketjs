@@ -83,41 +83,32 @@ async function inspectSqliteTable(adapter: Adapter, table: string): Promise<Phys
 }
 
 async function inspectPostgresTable(adapter: Adapter, table: string): Promise<PhysicalTable | null> {
+  // format_type retains modifiers like numeric(6,0). The underlying catalog
+  // also exposes primary-key membership without requiring write privileges.
   const rows = await adapter.all(
-    `SELECT column_name, data_type, is_nullable
-       FROM information_schema.columns
-      WHERE table_schema = 'public' AND table_name = $1
-      ORDER BY ordinal_position`,
+    `SELECT a.attname AS column_name,
+            pg_catalog.format_type(a.atttypid, a.atttypmod) AS data_type,
+            NOT a.attnotnull AS is_nullable,
+            EXISTS (
+              SELECT 1 FROM pg_catalog.pg_constraint con
+              WHERE con.conrelid = c.oid AND con.contype = 'p' AND a.attnum = ANY (con.conkey)
+            ) AS is_primary
+       FROM pg_catalog.pg_class c
+       JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+       JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid
+      WHERE n.nspname = 'public' AND c.relname = $1 AND a.attnum > 0 AND NOT a.attisdropped
+      ORDER BY a.attnum`,
     [table],
   )
   if (!rows.length) return null
-
-  // information_schema.table_constraints hides keys from SELECT-only roles.
-  // Read constraint membership by table OID so inspection needs no write grants.
-  const primary = new Set(
-    (
-      await adapter.all(
-        `SELECT attribute.attname AS column_name
-           FROM pg_catalog.pg_class table_class
-           JOIN pg_catalog.pg_namespace namespace ON namespace.oid = table_class.relnamespace
-           JOIN pg_catalog.pg_constraint constraint_meta ON constraint_meta.conrelid = table_class.oid
-           JOIN pg_catalog.pg_attribute attribute
-             ON attribute.attrelid = table_class.oid AND attribute.attnum = ANY (constraint_meta.conkey)
-          WHERE namespace.nspname = 'public'
-            AND table_class.relname = $1
-            AND constraint_meta.contype = 'p'`,
-        [table],
-      )
-    ).map((row) => String(row.column_name)),
-  )
 
   const columns: PhysicalTable['columns'] = {}
   for (const row of rows) {
     const name = String(row.column_name)
     columns[name] = {
       type: normalizeType(row.data_type),
-      nullable: String(row.is_nullable).toUpperCase() === 'YES',
-      primary: primary.has(name),
+      nullable: truthy(row.is_nullable),
+      primary: truthy(row.is_primary),
     }
   }
 

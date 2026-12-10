@@ -186,10 +186,22 @@ export async function verifyPhysicalSchema(
 export const SCHEMA_MIGRATION_LOCK = 1262835800
 
 async function assertLegacyMigrationAllowed(adapter: Adapter) {
-  if (
-    (adapter.name === 'sqlite' || adapter.name === 'postgres') &&
-    Object.hasOwn(await adapter.introspect(), migrationHistoryTable)
-  )
+  // The legacy role may own the old markers but have no privileges on the
+  // artifact role's history table. information_schema.columns hides that table.
+  const history =
+    adapter.name === 'postgres'
+      ? await adapter.all(
+          `SELECT 1 FROM pg_catalog.pg_class c
+           JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+           WHERE n.nspname = 'public' AND c.relname = $1`,
+          [migrationHistoryTable],
+        )
+      : adapter.name === 'sqlite'
+        ? await adapter.all("SELECT 1 FROM main.sqlite_schema WHERE name = ? AND type IN ('table', 'view')", [
+            migrationHistoryTable,
+          ])
+        : []
+  if (history.length)
     throw new Error(
       'Datastore uses committed migration artifacts; use ket migrate apply or confirmArtifactMigration, not a legacy writer',
     )

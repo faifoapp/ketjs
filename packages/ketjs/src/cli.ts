@@ -262,11 +262,12 @@ async function migrateCommitted(action: string, ws: Workspace, specs: Deployment
     throw new Error(
       'usage: ket migrate baseline --at REVIEWED_INITIAL_ID [--deployment NAME] [--tenant KEY | --all]',
     )
-  if (!all && !opt('deployment') && specs.filter((spec) => spec.serve).length > 1)
+  const runtimes = specs.filter((spec) => spec.serve || spec.worker)
+  if (!all && !opt('deployment') && runtimes.length > 1)
     throw new Error('multiple deployments have stores; pass --deployment NAME')
-  const spec = all ? pickFleetSpec(specs) : pickSpec(specs)
-  const serve = spec.serve
-  if (!serve) throw new Error(`deployment "${spec.name}" declares no serve block`)
+  const spec = all ? pickFleetSpec(specs) : pickSpec(opt('deployment') || !runtimes.length ? specs : runtimes)
+  // Worker-only deployments use the same default SQLite store as HTTP.
+  const serve = spec.serve ?? {}
   const chain = deploymentArtifactChain(spec, ws.deployments[spec.name]!)
   // Apply the complete logical datastore, even when opened through just one of its deployments.
   const slot = ws.datastores[spec.datastore ?? 'main']!

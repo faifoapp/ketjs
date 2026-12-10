@@ -60,6 +60,8 @@ artifact. The legacy union marker, per-deployment ownership, and model catalog m
 A database with no known applied schema and existing application objects is not empty and cannot be
 adopted. Baseline records `adopted`, does not execute its SQL, and cannot skip later data steps. An
 existing history always disables the legacy marker writers, even if a deployment later omits `migration`.
+On PostgreSQL this also applies to a legacy role with no grants on the artifact history table.
+Column type checks include declared modifiers, such as a fixed precision or scale on `NUMERIC`.
 
 ### Manual DDL and backfills
 
@@ -81,8 +83,11 @@ await confirmArtifactMigration(adapter, {
 })
 ```
 
-Pass an open root adapter. The callback uses the runner's transaction and must not commit or roll it
-back itself. It runs only when the named transition is next and the physical schema matches its parent.
+Pass an open root adapter. The callback uses the runner's transaction. Pass one ordinary data or
+table/index DDL statement per SQL call. Do not pass whole scripts, transaction control, session
+commands, or procedural bodies. Bind values rather than using PostgreSQL dollar quoting or backslash
+escapes in string literals. A rejected or failed operation fails the migration even if the callback
+catches it. The callback runs only when the named transition is next and the physical schema matches its parent.
 KetJS verifies the result and records `manual`, not `executed`. On failure, both the data work and the
 marker changes roll back. On retry after success, the callback is not invoked again. New databases must
 also run each manual step in order, even if a backfill has no rows to update. Resume normal apply after

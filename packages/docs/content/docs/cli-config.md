@@ -102,6 +102,9 @@ inspection reads a checkpointed file and refuses a live journal rather than crea
 or provide an existing read-only inspection store. `apply`, `status` and `baseline` take `--tenant KEY`
 or `--all` on tenant deployments. A fleet continues after a database fails, prints results for each and
 exits non-zero if any failed. See [Committed SQL artifacts](/ketjs/migrations/#committed-sql-artifacts).
+Worker-only deployments without a `serve` block can use these commands with the default SQLite store,
+just as the worker does. Select `--deployment NAME` explicitly when the workspace declares multiple
+HTTP or worker runtimes.
 
 For deployments that still use legacy migration:
 
