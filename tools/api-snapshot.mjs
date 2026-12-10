@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   getLeadingCommentRanges,
@@ -20,6 +20,7 @@ import {
   isStringLiteral,
 } from 'typescript/unstable/ast/is'
 import { API, SymbolFlags } from 'typescript/unstable/sync'
+import { frameworkWorkspaces } from './framework-workspaces.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const SNAPSHOTS = 'api-snapshots'
@@ -45,11 +46,9 @@ const REFERENCE_DECLARATIONS = new Set([
 
 /** @param {string} root @returns {Entrypoint[]} */
 function publishedEntrypoints(root) {
-  const packages = join(root, 'packages')
-  return readdirSync(packages, { withFileTypes: true }).flatMap((directory) => {
-    const packageRoot = join(packages, directory.name)
+  return frameworkWorkspaces(root).flatMap((directory) => {
+    const packageRoot = join(root, directory)
     const manifestPath = join(packageRoot, 'package.json')
-    if (!directory.isDirectory() || !existsSync(manifestPath)) return []
     const manifest = /** @type {Manifest} */ (JSON.parse(readFileSync(manifestPath, 'utf8')))
     if (manifest.private) return []
 
@@ -64,7 +63,7 @@ function publishedEntrypoints(root) {
       const path = resolve(packageRoot, types)
       if (!existsSync(path)) throw new Error(`Missing ${path}. Run npm run build first.`)
       const snapshot = join(
-        directory.name,
+        basename(directory),
         `${subpath === '.' ? 'root' : `subpaths/${subpath.slice(2)}`}${SUFFIX}`,
       )
       return { name, path, snapshot, packageRoot }
