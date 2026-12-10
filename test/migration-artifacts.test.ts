@@ -6,15 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import {
-  composeWorkspace,
-  defineModule,
-  migrateOne,
-  schemaFromManifest,
-  sqliteAdapter,
-} from '@ketvietlab/ketjs'
-import type { Adapter } from '@ketvietlab/ketjs'
-import { postgresAdapter } from '@ketvietlab/ketjs-postgres'
+import type { Adapter } from '../packages/ketjs/src/index.ts'
 import { bootDeployment } from '../packages/ketjs/src/server/boot.ts'
 import { bootWorker } from '../packages/ketjs/src/server/worker.ts'
 import {
@@ -29,6 +21,18 @@ import {
   migrationArtifactStatus,
 } from '../packages/ketjs/src/data/migration-runner.ts'
 import { adminUrl, live } from './postgres-live.ts'
+
+// Use the built workspace packages by their public names on either npm scope.
+const packageName = (directory: string) => {
+  const manifest = new URL(`../../packages/${directory}/package.json`, import.meta.url)
+  return (JSON.parse(readFileSync(manifest, 'utf8')) as { name: string }).name
+}
+const core: typeof import('../packages/ketjs/src/index.ts') = await import(packageName('ketjs'))
+const { composeWorkspace, defineModule, migrateOne, schemaFromManifest, sqliteAdapter } = core
+const postgresPackage = packageName('ketjs-postgres')
+const { postgresAdapter }: typeof import('../packages/ketjs-postgres/src/index.ts') = await import(
+  postgresPackage
+)
 
 const dbKey = 'shared_models'
 const cli = fileURLToPath(new URL('../packages/ketjs/src/cli.js', import.meta.url))
@@ -651,7 +655,7 @@ export const deployments = [defineDeployment({ name: 'offline', modules: [catalo
       importFence,
       `import { registerHooks } from 'node:module'
 registerHooks({ resolve(specifier, context, next) {
-  if (specifier === 'node:sqlite' || specifier === 'postgres' || specifier.startsWith('@ketvietlab/ketjs-postgres'))
+  if (specifier === 'node:sqlite' || specifier === 'postgres' || specifier.startsWith(${JSON.stringify(postgresPackage)}))
     throw Error('database driver unavailable: ' + specifier)
   return next(specifier, context)
 } })`,
