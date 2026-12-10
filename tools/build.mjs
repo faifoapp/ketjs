@@ -16,9 +16,10 @@ import {
 } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { dirname, extname, join, relative } from 'node:path'
+import { basename, dirname, extname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildArtifactsExist } from './build-artifacts.mjs'
+import { frameworkWorkspaces } from './framework-workspaces.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const BUILD = join(ROOT, '.build')
@@ -26,14 +27,8 @@ const TYPES = join(ROOT, '.types')
 const PACKAGES = join(ROOT, 'packages')
 const LOCK = join(ROOT, '.ket-build.lock')
 const FINGERPRINT = '.ket-build-fingerprint'
-const packageNames = readdirSync(PACKAGES, { withFileTypes: true })
-  .filter(
-    (entry) =>
-      entry.isDirectory() &&
-      existsSync(join(PACKAGES, entry.name, 'package.json')) &&
-      existsSync(join(PACKAGES, entry.name, 'src')),
-  )
-  .map((entry) => entry.name)
+const workspaces = frameworkWorkspaces(ROOT)
+const packageNames = workspaces.map((path) => basename(path))
 
 const tsc = join(ROOT, 'node_modules', '.bin', 'tsc')
 const codeExtension = new Set(['.ts', '.tsx', '.mts', '.cts'])
@@ -94,7 +89,7 @@ const acquireLock = async () => {
 
 const sourceFingerprint = () => {
   const hash = createHash('sha256')
-  const roots = ['packages', 'test', 'tools', 'bench']
+  const roots = [...workspaces, 'test', 'tools', 'bench']
   const files = [
     'VERSION',
     'package.json',
@@ -108,7 +103,7 @@ const sourceFingerprint = () => {
     for (const entry of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
       const path = join(dir, entry.name)
       if (entry.isDirectory()) {
-        if (entry.name !== 'dist') visit(path)
+        if (entry.name !== 'dist' && entry.name !== 'node_modules') visit(path)
       } else if (buildInputs.has(extname(entry.name))) {
         files.push(path)
       }

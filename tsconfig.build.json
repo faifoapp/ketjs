@@ -12,6 +12,7 @@
   "exclude": [
     ".build",
     "packages/*/dist",
+    "packages/lantern",
     "node_modules",
     "bench/form-comparison",
     "bench/mirror-comparison",

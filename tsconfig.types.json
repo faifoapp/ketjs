@@ -10,5 +10,5 @@
     "rewriteRelativeImportExtensions": true
   },
   "include": ["packages/*/src/**/*"],
-  "exclude": ["packages/*/dist", "node_modules"]
+  "exclude": ["packages/*/dist", "packages/lantern", "node_modules"]
 }

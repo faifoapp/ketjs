@@ -1,0 +1,68 @@
+{
+  "name": "@faifoapp/lantern",
+  "version": "0.1.46",
+  "description": "Lantern: an API reference and try-it console for OpenAPI 3 documents, built on Faifo Design.",
+  "type": "module",
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/faifoapp/ketjs.git",
+    "directory": "packages/lantern"
+  },
+  "homepage": "https://github.com/faifoapp/ketjs/tree/integration/packages/lantern#readme",
+  "bugs": {
+    "url": "https://github.com/faifoapp/ketjs/issues"
+  },
+  "keywords": [
+    "openapi",
+    "api-reference",
+    "design-system",
+    "ketjs"
+  ],
+  "engines": {
+    "node": "^24.24.0 || >=26.15.0"
+  },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "npm run build && node --test test/*.test.ts",
+    "prepack": "npm run build",
+    "test:pack": "node tools/check-tarball.mjs"
+  },
+  "bin": {
+    "lantern": "./dist/cli.js",
+    "ketspec": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./browser": "./dist/browser/ketspec.mjs",
+    "./styles.css": "./dist/styles.css",
+    "./assets/logo-light.svg": "./dist/assets/logo-light.svg",
+    "./assets/logo-dark.svg": "./dist/assets/logo-dark.svg",
+    "./assets/mark.svg": "./dist/assets/mark.svg"
+  },
+  "dependencies": {
+    "faifo-design": "0.5.7",
+    "@faifoapp/ketjs-view": "1.0.0-rc.4"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "registry": "https://registry.npmjs.org/"
+  },
+  "files": [
+    "dist"
+  ],
+  "devDependencies": {
+    "@types/node": "26.2.0",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}
