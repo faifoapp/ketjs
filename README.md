@@ -135,8 +135,11 @@ has no runtime dependencies.
 | [`@faifoapp/ketjs-view-tools`](packages/ketjs-view-tools) | Static page building, asset bundling, and development tools |
 | [`@faifoapp/create-view`](packages/create-view) | Static-site scaffolding |
 
-This repository owns these five framework packages. KetSuite, its design system, Flow, and Website
-clients live in the KetSuite source and consume ketjs from npm.
+These five packages share the framework release. KetSuite, its design system, Flow, and Website
+clients live outside this repository and consume ketjs from npm.
+
+[Lantern](packages/lantern/README.md) turns an OpenAPI 3 document into a static API reference and
+request console. It builds and packs independently and is not part of the framework release.
 
 ## Get started
 

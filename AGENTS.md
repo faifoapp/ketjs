@@ -4,11 +4,14 @@ This file is the canonical repository guide for coding agents and contributors.
 
 ## Repository scope
 
-This repository holds the ketjs framework only: `ketjs`, `ketjs-view`, `ketjs-postgres`,
+The coordinated ketjs framework consists of `ketjs`, `ketjs-view`, `ketjs-postgres`,
 `ketjs-view-tools` and `create-view`. KetSuite, the design system, Flow and Website clients live
 in the KetSuite source and consume ketjs from npm; do not add them back here.
 The framework marketing and documentation site lives in `packages/docs`; it is a private,
 independently installed ketjs-view consumer for `ketjs.dev`, not a published framework package.
+Lantern, the OpenAPI reference and request console, lives in `packages/lantern`. Install, build,
+test, and pack it in that directory. It consumes published dependencies and has its own lockfile
+and version, outside the framework workspaces, version mirrors, release, and audit inventory.
 A framework change a consumer needs is released from this repository and then adopted by version.
 `skills/ketjs` is the agent skill for consumers writing code on ketjs. It summarizes the documentation
 and links to it rather than restating every contract. A change to a contract it summarizes updates the skill

@@ -9,6 +9,7 @@
   "exclude": [
     "node_modules",
     "packages/*/dist",
+    "packages/lantern",
     "bench/form-comparison",
     "bench/mirror-comparison",
     "bench/service-rpc",
