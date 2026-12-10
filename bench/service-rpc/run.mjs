@@ -171,13 +171,14 @@ try {
                   call: caller.call,
                   request: (index) => fixture(workload, index, phaseName),
                   signal: controller.signal,
+                  completeSchedule: phaseName === 'warm',
                 })
               const warm = await phase('warm', config.warm)
               const warmSummary = summarize(warm, config.warm.rate, config.warm.durationMs)
               assert.equal(
                 warmSummary.success,
                 warmSummary.offered,
-                `Warm-up did not validate for ${workload}/${protocol}`,
+                `Warm-up did not validate for ${workload}/${protocol}: ${JSON.stringify(warmSummary.counts)}`,
               )
               const httpConnectionsWarm = caller.connections?.() ?? null
               const pgCpu = database ? await collectPgCpu(database.pid) : null
@@ -195,7 +196,7 @@ try {
                 summary,
                 server,
                 pg,
-                warm: warmSummary,
+                warm: { ...warmSummary, elapsedMs: warm.elapsedMs },
                 connections: {
                   httpConnectionsWarm,
                   httpConnectionsTotal: caller.connections?.() ?? null,

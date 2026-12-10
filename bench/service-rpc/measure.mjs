@@ -11,7 +11,15 @@ const percentiles = (values) => {
 }
 
 // Sample i is scheduled at i / rate. Each slot yields one raw row, even when never sent.
-export async function measure({ rate, durationMs, concurrency, call, request, signal }) {
+export async function measure({
+  rate,
+  durationMs,
+  concurrency,
+  call,
+  request,
+  signal,
+  completeSchedule = false,
+}) {
   const samples = new Array(Math.ceil((rate * durationMs) / 1000))
   const cpuBefore = process.cpuUsage()
   const eluBefore = performance.eventLoopUtilization()
@@ -39,6 +47,12 @@ export async function measure({ rate, durationMs, concurrency, call, request, si
   try {
     while (next < samples.length) {
       signal?.throwIfAborted()
+      // Warm-up has no measured window. Preserve the same number of unique warm-up
+      // calls even if the window slips, and drain them before starting measurement.
+      if (completeSchedule && pending.size >= concurrency) {
+        await Promise.race(pending)
+        continue
+      }
       const elapsed = performance.now() - start
       if (elapsed < schedule(next)) {
         await sleep(Math.max(1, Math.min(10, schedule(next) - elapsed)), undefined, { signal })
@@ -46,8 +60,10 @@ export async function measure({ rate, durationMs, concurrency, call, request, si
       }
       const latestDue = Math.min(samples.length - 1, Math.floor((elapsed * rate) / 1000))
       while (next <= latestDue) {
+        if (completeSchedule && pending.size >= concurrency) break
         const index = next++
-        if (performance.now() - start >= durationMs) samples[index] = ['missed_window', null, null]
+        if (!completeSchedule && performance.now() - start >= durationMs)
+          samples[index] = ['missed_window', null, null]
         else if (pending.size >= concurrency) samples[index] = ['client_cap', null, null]
         else send(index)
       }

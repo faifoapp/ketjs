@@ -48,6 +48,26 @@ test('recorder keeps validated success, RPC errors and unsent slots separate', a
   assert(summary.endToEndMs.p99 >= summary.wireMs.p99)
 })
 
+test('warm-up drains every planned request once even when pacing overruns', async () => {
+  const ids = new Set()
+  const result = await measure({
+    rate: 1000,
+    durationMs: 5,
+    concurrency: 1,
+    completeSchedule: true,
+    request: (index) => fixture('pg-command', index, 'warm'),
+    async call({ expected }) {
+      assert(!ids.has(expected.id))
+      ids.add(expected.id)
+      await delay(6)
+      return expected
+    },
+  })
+  assert.deepEqual(summarize(result, 1000, 5).counts, { ok: 5 })
+  assert.equal(result.highWater, 1)
+  assert.equal(ids.size, 5)
+})
+
 test('three real wire clients preserve projection and scope; replay is not a second write; trial resources close', async () => {
   const postgres = await disposablePostgres()
   try {

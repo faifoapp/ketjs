@@ -62,8 +62,9 @@ receipts to distinguish acknowledgements from possible commits after a timeout. 
 test exercises replay on purpose.
 
 One caller process starts a fresh receiver process per trial on the same host and runtime. No other
-trial runs concurrently. Each case primes up to the concurrency cap, reuses warm connections, then
-runs the same additional one-second warm-up at 200/s before measuring. The shared receiver cap is
+trial runs concurrently. Each case primes up to the concurrency cap and reuses warm connections.
+It then schedules 200 warm-up calls over one second and drains them all, even if local timer jitter
+extends that phase. Warm-up calls and overruns are outside measurement. The shared receiver cap is
 128 and the client deadline is 1,000 ms. Connect uses one session manager; grpc-js uses one channel
 with retries disabled. KetJS HTTP/JSON uses the runtime's default fetch pool, so HTTP/1.1 can open
 multiple sockets for the same cap. Connection counts are reported, not forced to be equal across
