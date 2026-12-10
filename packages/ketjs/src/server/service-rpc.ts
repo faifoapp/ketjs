@@ -55,6 +55,7 @@ export type ServiceRpcRequest = Readonly<{
 /** @experimental The authenticated dispatch seam for deployment-owned adapters. */
 export type ServiceRpcDispatcher = Readonly<{
   contracts: readonly ServiceRpcContract[]
+  limits: Readonly<{ maxBodyBytes: number; maxInFlight: number; maxTimeoutMs: number }>
   dispatch(request: ServiceRpcRequest): Promise<ServiceRpcResult>
 }>
 
@@ -119,13 +120,15 @@ export function startServiceRpc(o: {
   callLog: (tenant: string, scope: Scope, actor: string, correlationId: string) => Logger
   logger: Logger
 }) {
-  const { maxInFlight, maxTimeoutMs } = serviceRpcLimits(o.spec)
+  const limits = Object.freeze(serviceRpcLimits(o.spec))
+  const { maxInFlight, maxTimeoutMs } = limits
   const active = new Set<Promise<ServiceRpcResult>>()
   let draining = false
   const { authenticate, authorize } = o.spec
 
   const dispatcher: ServiceRpcDispatcher = Object.freeze({
     contracts: Object.freeze([...o.bindings.values()].map(({ contract }) => contract)),
+    limits,
     async dispatch(request: ServiceRpcRequest): Promise<ServiceRpcResult> {
       const requestId = validServiceRpcId(request.correlationId) ? request.correlationId : randomUUID()
       const fail = (code: ServiceRpcCode) => serviceRpcFailure(code, requestId)

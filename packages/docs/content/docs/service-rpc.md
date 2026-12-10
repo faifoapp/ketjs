@@ -1,6 +1,6 @@
 ---
 title: 'Service RPC (Experiment)'
-description: Opt in to authenticated unary HTTP/JSON between KetJS deployments.
+description: Opt in to authenticated unary HTTP/JSON, Connect, or native gRPC between KetJS deployments.
 group: Request execution
 order: 8
 ---
@@ -163,7 +163,129 @@ and timeout limits to match the application. Receiver defaults are `maxBodyBytes
 `maxInFlight` of 32, and `maxTimeoutMs` of 30 seconds. The client bounds response reads to 1 MiB by
 default with `maxResponseBytes`, and defaults to a 10-second call deadline.
 
-Service RPC uses the same listener and readiness lifecycle as [the deployment](/docs/deployment/).
+HTTP/JSON uses the same listener and readiness lifecycle as [the deployment](/docs/deployment/).
 During shutdown the receiver stops accepting RPC dispatches. The HTTP grace still bounds sockets,
 but a started command retains its datastore lease until it finishes or the process is terminated.
 Allow enough process termination time for that work and for datastore and logging cleanup.
+
+## Connect and native gRPC (Experiment)
+
+Opt in separately by mounting `@faifoapp/ketjs/service-rpc-connect` in Node. The default listener
+does not expose these routes. Only deployments using this subpath need the optional peers.
+
+```sh
+# Run from: examples/inventory-receiver
+npm install '@bufbuild/protobuf@^2.17.0' '@connectrpc/connect@^2.3.2' '@connectrpc/connect-node@^2.3.2'
+```
+
+Author a proto3 contract in a package ending in the operation version, such as `inventory.v1`.
+Choose field numbers in that file and generate descriptors with Protobuf-ES v2. Renaming or
+reordering a field in ketjs never assigns it a wire number. Do not reuse retired Protobuf numbers.
+For example, the following deployment uses the `ListItems` descriptor and field numbers from
+`test/fixtures/service-rpc.proto`.
+
+```ts
+// File: examples/inventory-receiver/server.ts
+import { readFileSync } from 'node:fs'
+import { createSecureServer, type ServerHttp2Session } from 'node:http2'
+import { bootDeployment } from '@faifoapp/ketjs'
+import { createServiceRpcConnect } from '@faifoapp/ketjs/service-rpc-connect'
+import { receiver } from './deployment.js'
+import { Inventory } from './gen/service-rpc_pb.js'
+
+const running = await bootDeployment(receiver)
+const options = {
+  allowHTTP1: true,
+  key: readFileSync('secrets/tls.key'),
+  cert: readFileSync('secrets/tls.crt'),
+}
+const handler = createServiceRpcConnect({
+  experiment: true,
+  dispatcher: running.serviceRpc,
+  bindings: [{
+    method: Inventory.method.listItems,
+    name: 'items.list',
+    version: 1,
+    input: { limit: { number: 5, nullable: { value: 2, null: 9 } } },
+    output: { kind: 'many', row: 4, fields: { id: { number: 11 }, name: { number: 3 } } },
+  }],
+})
+const listener = createSecureServer(options, handler)
+const sessions = new Set<ServerHttp2Session>()
+listener.on('session', session => {
+  sessions.add(session)
+  session.once('close', () => sessions.delete(session))
+})
+listener.listen(8443)
+
+export async function close() {
+  const stopped = new Promise<void>((resolve, reject) => {
+    listener.close(error => error ? reject(error) : resolve())
+  })
+  for (const session of sessions) session.close()
+  await Promise.all([stopped, running.close()])
+}
+```
+
+The compiler rejects duplicate operations and method paths, streaming, version and cardinality
+mismatches, implicit scalar presence, and missing or unmapped fields. Binary and ProtoJSON request
+fields that the bound schema does not recognize are rejected. Use these mappings for each member.
+
+| Operation shape | Protobuf shape |
+| --- | --- |
+| `id`, `ref`, `text`, `date`, `datetime`, `decimal` | Explicitly present `optional string`. Decimals remain exact text. |
+| `text` with an enum view | Explicitly present `optional enum`, with a unique literal for every declared number in `enum`. Unknown inputs and unmapped outputs fail. |
+| `bool`, `float` | `optional bool`, `optional double`. Non-finite doubles fail shared validation. |
+| `int` | `optional int64`, `sint64`, or `sfixed64`. Bigints outside the JS safe integer range are rejected, never rounded. |
+| `json` | `optional string` containing JSON text. Input must decode to an object or list. Encode precision-sensitive values inside JSON as strings. |
+| Nullable operation field `T?` | Singular wrapper message with one `oneof` containing a value and `google.protobuf.NullValue`. Absent wrapper means omit, null case means explicit null, and an empty wrapper is invalid. |
+| `one`, `optional`, `many`, `none` result | Row message, wrapper with one singular row field, wrapper with one repeated row field, or empty response, respectively. |
+
+Send `POST` to `/<protobuf-package>.<service>/<method>`. Connect uses unary
+`application/proto` or `application/json` with `Connect-Protocol-Version: 1`. Native gRPC uses
+`application/grpc` over HTTP/2. gRPC-Web, streaming, reflection, Connect GET, and compression are
+not enabled. Use [Connect for Node](https://connectrpc.com/docs/node/getting-started/) client
+generation or a native gRPC client consuming the same `.proto`.
+
+Both protocols use `Authorization: Bearer ...`, `Idempotency-Key`, `X-Ket-Correlation-Id`, and
+`traceparent`, with duplicate singleton metadata rejected. The shared dispatcher validates the
+trace context and selects the tenant/company from the verified identity and grant only. A command
+retried under the same operation, scope, exact normalized input and idempotency key reuses the
+same receipt across HTTP/JSON, Connect, and gRPC.
+
+| Logical error | Connect code | Native gRPC status |
+| --- | --- | --- |
+| `invalid_argument` | `invalid_argument` | `INVALID_ARGUMENT` (3) |
+| `unauthenticated` | `unauthenticated` | `UNAUTHENTICATED` (16) |
+| `permission_denied` | `permission_denied` | `PERMISSION_DENIED` (7) |
+| `idempotency_conflict` | `already_exists` | `ALREADY_EXISTS` (6) |
+| `idempotency_in_flight` | `aborted` | `ABORTED` (10) |
+| `payload_too_large`, `resource_exhausted` | `resource_exhausted` | `RESOURCE_EXHAUSTED` (8) |
+| `cancelled` | `canceled` | `CANCELLED` (1) |
+| `deadline_exceeded` | `deadline_exceeded` | `DEADLINE_EXCEEDED` (4) |
+| `unavailable` | `unavailable` | `UNAVAILABLE` (14) |
+| `internal` | `internal` | `INTERNAL` (13) |
+
+Handler errors include `x-ket-rpc-code` and `x-ket-correlation-id` in error metadata when a reply can
+still be sent. Errors at the HTTP or protocol boundary may lack that metadata. An unbound method
+path is HTTP 404, a known non-POST route is HTTP 405, and native gRPC over HTTP/1 is HTTP 415.
+Connect uses its [protocol's HTTP status mapping](https://connectrpc.com/docs/protocol/). Native gRPC
+normally returns its status in trailers. Keep enum values compatible with the operation output and
+receipts. A wire encoding failure is reported as `internal` and can occur after a command commits.
+
+Use TLS with ALPN and preserve HTTP/2 and its trailers across gRPC hops. A proxy may use TLS or
+trusted cleartext HTTP/2 upstream, but must not downgrade gRPC to HTTP/1.1. Preserve the path and
+wire metadata, avoid retrying commands implicitly, and set proxy header, body, idle, and request
+timeouts. The adapter applies the deployment's `maxBodyBytes` per incoming message and
+`maxInFlight` at admission, and the dispatcher still limits active operations across listeners.
+Set a proxy body limit too because a per-message limit is not a total HTTP/2 stream budget.
+Connect uses `Connect-Timeout-Ms` and gRPC uses `grpc-timeout`. Out-of-range client timeouts are
+rejected by Connect for Node. The call propagates the remaining deadline and disconnect signal
+to the dispatcher. The Node listener or ingress must bound slow request uploads, including calls
+without a wire deadline. Neither cancellation nor a transport timeout implies rollback.
+
+Withdraw the listener from readiness and stop admitting connections on shutdown. Close HTTP/2
+sessions gracefully, and close the booted deployment to stop dispatch and wait for started commands
+before releasing tenant datastores. A service manager should give both listeners and the dispatcher
+enough drain time before terminating the process. This experiment does not promise a stable API or
+wire contract.

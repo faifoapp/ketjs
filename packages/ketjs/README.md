@@ -174,6 +174,10 @@ receipts as the runtime. Use `serviceRpcContracts`, `serviceRpcContractSource`, 
 Queries cannot use write capabilities, including sequences. Functions with HTTP identity-bound
 inputs cannot be published over RPC. Command receipts follow the versioned operation, not the
 private function name, and store the projected response returned to the caller.
+For Connect or native gRPC, explicitly install the optional peers and use the Node-only
+`@faifoapp/ketjs/service-rpc-connect` entry on a separate listener. Bind generated descriptors
+from an authored, versioned `.proto` to published operations by field number. The listener uses
+the booted deployment's existing dispatcher, so grants and command receipts are shared with HTTP/JSON.
 The experimental APIs and wire format are not stable.
 
 ## Generate API contracts
