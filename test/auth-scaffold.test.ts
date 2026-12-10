@@ -6,8 +6,8 @@ import { request as httpRequest } from 'node:http'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { after, before, test } from 'node:test'
-import { bootDeployment, callFn } from '@ketvietlab/ketjs'
-import type { BootedDeployment, DeploymentSpec } from '@ketvietlab/ketjs'
+import { bootDeployment, callFn } from '@faifoapp/ketjs'
+import type { BootedDeployment, DeploymentSpec } from '@faifoapp/ketjs'
 import { scaffold } from '../packages/ketjs/src/scaffold/index.ts'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))

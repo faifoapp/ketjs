@@ -15,7 +15,7 @@
     "learn": "node tools/learn.mjs"
   },
   "dependencies": {
-    "@ketvietlab/ketjs": "1.0.0-rc.2"
+    "@faifoapp/ketjs": "1.0.0-rc.2"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.9",

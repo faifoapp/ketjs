@@ -1,4 +1,4 @@
-import { defineDeployment, json, withHeaders } from '@ketvietlab/ketjs'
+import { defineDeployment, json, withHeaders } from '@faifoapp/ketjs'
 import { readBody } from './body.ts'
 import learn_api from './modules/learn_api.ts'
 

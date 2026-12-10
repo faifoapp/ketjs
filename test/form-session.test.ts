@@ -8,8 +8,8 @@ import {
   signal,
   validateForm,
   validationIssue,
-} from '@ketvietlab/ketjs-view'
-import type { FormOutcome, FormSubmission } from '@ketvietlab/ketjs-view'
+} from '@faifoapp/ketjs-view'
+import type { FormOutcome, FormSubmission } from '@faifoapp/ketjs-view'
 
 type Setup = {
   name: string

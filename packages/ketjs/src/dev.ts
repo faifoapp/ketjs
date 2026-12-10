@@ -173,7 +173,7 @@ export async function serveSourceDev(cli: URL, command: string, args: string[]):
             return absolute
           })
           const tools = (await import(
-            pathToFileURL(require.resolve('@ketvietlab/ketjs-view-tools/island-build')).href
+            pathToFileURL(require.resolve('@faifoapp/ketjs-view-tools/island-build')).href
           )) as { createIslandCompiler(root: string, config: BrowserConfig): Promise<Compiler> }
           candidate = await tools.createIslandCompiler(root, config)
         }

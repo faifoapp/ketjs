@@ -13,8 +13,8 @@ import {
   renderToString,
   signal,
   trustedMarkup,
-} from '@ketvietlab/ketjs-view'
-import type { HostNode } from '@ketvietlab/ketjs-view'
+} from '@faifoapp/ketjs-view'
+import type { HostNode } from '@faifoapp/ketjs-view'
 
 test('events: on:click attaches a listener, not an attribute', () => {
   const host = countingHost()

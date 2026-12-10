@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { compose, defineModule, defineTheme } from '@ketvietlab/ketjs'
+import { compose, defineModule, defineTheme } from '@faifoapp/ketjs'
 
 /**
  * Two modules that know nothing of each other setting one token: the value the

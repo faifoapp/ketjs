@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { document, html, renderToString } from '@ketvietlab/ketjs'
-import { LAYER_ORDER_CSS } from '@ketvietlab/ketjs/theme'
+import { document, html, renderToString } from '@faifoapp/ketjs'
+import { LAYER_ORDER_CSS } from '@faifoapp/ketjs/theme'
 
 /**
  * The document shell writes the cascade layer order out as a literal, because a

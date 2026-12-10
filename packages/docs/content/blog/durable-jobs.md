@@ -1,16 +1,16 @@
 ---
 title: Durable jobs without a second source of truth
-description: How transactional enqueueing, database leases and idempotent handlers keep background work aligned with business data in KetJS.
+description: How transactional enqueueing, database leases and idempotent handlers keep background work aligned with business data in ketjs.
 category: Operations
-author: KetJS team
+author: ketjs team
 date: "2026-09-25"
 order: 6
 ---
 An order is confirmed in the database, then the process crashes before it sends the confirmation email. The order exists, but the work that should follow it does not. Reversing the order is no better: sending the email first can announce an order whose transaction later rolls back.
 
-This gap appears whenever a business write and a background message are committed independently. KetJS jobs address it by storing durable work in the application database and allowing enqueueing to share the business transaction. Redis is not required for that mechanism.
+This gap appears whenever a business write and a background message are committed independently. ketjs jobs address it by storing durable work in the application database and allowing enqueueing to share the business transaction. Redis is not required for that mechanism.
 
-The important qualification is that atomic enqueueing does not make every external action exactly once. **KetJS 0.2.0 Preview** uses an at-least-once delivery model, and handlers must be designed accordingly.
+The important qualification is that atomic enqueueing does not make every external action exactly once. **ketjs 0.2.0 Preview** uses an at-least-once delivery model, and handlers must be designed accordingly.
 
 ## Commit the intention with the business change
 
@@ -48,7 +48,7 @@ Retries also occur after failures, up to the declared attempt limit. Job state a
 
 ## Idempotency must describe the business effect
 
-KetJS requires `idempotent: true` for a job declaration because delivery is at least once. The declaration expresses a required handler property; it does not magically make an arbitrary provider call safe to repeat.
+ketjs requires `idempotent: true` for a job declaration because delivery is at least once. The declaration expresses a required handler property; it does not magically make an arbitrary provider call safe to repeat.
 
 Use a stable business idempotency key where the external service supports it. For an order confirmation, the key should identify that confirmation, not a random execution attempt. If the provider lacks deduplication, design a durable application strategy and document the remaining uncertainty.
 

@@ -4,14 +4,21 @@ import test from 'node:test'
 import { parseContent } from '../site/content.mjs'
 import { expandVersion, frameworkVersion } from '../site/release.ts'
 
+test('Faifo Design shares the canonical faifoapp view runtime', async () => {
+  const canonical = await import('@faifoapp/ketjs-view')
+  const legacy = await import('@ketvietlab/ketjs-view')
+  assert.equal(legacy.signal, canonical.signal)
+  assert.equal(legacy.html, canonical.html)
+})
+
 test('the website displays its installed npm runtime version independently of framework source', () => {
   const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   const installed = JSON.parse(
-    readFileSync(new URL('../node_modules/@ketvietlab/ketjs-view/package.json', import.meta.url), 'utf8'),
+    readFileSync(new URL('../node_modules/@faifoapp/ketjs-view/package.json', import.meta.url), 'utf8'),
   )
   assert.equal(frameworkVersion, installed.version)
-  assert.equal(frameworkVersion, manifest.dependencies['@ketvietlab/ketjs-view'])
-  assert.equal(frameworkVersion, manifest.devDependencies['@ketvietlab/ketjs-view-tools'])
+  assert.equal(frameworkVersion, manifest.dependencies['@faifoapp/ketjs-view'])
+  assert.equal(frameworkVersion, manifest.devDependencies['@faifoapp/ketjs-view-tools'])
 })
 
 test('versioned release-note headings expand in the table of contents and anchor links', () => {
@@ -32,8 +39,8 @@ test('versioned release-note headings expand in the table of contents and anchor
 
 test('learning labs pin the same published framework version as the documentation runtime', () => {
   const projects = [
-    { directory: 'api', packages: ['@ketvietlab/ketjs'] },
-    { directory: 'view', packages: ['@ketvietlab/ketjs-view', '@ketvietlab/ketjs-view-tools'] },
+    { directory: 'api', packages: ['@faifoapp/ketjs'] },
+    { directory: 'view', packages: ['@faifoapp/ketjs-view', '@faifoapp/ketjs-view-tools'] },
   ]
   for (const project of projects) {
     const manifest = JSON.parse(
@@ -55,5 +62,5 @@ test('learning labs pin the same published framework version as the documentatio
     }
   }
   const roadmap = readFileSync(new URL('../content/learn/index.md', import.meta.url), 'utf8')
-  assert.ok(expandVersion(roadmap).includes(`KetJS ${frameworkVersion} preview`))
+  assert.ok(expandVersion(roadmap).includes(`ketjs ${frameworkVersion} preview`))
 })

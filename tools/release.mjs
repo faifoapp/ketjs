@@ -21,17 +21,17 @@ const node = process.execPath
 
 // Publish order: every package comes after the packages it depends on.
 const workspaces = [
-  { name: '@ketvietlab/ketjs-view', dir: 'packages/ketjs-view', maxPackedBytes: 100_000 },
+  { name: '@faifoapp/ketjs-view', dir: 'packages/ketjs-view', maxPackedBytes: 100_000 },
   {
-    name: '@ketvietlab/ketjs-view-tools',
+    name: '@faifoapp/ketjs-view-tools',
     dir: 'packages/ketjs-view-tools',
     maxPackedBytes: 100_000,
   },
-  { name: '@ketvietlab/create-view', dir: 'packages/create-view', maxPackedBytes: 75_000 },
+  { name: '@faifoapp/create-view', dir: 'packages/create-view', maxPackedBytes: 75_000 },
   // KetJS intentionally embeds the three Inter faces used by its deterministic PDF renderer.
   // Keep a measured ceiling above that fixed payload while still catching accidental package growth.
-  { name: '@ketvietlab/ketjs', dir: 'packages/ketjs', maxPackedBytes: 1_200_000 },
-  { name: '@ketvietlab/ketjs-postgres', dir: 'packages/ketjs-postgres', maxPackedBytes: 50_000 },
+  { name: '@faifoapp/ketjs', dir: 'packages/ketjs', maxPackedBytes: 1_200_000 },
+  { name: '@faifoapp/ketjs-postgres', dir: 'packages/ketjs-postgres', maxPackedBytes: 50_000 },
 ]
 
 /** @param {string} message @returns {never} */
@@ -113,7 +113,7 @@ const verifyMetadata = () => {
     if (manifest.publishConfig?.provenance !== true) fail(`${workspace.name} does not require provenance`)
     if (manifest.publishConfig?.registry !== 'https://registry.npmjs.org/')
       fail(`${workspace.name} does not pin the public npm registry`)
-    if (manifest.repository?.url !== 'git+https://github.com/ketvietlab/ketjs.git')
+    if (manifest.repository?.url !== 'git+https://github.com/faifoapp/ketjs.git')
       fail(`${workspace.name} has the wrong repository URL`)
     if (manifest.repository?.directory !== workspace.dir)
       fail(`${workspace.name} has the wrong repository directory`)
@@ -209,7 +209,7 @@ const smokeSourceDev = async (project) => {
   await new Promise((resolveClose) => reservation.close(resolveClose))
   if (!address || typeof address === 'string') throw new Error('Could not reserve a source dev port')
   const { port } = address
-  const cli = join(project, 'node_modules/@ketvietlab/ketjs/dist/cli.js')
+  const cli = join(project, 'node_modules/@faifoapp/ketjs/dist/cli.js')
   const child = spawn(node, [cli, 'dev', '--source', '--port', String(port)], {
     cwd: project,
     stdio: 'inherit',
@@ -265,14 +265,14 @@ const smoke = async (tarballs, version, parent) => {
     [
       '--input-type=module',
       '--eval',
-      `await Promise.all([import('@ketvietlab/ketjs-view'), import('@ketvietlab/ketjs-view-tools'), import('@ketvietlab/create-view'), import('@ketvietlab/ketjs'), import('@ketvietlab/ketjs/theme'), import('@ketvietlab/ketjs/testing'), import('@ketvietlab/ketjs-postgres')])`,
+      `await Promise.all([import('@faifoapp/ketjs-view'), import('@faifoapp/ketjs-view-tools'), import('@faifoapp/create-view'), import('@faifoapp/ketjs'), import('@faifoapp/ketjs/theme'), import('@faifoapp/ketjs/testing'), import('@faifoapp/ketjs-postgres')])`,
     ],
     { cwd: consumer },
   )
 
   const generated = join(parent, 'generated')
   run(node, [
-    join(consumer, 'node_modules/@ketvietlab/ketjs/dist/cli.js'),
+    join(consumer, 'node_modules/@faifoapp/ketjs/dist/cli.js'),
     'new',
     'release_smoke',
     '--dir',
@@ -280,10 +280,8 @@ const smoke = async (tarballs, version, parent) => {
   ])
   const generatedPackage = readJson(join(generated, 'package.json'))
   // `ket new` pins the exact framework version, so a new project cannot drift to a later release.
-  if (generatedPackage.dependencies?.['@ketvietlab/ketjs'] !== version)
-    fail(
-      `ket new generated @ketvietlab/ketjs dependency ${generatedPackage.dependencies?.['@ketvietlab/ketjs']}`,
-    )
+  if (generatedPackage.dependencies?.['@faifoapp/ketjs'] !== version)
+    fail(`ket new generated @faifoapp/ketjs dependency ${generatedPackage.dependencies?.['@faifoapp/ketjs']}`)
   run(
     npm,
     [
@@ -293,9 +291,9 @@ const smoke = async (tarballs, version, parent) => {
       '--no-fund',
       '--package-lock=false',
       '--no-save',
-      tarball('@ketvietlab/ketjs-view'),
-      tarball('@ketvietlab/ketjs-view-tools'),
-      tarball('@ketvietlab/ketjs'),
+      tarball('@faifoapp/ketjs-view'),
+      tarball('@faifoapp/ketjs-view-tools'),
+      tarball('@faifoapp/ketjs'),
     ],
     { cwd: generated },
   )
@@ -313,7 +311,7 @@ const smoke = async (tarballs, version, parent) => {
   run(
     node,
     [
-      join(generated, 'node_modules/@ketvietlab/ketjs/dist/cli.js'),
+      join(generated, 'node_modules/@faifoapp/ketjs/dist/cli.js'),
       'openapi',
       '--deployment',
       'release_smoke',
@@ -330,19 +328,19 @@ const smoke = async (tarballs, version, parent) => {
 
   const generatedView = join(parent, 'generated-view')
   run(node, [
-    join(consumer, 'node_modules/@ketvietlab/create-view/dist/cli.js'),
+    join(consumer, 'node_modules/@faifoapp/create-view/dist/cli.js'),
     'release-view',
     '--dir',
     generatedView,
   ])
   const generatedViewPackage = readJson(join(generatedView, 'package.json'))
-  if (generatedViewPackage.dependencies?.['@ketvietlab/ketjs-view'] !== version)
+  if (generatedViewPackage.dependencies?.['@faifoapp/ketjs-view'] !== version)
     fail(
-      `create-view generated @ketvietlab/ketjs-view dependency ${generatedViewPackage.dependencies?.['@ketvietlab/ketjs-view']}`,
+      `create-view generated @faifoapp/ketjs-view dependency ${generatedViewPackage.dependencies?.['@faifoapp/ketjs-view']}`,
     )
-  if (generatedViewPackage.devDependencies?.['@ketvietlab/ketjs-view-tools'] !== version)
+  if (generatedViewPackage.devDependencies?.['@faifoapp/ketjs-view-tools'] !== version)
     fail(
-      `create-view generated tools dependency ${generatedViewPackage.devDependencies?.['@ketvietlab/ketjs-view-tools']}`,
+      `create-view generated tools dependency ${generatedViewPackage.devDependencies?.['@faifoapp/ketjs-view-tools']}`,
     )
   run(
     npm,
@@ -352,8 +350,8 @@ const smoke = async (tarballs, version, parent) => {
       '--no-audit',
       '--no-fund',
       '--package-lock=false',
-      tarball('@ketvietlab/ketjs-view'),
-      tarball('@ketvietlab/ketjs-view-tools'),
+      tarball('@faifoapp/ketjs-view'),
+      tarball('@faifoapp/ketjs-view-tools'),
     ],
     { cwd: generatedView },
   )

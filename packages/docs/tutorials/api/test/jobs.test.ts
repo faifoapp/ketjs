@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createTestDeployment } from '@ketvietlab/ketjs/testing'
+import { createTestDeployment } from '@faifoapp/ketjs/testing'
 import { deployment } from '../ket.workspace.ts'
 
 test('durable completion runs through the worker and retains company scope', async () => {

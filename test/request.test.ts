@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import type { IncomingMessage } from 'node:http'
 import { test } from 'node:test'
-import { createClientAddressResolver, isSameOriginRequest } from '@ketvietlab/ketjs'
+import { createClientAddressResolver, isSameOriginRequest } from '@faifoapp/ketjs'
 
 const request = (peer: string, headers: IncomingMessage['headers'] = {}) =>
   ({ headers, socket: { remoteAddress: peer } }) as IncomingMessage

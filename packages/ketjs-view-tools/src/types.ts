@@ -1,4 +1,4 @@
-import type { IslandFactory, IslandProps, TemplateResult } from '@ketvietlab/ketjs-view'
+import type { IslandFactory, IslandProps, TemplateResult } from '@faifoapp/ketjs-view'
 
 export type PageMeta = ({ name: string; property?: never } | { property: string; name?: never }) & {
   content: string

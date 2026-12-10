@@ -8,8 +8,8 @@ import {
   sqliteAdapter,
   text,
   type Adapter,
-} from '@ketvietlab/ketjs'
-import { createTestDeployment } from '@ketvietlab/ketjs/testing'
+} from '@faifoapp/ketjs'
+import { createTestDeployment } from '@faifoapp/ketjs/testing'
 
 const openDatabase = async (t: TestContext): Promise<Adapter> => {
   const adapter = sqliteAdapter(':memory:')

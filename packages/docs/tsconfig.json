@@ -10,7 +10,7 @@
     "skipLibCheck": true,
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
-    "jsxImportSource": "@ketvietlab/ketjs-view",
+    "jsxImportSource": "@faifoapp/ketjs-view",
     "types": ["node"]
   },
   "include": ["site/**/*.ts", "site/**/*.tsx", "pages/**/*.tsx", "ket-view.config.ts"]

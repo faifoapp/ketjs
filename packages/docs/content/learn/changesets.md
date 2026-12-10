@@ -49,7 +49,7 @@ Expect a created task whose title has been trimmed and whose `done` value is fal
 
 ## Explore replay and dry-run deliberately
 
-KetJS supports declared idempotency and dry-run behavior. Add those only when the operation's semantics support them, then test repeated keys, changed payloads and effects. Marking an operation does not make an external side effect reversible automatically.
+ketjs supports declared idempotency and dry-run behavior. Add those only when the operation's semantics support them, then test repeated keys, changed payloads and effects. Marking an operation does not make an external side effect reversible automatically.
 
 ## Checkpoint
 

@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import * as ketjs from '@ketvietlab/ketjs'
-import { callFn, compose, defineDeployment, defineModule, from, sqliteAdapter } from '@ketvietlab/ketjs'
-import type { Ctx, JobContext, KetModule, Manifest } from '@ketvietlab/ketjs'
-import { createTestDeployment } from '@ketvietlab/ketjs/testing'
+import * as ketjs from '@faifoapp/ketjs'
+import { callFn, compose, defineDeployment, defineModule, from, sqliteAdapter } from '@faifoapp/ketjs'
+import type { Ctx, JobContext, KetModule, Manifest } from '@faifoapp/ketjs'
+import { createTestDeployment } from '@faifoapp/ketjs/testing'
 
 // Each module answers with the deployment it was built for, so a handler that
 // leaked from another composition is visible in the value rather than only in

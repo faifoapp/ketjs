@@ -1,6 +1,6 @@
 # Mirror comparison: render counts and response cost
 
-This benchmark measures `@ketvietlab/ketjs-view/mirror` against hand-written readers and TanStack
+This benchmark measures `@faifoapp/ketjs-view/mirror` against hand-written readers and TanStack
 Query core, which is driven through a minimal signal adapter. It counts work in Node with `countingHost`.
 It does not time a browser DOM.
 

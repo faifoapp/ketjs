@@ -1,5 +1,5 @@
-import { signal, trustedMarkup, type IslandFactory } from '@ketvietlab/ketjs-view'
-import { Badge, Button, LinkButton, Text } from '@ketvietlab/design-system'
+import { signal, trustedMarkup, type IslandFactory } from '@faifoapp/ketjs-view'
+import { Badge, Button, LinkButton, Text } from 'faifo-design'
 import { createNavigation } from './navigation.ts'
 import { updatePageHead } from './seo.ts'
 import { frameworkVersion } from './release.ts'
@@ -140,7 +140,7 @@ const learn: IslandFactory<Props> = (props) => {
                   <h1 tabindex="-1">{current.title}</h1>
                   <p>{current.description}</p>
                   <p class="metadata">
-                    {String(current.metadata.duration)} min · {String(current.metadata.lab)} · KetJS{' '}
+                    {String(current.metadata.duration)} min · {String(current.metadata.lab)} · ketjs{' '}
                     {frameworkVersion}
                     preview
                   </p>

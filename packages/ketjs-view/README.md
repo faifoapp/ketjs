@@ -11,33 +11,33 @@ See the [compatibility policy](../docs/content/docs/api.md#compatibility-policy)
 
 ```bash
 # Run from: your-project
-npm install @ketvietlab/ketjs-view
+npm install @faifoapp/ketjs-view
 ```
 
 ```ts
 // File: your-project/src/view.ts
-import { signal, createIslandManager } from '@ketvietlab/ketjs-view'
+import { signal, createIslandManager } from '@faifoapp/ketjs-view'
 ```
 
-JSX projects can use `@ketvietlab/ketjs-view/jsx-runtime` through TypeScript's automatic JSX runtime.
+JSX projects can use `@faifoapp/ketjs-view/jsx-runtime` through TypeScript's automatic JSX runtime.
 
-Documentation and source: [github.com/ketvietlab/ketjs](https://github.com/ketvietlab/ketjs)
+Documentation and source: [github.com/faifoapp/ketjs](https://github.com/faifoapp/ketjs)
 
-For static sites, add `@ketvietlab/ketjs-view-tools`; its native builder supports TSX pages,
+For static sites, add `@faifoapp/ketjs-view-tools`; its native builder supports TSX pages,
 content collections and explicit islands without the server framework. For client rendering,
 use `domHost()`, `mount()` and signals directly. Browser state, fetches and history belong in
 client runtimes or island `mount()` lifecycles, while the shared view remains pure.
 
 ```bash
 # Run from: repository root
-npm run build --workspace @ketvietlab/ketjs-view
+npm run build --workspace @faifoapp/ketjs-view
 ```
 
 This build compiles the view package independently, without the application server or adapters.
 
 ## Server state
 
-`@ketvietlab/ketjs-view/mirror` caches API answers on signals:
+`@faifoapp/ketjs-view/mirror` caches API answers on signals:
 
 - keyed reads shared between readers;
 - stale-while-revalidate and `keepPrevious`;
@@ -47,14 +47,14 @@ This build compiles the view package independently, without the application serv
 
 It performs no I/O of its own, so any HTTP, GraphQL or SDK transport works. Nothing loads before
 `attach(lifetime)`, so a server render stays pure. A change of `scope` drops every cached answer.
-`createMirror` and its types are also exported from the root `@ketvietlab/ketjs-view` entry point.
+`createMirror` and its types are also exported from the root `@faifoapp/ketjs-view` entry point.
 Read [Server state with Mirror](../docs/content/docs/view-mirror.md).
 
 ## Island stores
 
-`@ketvietlab/ketjs-view/store` keeps the state of one island instance:
+`@faifoapp/ketjs-view/store` keeps the state of one island instance:
 
-- `defineStore(id, setup)`, also exported from the root `@ketvietlab/ketjs-view` entry point, returns a factory, called once per instance, so state is never shared
+- `defineStore(id, setup)`, also exported from the root `@faifoapp/ketjs-view` entry point, returns a factory, called once per instance, so state is never shared
   between instances or server requests;
 - outside the store, its state is read-only; actions write in one batch;
 - tasks resolve to outcomes and use `exclusive` or `latest` concurrency;

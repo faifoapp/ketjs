@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { setImmediate } from 'node:timers/promises'
-import { bootDeployment, defineDeployment, defineModule, json } from '@ketvietlab/ketjs'
+import { bootDeployment, defineDeployment, defineModule, json } from '@faifoapp/ketjs'
 import { createReadiness } from '../packages/ketjs/src/server/health.ts'
 
 const probeEnv = { KET_SQLITE: ':memory:', KET_LOG: 'null' }

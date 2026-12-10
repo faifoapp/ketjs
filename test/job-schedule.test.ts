@@ -14,8 +14,8 @@ import {
   validateSchedule,
   type Adapter,
   type Manifest,
-} from '@ketvietlab/ketjs'
-import { createTestDeployment } from '@ketvietlab/ketjs/testing'
+} from '@faifoapp/ketjs'
+import { createTestDeployment } from '@faifoapp/ketjs/testing'
 
 const ran: string[] = []
 
@@ -237,7 +237,7 @@ test('only a cross-company operation may enqueue into another company', async (t
 
   await deployment.fixture.call('fanout.sweep' as string, {}).catch(() => {})
   await deployment.deployment.tenants.with('', async (tenant) => {
-    const { createQueue } = await import('@ketvietlab/ketjs')
+    const { createQueue } = await import('@faifoapp/ketjs')
     const queue = await createQueue(tenant.adapter)
     await queue.enqueue('fanout.sweep', {}, { queue: 'default', maxAttempts: 1 })
     await queue.enqueue('fanout.sneak', {}, { queue: 'default', maxAttempts: 1 })

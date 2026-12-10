@@ -1,5 +1,5 @@
 {
-  "name": "@ketvietlab/ketjs-view-tools",
+  "name": "@faifoapp/ketjs-view-tools",
   "version": "1.0.0-rc.2",
   "description": "Static-site development and build tools for ketjs-view.",
   "type": "module",
@@ -11,12 +11,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ketvietlab/ketjs.git",
+    "url": "git+https://github.com/faifoapp/ketjs.git",
     "directory": "packages/ketjs-view-tools"
   },
-  "homepage": "https://github.com/ketvietlab/ketjs#readme",
+  "homepage": "https://github.com/faifoapp/ketjs#readme",
   "bugs": {
-    "url": "https://github.com/ketvietlab/ketjs/issues"
+    "url": "https://github.com/faifoapp/ketjs/issues"
   },
   "keywords": [
     "static-site",
@@ -43,7 +43,7 @@
     }
   },
   "dependencies": {
-    "@ketvietlab/ketjs-view": "1.0.0-rc.2",
+    "@faifoapp/ketjs-view": "1.0.0-rc.2",
     "acorn": "8.19.0",
     "acorn-jsx": "5.3.2",
     "esbuild": "0.28.2"

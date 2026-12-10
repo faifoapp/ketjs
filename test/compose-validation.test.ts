@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { compose, composeWorkspace, defineDeployment, defineModule } from '@ketvietlab/ketjs'
-import type { KetModule, ModuleSpec } from '@ketvietlab/ketjs'
+import { compose, composeWorkspace, defineDeployment, defineModule } from '@faifoapp/ketjs'
+import type { KetModule, ModuleSpec } from '@faifoapp/ketjs'
 
 /**
  * Declarations that composed without complaint and then misbehaved: a scoped

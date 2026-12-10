@@ -1,4 +1,4 @@
-import { definePage, island } from '@ketvietlab/ketjs-view-tools'
+import { definePage, island } from '@faifoapp/ketjs-view-tools'
 import counter from '../islands/counter.tsx'
 
 export default definePage({

@@ -12,7 +12,7 @@ export function blogDetails(page) {
   return {
     category:
       typeof metadata.category === 'string' && metadata.category.trim() ? metadata.category : 'Engineering',
-    author: typeof metadata.author === 'string' && metadata.author.trim() ? metadata.author : 'KetJS team',
+    author: typeof metadata.author === 'string' && metadata.author.trim() ? metadata.author : 'ketjs team',
     date: validDate ? page.date : null,
     dateLabel: validDate ? dateFormat.format(date) : null,
     minutes: Math.max(1, Math.ceil((page.text?.trim().split(/\s+/).filter(Boolean).length ?? 0) / 230)),

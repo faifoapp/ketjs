@@ -17,7 +17,7 @@ The reference island uses a schema that is safe to share between browser and ser
 
 ```tsx
 // File: learn-view/src/islands/validation.tsx
-import { signal, defineFormSchema, validateForm } from '@ketvietlab/ketjs-view'
+import { signal, defineFormSchema, validateForm } from '@faifoapp/ketjs-view'
 
 export default function Signup(_props: Record<string, unknown>) {
   const schema = defineFormSchema({ fields: { email: { type: 'text', required: true, trim: true, pattern: /^[^@]+@[^@]+$/ } }, unknown: 'reject' })

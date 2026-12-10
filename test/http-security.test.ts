@@ -16,9 +16,9 @@ import {
   sqliteAdapter,
   text,
   withHeaders,
-} from '@ketvietlab/ketjs'
-import type { CorsPolicy, SecurityHeaders } from '@ketvietlab/ketjs'
-import { html, renderIsland, trustedMarkup } from '@ketvietlab/ketjs-view'
+} from '@faifoapp/ketjs'
+import type { CorsPolicy, SecurityHeaders } from '@faifoapp/ketjs'
+import { html, renderIsland, trustedMarkup } from '@faifoapp/ketjs-view'
 
 const origin = 'https://client.example.test'
 const invalidCors = { origins: ['*'], credentials: true }

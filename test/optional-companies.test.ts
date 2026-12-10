@@ -11,7 +11,7 @@ import {
   migrateOne,
   sqliteAdapter,
   type Adapter,
-} from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
 
 /**
  * Company scoping is opt-in per deployment. Without `companies: true` there is one

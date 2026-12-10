@@ -1,8 +1,13 @@
-# KetJS
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="packages/docs/public/logo-dark.svg">
+  <img src="packages/docs/public/logo.svg" alt="ketjs" width="240">
+</picture>
+
+# ketjs
 
 **Build modular fullstack applications. Keep the contracts explicit.**
 
-KetJS brings your data model, business operations, web UI, background jobs, and agent capabilities
+ketjs brings your data model, business operations, web UI, background jobs, and agent capabilities
 into one composed application. Start with SQLite, add PostgreSQL when you need it, and reuse the
 same modules across multiple deployments.
 
@@ -13,11 +18,18 @@ documentation site and learning downloads. npm manifests and locks are generated
 change has a commit with a `Version-Reason` trailer and executable documentation/lab evidence in
 [CHANGE_LOG](CHANGE_LOG). See [Publishing packages](https://ketjs.dev/docs/releasing/) for the workflow.
 
+The active repository is [faifoapp/ketjs](https://github.com/faifoapp/ketjs). Framework packages
+use the `@faifoapp` npm scope; the current release is `1.0.0-rc.2` under the `next` tag.
+Install `@faifoapp/ketjs@next`, and pin companion packages to the same exact version.
+The standalone persisted-upgrade fixture retains its frozen dependencies and runs outside the
+current workspace compilation. The private documentation site bridges its legacy design-system
+dependency to the same `@faifoapp/ketjs-view` runtime instance.
+
 **[Get started](#get-started)** · [Create a static site](#static-site) ·
 [View packages](#a-small-core-optional-adapters)
 
 > [!NOTE]
-> **KetJS 1.0 release candidate.** Pin the same exact candidate version across the framework
+> **ketjs 1.0 release candidate.** Pin the same exact candidate version across the framework
 > packages you use. Review the [1.0 upgrade guide](packages/docs/content/docs/upgrading.md#current-release-changes)
 > and rehearse the application and datastore upgrade in staging before rolling it out.
 
@@ -69,7 +81,7 @@ server expressions read declared data; browser modules own client-side effects. 
 extension points so themes and add-ons can customize the UI through declared contracts.
 
 The view layer also stands on its own: build static sites with HTML, CSS, and JavaScript, using the
-same templates and islands without a KetJS server.
+same templates and islands without a ketjs server.
 
 ```mermaid
 %% File: README.md
@@ -87,7 +99,7 @@ Enqueue jobs in the same transaction as your business data. A separate worker pr
 committed work using leases and retries, backed by SQLite or PostgreSQL. Redis is not required.
 
 Resume streams from a cursor, store blobs through a tenant-namespaced local or S3-compatible
-storage contract, and declare printable documents beside their owning module. KetJS provides
+storage contract, and declare printable documents beside their owning module. ketjs provides
 HTML previews and deterministic PDF rendering for those report contracts.
 
 ## More of the application, covered
@@ -98,7 +110,7 @@ HTML previews and deterministic PDF rendering for those report contracts.
 | Native HTTP routes and forms | Web behavior connected to your domain functions and validation contracts |
 | Transactional form actions | Shared nested contracts, scoped drafts, revision-aware commands and atomic retry receipts |
 | HTTP function bindings and OpenAPI | REST-style operations derived from server functions, checked both ways, with a generated OpenAPI 3.1 document |
-| API reference | New applications can build a static [Spec](https://github.com/ketvietlab/ketsuite/tree/develop/packages/ketspec) reference with `npm run api:docs` |
+| API reference | New applications can build a static [Spec](https://ketjs.dev/spec/) reference with `npm run api:docs` |
 | Sessions, permissions, and tenant isolation | Explicit identity and access boundaries for business operations |
 | Agent capability descriptors | Discoverable operations with declared permissions and effects |
 | Menus and localization | Module-owned navigation and messages that compose with the application |
@@ -114,14 +126,14 @@ has no runtime dependencies.
 
 | Package | Use it for |
 | --- | --- |
-| [`@ketvietlab/ketjs`](packages/ketjs) | Fullstack applications, module composition, data, HTTP, jobs, and CLI |
-| [`@ketvietlab/ketjs-view`](packages/ketjs-view) | Signals, templates, DOM updates, server rendering, islands, island stores, and the Mirror server-state cache |
-| [`@ketvietlab/ketjs-postgres`](packages/ketjs-postgres) | PostgreSQL support |
-| [`@ketvietlab/ketjs-view-tools`](packages/ketjs-view-tools) | Static page building, asset bundling, and development tools |
-| [`@ketvietlab/create-view`](packages/create-view) | Static-site scaffolding |
+| [`@faifoapp/ketjs`](packages/ketjs) | Fullstack applications, module composition, data, HTTP, jobs, and CLI |
+| [`@faifoapp/ketjs-view`](packages/ketjs-view) | Signals, templates, DOM updates, server rendering, islands, island stores, and the Mirror server-state cache |
+| [`@faifoapp/ketjs-postgres`](packages/ketjs-postgres) | PostgreSQL support |
+| [`@faifoapp/ketjs-view-tools`](packages/ketjs-view-tools) | Static page building, asset bundling, and development tools |
+| [`@faifoapp/create-view`](packages/create-view) | Static-site scaffolding |
 
 This repository owns these five framework packages. KetSuite, its design system, Flow, and Website
-clients live in the KetSuite source and consume KetJS from npm.
+clients live in the KetSuite source and consume ketjs from npm.
 
 ## Get started
 
@@ -134,7 +146,7 @@ See the [support policy](https://ketjs.dev/docs/support-policy/) for version and
 
 ```bash
 # Run from: /path/to/projects
-npx -y @ketvietlab/ketjs@latest new my_app --dir ./my-app
+npx -y @faifoapp/ketjs@latest new my_app --dir ./my-app
 cd my-app
 npm install
 npm run dev
@@ -145,8 +157,8 @@ a lowercase letter and use lowercase letters, digits, and underscores; directory
 hyphens. Keep `@latest` to avoid reusing an older locally installed CLI, or choose an exact version
 for a reproducible scaffold.
 
-Already have a project? Install the framework with `npm install @ketvietlab/ketjs`.
-Add `@ketvietlab/ketjs-postgres` when you need the PostgreSQL adapter.
+Already have a project? Install the framework with `npm install @faifoapp/ketjs`.
+Add `@faifoapp/ketjs-postgres` when you need the PostgreSQL adapter.
 
 ### Authenticated API starter
 
@@ -154,7 +166,7 @@ The current coordinated release includes the session starter. Add `--auth=sessio
 
 ```bash
 # Run from: /path/to/projects
-npx @ketvietlab/ketjs@latest new notes --auth=session
+npx @faifoapp/ketjs@latest new notes --auth=session
 cd notes
 npm install
 npm run user:add
@@ -171,7 +183,7 @@ the [authentication starter guide](https://ketjs.dev/docs/auth-starter/) for the
 
 ```bash
 # Run from: /path/to/projects
-npm create @ketvietlab/view@latest my-site
+npm create @faifoapp/view@next my-site
 cd my-site
 npm install
 npm run dev
@@ -182,7 +194,7 @@ Build the generated site with `npm run build`; deploy the output in `dist/`.
 Website and framework guides: [ketjs.dev](https://ketjs.dev). The site source and local development
 instructions are in [packages/docs](packages/docs/README.md).
 
-Coding agents that write application code on KetJS can load the [`ketjs` skill](skills/ketjs/SKILL.md).
+Coding agents that write application code on ketjs can load the [`ketjs` skill](skills/ketjs/SKILL.md).
 It condenses the documented contracts into one way of writing functions, results and errors,
 transactions, scope, permissions, decimals, time, jobs and tests.
 

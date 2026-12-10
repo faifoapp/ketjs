@@ -86,7 +86,7 @@ export {
   formIssuePath,
   formConflict,
   attachForm,
-} from '@ketvietlab/ketjs-view'
+} from '@faifoapp/ketjs-view'
 export type {
   FormContract,
   FormSubmission,
@@ -95,7 +95,7 @@ export type {
   FormTransport,
   FormSession,
   FormPath,
-} from '@ketvietlab/ketjs-view'
+} from '@faifoapp/ketjs-view'
 export { KetError, Diagnostics, isDefectError } from './kernel/errors.ts'
 export { isDateText } from './kernel/types.ts'
 
@@ -419,7 +419,7 @@ export {
   defineFormSchema,
   validateForm,
   createForm,
-} from '@ketvietlab/ketjs-view'
+} from '@faifoapp/ketjs-view'
 export type {
   Signal,
   Computed,
@@ -459,7 +459,7 @@ export type {
   JSXChild,
   JSXComponent,
   IntrinsicProps,
-} from '@ketvietlab/ketjs-view'
+} from '@faifoapp/ketjs-view'
 export { createTheme } from './theme/render.ts'
 export {
   reachOf,

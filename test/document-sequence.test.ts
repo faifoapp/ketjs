@@ -10,7 +10,7 @@ import {
   sqliteAdapter,
   type Adapter,
   type Manifest,
-} from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
 
 const acme = { company: 'acme', companies: ['acme'], branch: null, branches: null }
 const other = { company: 'other', companies: ['other'], branch: null, branches: null }
