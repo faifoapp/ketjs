@@ -3,6 +3,8 @@ import { test } from 'node:test'
 import {
   bootDeployment,
   composeWorkspace,
+  defineModule,
+  httpRoutes,
   KetError,
   serviceRpcContracts,
   serviceRpcContractSource,
@@ -50,6 +52,40 @@ test('Experiment Service RPC refuses invalid contracts at composition', () => {
     assert.throws(
       () => composeWorkspace([receiver]),
       (error) => error instanceof KetError && error.items?.some((item) => item.code === code) === true,
+    )
+  }
+})
+
+test('Experiment Service RPC cannot expose actor, company, or branch inputs bound by HTTP', () => {
+  for (const identity of ['actor', 'company', 'branch'] as const) {
+    const { receiver } = rpcFixture({
+      serviceRpc: { operations: [{ name: 'identity.read', version: 1, kind: 'query', fn: 'identity.read' }] },
+    })
+    const identityModule = defineModule({
+      name: 'identity',
+      functions: {
+        read: {
+          input: { subject: 'id?' },
+          output: { subject: 'id?' },
+          returns: 'one',
+          handler: (_ctx, input) => input,
+        },
+      },
+      routes: httpRoutes(
+        { profile: 'identity', prefix: '/identity' },
+        { 'GET /read': { call: 'identity.read', bind: { subject: identity } } },
+      ),
+    })
+    const deployment = { ...receiver, modules: [...receiver.modules, identityModule] }
+    const withoutRpc = composeWorkspace([{ ...deployment, serviceRpc: undefined }])
+    assert.deepEqual(withoutRpc.deployments[deployment.name]?.routes['/identity/read']?.binding?.inputs, {
+      subject: { from: 'identity', value: identity, type: 'id?' },
+    })
+    assert.throws(
+      () => composeWorkspace([deployment]),
+      (error) =>
+        error instanceof KetError &&
+        error.items?.some((item) => item.code === 'E_SERVICE_RPC_IDENTITY_INPUT'),
     )
   }
 })

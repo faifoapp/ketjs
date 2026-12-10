@@ -136,6 +136,7 @@ const idempotencyKey = (
     idempotencyNamespace?: string | null
     scope?: import('../types.ts').Scope
   },
+  operation?: string,
 ): string => {
   const digest = requestDigest({
     actor: o.actor ?? null,
@@ -143,9 +144,10 @@ const idempotencyKey = (
     branches: [...(o.scope?.branches ?? [])].sort(),
     companies: [...(o.scope?.companies ?? [])].sort(),
     company: o.scope?.company ?? null,
-    fn: fnKey,
     key,
-    namespace: o.idempotencyNamespace ?? null,
+    // RPC uses the public operation identity, not its current implementation.
+    // The existing digests for all other call surfaces stay byte-for-byte intact.
+    ...(operation === undefined ? { fn: fnKey, namespace: o.idempotencyNamespace ?? null } : { operation }),
   })
   return `v2:${digest}`
 }
@@ -182,6 +184,22 @@ export type CallOptions = {
   log?: Logger
 }
 
+type ServiceRpcExecution = {
+  operation: string
+  readOnly: boolean
+  finalizeOutput: (value: unknown) => unknown
+}
+
+/** Internal adapter seam. A public callFn caller cannot set transport policies. */
+export function callServiceRpcFn(
+  fnKey: string,
+  args: Record<string, unknown>,
+  o: CallOptions,
+  rpc: ServiceRpcExecution,
+): Promise<CallResult> {
+  return executeCall(fnKey, args, o, rpc)
+}
+
 /**
  * Every call arrives here — HTTP, an in-process route, a job's own dispatch, a
  * test — which is why this is the one place that has to record what happened.
@@ -191,10 +209,15 @@ export type CallOptions = {
  * else escaped a `try` nobody wrote. Only the second kind carries a stack, and only
  * the second kind should wake somebody up.
  */
-export async function callFn(
+export function callFn(fnKey: string, args: Record<string, unknown>, o: CallOptions): Promise<CallResult> {
+  return executeCall(fnKey, args, o)
+}
+
+async function executeCall(
   fnKey: string,
   args: Record<string, unknown>,
   o: CallOptions,
+  rpc?: ServiceRpcExecution,
 ): Promise<CallResult> {
   const started = Date.now()
   // The idempotency key digests the scope, so it is made global here as well as
@@ -205,9 +228,9 @@ export async function callFn(
       ? traceOperation(
           functionTrace,
           { kind: 'function', function: Object.hasOwn(o.manifest.functions, fnKey) ? fnKey : null },
-          () => runFn(fnKey, args, call),
+          () => runFn(fnKey, args, call, rpc),
         )
-      : runFn(fnKey, args, call))
+      : runFn(fnKey, args, call, rpc))
     o.log?.log({
       level: 'info',
       event: 'fn_call',
@@ -233,7 +256,12 @@ export async function callFn(
   }
 }
 
-async function runFn(fnKey: string, args: Record<string, unknown>, o: CallOptions): Promise<CallResult> {
+async function runFn(
+  fnKey: string,
+  args: Record<string, unknown>,
+  o: CallOptions,
+  rpc?: ServiceRpcExecution,
+): Promise<CallResult> {
   // The handler comes from the manifest this call names, never from whichever
   // deployment this process composed last.
   // Permission is checked before anything else, so a caller who may not call this
@@ -263,6 +291,15 @@ async function runFn(fnKey: string, args: Record<string, unknown>, o: CallOption
 
   const meta = o.manifest.functions[fnKey]!
   const dryRun = o.dryRun ?? false
+  const projectResult = (value: unknown): unknown => {
+    const projected = project(fnKey, meta.output, value, meta.returns)
+    return rpc ? rpc.finalizeOutput(projected) : projected
+  }
+  const replay = (stored: unknown): CallResult => {
+    const result = { ...(stored as CallResult), replayed: true }
+    if (rpc) result.value = rpc.finalizeOutput(result.value)
+    return result
+  }
 
   if (def.transactional && (!o.idempotencyKey || !meta.idempotent || dryRun))
     throw new KetError({
@@ -281,12 +318,13 @@ async function runFn(fnKey: string, args: Record<string, unknown>, o: CallOption
     throw new KetError({ code: 'E_NO_DRY_RUN', message: `"${fnKey}" does not support dry-run` })
 
   // Prepare the system queue before user code enters its business transaction.
-  if (Object.keys(o.manifest.jobs).length) await queueFor(o.adapter)
+  if (!rpc?.readOnly && Object.keys(o.manifest.jobs).length) await queueFor(o.adapter)
 
   // A dry-run is a preview, not an execution. It neither claims nor completes the
   // caller's durable key: otherwise the following real command would replay the
   // simulated result and never perform the writes it previewed.
-  const idemKey = !dryRun && o.idempotencyKey ? idempotencyKey(fnKey, o.idempotencyKey, o) : null
+  const idemKey =
+    !dryRun && o.idempotencyKey ? idempotencyKey(fnKey, o.idempotencyKey, o, rpc?.operation) : null
   const idemDigest = idemKey ? (o.idempotencyDigest ?? requestDigest(args)) : null
   let idem: Idem | null = null
 
@@ -304,7 +342,7 @@ async function runFn(fnKey: string, args: Record<string, unknown>, o: CallOption
               code: 'E_IDEMPOTENCY_CONFLICT',
               message: 'the idempotency key belongs to a different request',
             })
-          if (existing?.state === 'done') return { ...(existing.result as CallResult), replayed: true }
+          if (existing?.state === 'done') return replay(existing.result)
           throw new KetError({ code: 'E_IDEMPOTENCY_IN_FLIGHT', message: 'the command is still running' })
         }
         const ctx = createContext({
@@ -321,7 +359,7 @@ async function runFn(fnKey: string, args: Record<string, unknown>, o: CallOption
           timezone: o.timezone,
           ...(o.log ? { log: o.log.child({ fn: fnKey, dryRun: false }) } : {}),
         })
-        const value = project(fnKey, meta.output, await def.handler(ctx, args), meta.returns)
+        const value = projectResult(await def.handler(ctx, args))
         const result: CallResult = { ok: true, value, writes: ctx.writes, dryRun: false }
         await store.complete(idemKey!, result)
         return result
@@ -332,7 +370,7 @@ async function runFn(fnKey: string, args: Record<string, unknown>, o: CallOption
       if (error instanceof FormActionRefusal)
         return {
           ok: true,
-          value: project(fnKey, meta.output, error.outcome, meta.returns),
+          value: projectResult(error.outcome),
           writes: [],
           dryRun: false,
         }
@@ -354,7 +392,7 @@ async function runFn(fnKey: string, args: Record<string, unknown>, o: CallOption
           hint: 'reuse a key only when retrying the exact same command',
         })
       }
-      if (existing?.state === 'done') return { ...(existing.result as CallResult), replayed: true }
+      if (existing?.state === 'done') return replay(existing.result)
       throw new KetError({
         code: 'E_IDEMPOTENCY_IN_FLIGHT',
         message: `"${fnKey}" is already running with idempotency key "${o.idempotencyKey}"`,
@@ -367,6 +405,7 @@ async function runFn(fnKey: string, args: Record<string, unknown>, o: CallOption
     manifest: o.manifest,
     fnKey,
     dryRun,
+    readOnly: rpc?.readOnly,
     actor: o.actor ?? null,
     correlationId: o.correlationId ?? null,
     scope: o.scope,
@@ -377,7 +416,7 @@ async function runFn(fnKey: string, args: Record<string, unknown>, o: CallOption
 
   let result: CallResult
   try {
-    const value = project(fnKey, meta.output, await def.handler(ctx, args ?? {}), meta.returns)
+    const value = projectResult(await def.handler(ctx, args ?? {}))
     result = { ok: true, value, writes: ctx.writes, dryRun }
   } catch (e) {
     // A claim whose call then failed must not wedge the key forever.

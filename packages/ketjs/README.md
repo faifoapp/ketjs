@@ -171,6 +171,9 @@ Service RPC is off unless a deployment explicitly publishes operations and confi
 authentication and authorization. It uses the same function validator, projection, and transactional
 receipts as the runtime. Use `serviceRpcContracts`, `serviceRpcContractSource`, and the server-side
 `createServiceRpcClient` as described in the [Service RPC guide](../docs/content/docs/service-rpc.md).
+Queries cannot use write capabilities, including sequences. Functions with HTTP identity-bound
+inputs cannot be published over RPC. Command receipts follow the versioned operation, not the
+private function name, and store the projected response returned to the caller.
 The experimental APIs and wire format are not stable.
 
 ## Generate API contracts

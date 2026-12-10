@@ -84,7 +84,9 @@ returns only `{ "ok": true }`. Use `ket agent` and `ket manifest` to inspect the
 For **Service RPC (Experiment)**, enable it on the receiver only when the deployment needs a
 service-to-service surface. Publish versioned operations, verify credentials before picking a tenant
 and company, generate the caller types, and keep origins and credentials in server configuration.
-Use the same idempotency key on explicit command retries. A deadline does not prove rollback.
+Use a separate RPC function when HTTP binds inputs from identity, and use a command when it needs
+to write or advance a sequence. Reuse the same idempotency key on explicit retries of the same
+versioned command. A deadline does not prove rollback.
 See `service-rpc.md` for the wire and lifecycle contract.
 
 For `ket new` containers, follow **Containerize a scaffolded application** in `deployment.md`.

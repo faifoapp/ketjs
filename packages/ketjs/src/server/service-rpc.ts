@@ -5,7 +5,7 @@ import { SERVICE_RPC_NAME, serviceRpcLimits, serviceRpcOperationKey } from '../k
 import type { CompiledServiceRpcBinding, ServiceRpcContract, ServiceRpcSpec } from '../kernel/service-rpc.ts'
 import type { Scope } from '../types.ts'
 import { globalScope } from './ctx.ts'
-import { callFn } from './fn.ts'
+import { callServiceRpcFn } from './fn.ts'
 import type { Logger } from './log/logger.ts'
 import type { Tenants } from './tenants.ts'
 import { atTraceBoundary, currentTraceparent, parseTraceparent } from './tracing.ts'
@@ -85,6 +85,26 @@ export function isWireValue(value: unknown, depth = 0, seen = new Set<object>())
   }
   seen.delete(value)
   return true
+}
+
+function finalizeOutput(binding: CompiledServiceRpcBinding, value: unknown): unknown {
+  // Project preserves explicit undefined for local calls. On the wire an
+  // optional undefined field is absent, including in the persisted receipt.
+  const normalizeRow = (row: unknown): unknown =>
+    row === null || typeof row !== 'object'
+      ? row
+      : Object.fromEntries(
+          Object.entries(row).filter(
+            ([key, field]) => !(field === undefined && binding.contract.output[key]?.endsWith('?')),
+          ),
+        )
+  const normalized = Array.isArray(value) ? value.map(normalizeRow) : normalizeRow(value)
+  if (!isWireValue(normalized) || validateJson(binding.output, normalized))
+    throw new KetError({
+      code: 'E_OUTPUT_NOT_SHAPED',
+      message: 'Service RPC result does not match the published output contract',
+    })
+  return normalized
 }
 
 export function startServiceRpc(o: {
@@ -172,29 +192,33 @@ export function startServiceRpc(o: {
         try {
           return await o.tenants.with(key, async (tenant) => {
             if (signal.aborted) return aborted()
-            const { value } = await callFn(binding.fn, request.input as Record<string, unknown>, {
-              adapter: tenant.adapter,
-              manifest: tenant.live,
-              scope,
-              allow: [binding.fn],
-              actor,
-              correlationId: requestId,
-              ...(request.idempotencyKey === undefined ? {} : { idempotencyKey: request.idempotencyKey }),
-              idempotencyNamespace: JSON.stringify([
-                'service-rpc',
-                o.deployment,
-                key,
-                binding.contract.name,
-                binding.contract.version,
-              ]),
-              queueNotify: o.queueNotify,
-              timezone: o.timezone,
-              log: o.callLog(key, scope, actor, requestId),
-            })
-            if (!isWireValue(value) || validateJson(binding.output, value)) {
-              o.logger.error('service_rpc_output_invalid', undefined, { code: 'internal' })
-              return fail('internal')
-            }
+            const { value } = await callServiceRpcFn(
+              binding.fn,
+              request.input as Record<string, unknown>,
+              {
+                adapter: tenant.adapter,
+                manifest: tenant.live,
+                scope,
+                allow: [binding.fn],
+                actor,
+                correlationId: requestId,
+                ...(request.idempotencyKey === undefined ? {} : { idempotencyKey: request.idempotencyKey }),
+                queueNotify: o.queueNotify,
+                timezone: o.timezone,
+                log: o.callLog(key, scope, actor, requestId),
+              },
+              {
+                operation: JSON.stringify([
+                  'service-rpc',
+                  o.deployment,
+                  key,
+                  binding.contract.name,
+                  binding.contract.version,
+                ]),
+                readOnly: binding.contract.kind === 'query',
+                finalizeOutput: (value) => finalizeOutput(binding, value),
+              },
+            )
             return { ok: true, value }
           })
         } catch (error) {

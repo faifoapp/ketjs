@@ -2,11 +2,21 @@ import assert from 'node:assert/strict'
 import { fork } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer, request } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
-import { bootDeployment, createServiceRpcClient } from '@ketvietlab/ketjs'
+import {
+  bootDeployment,
+  createServiceRpcClient,
+  defineDeployment,
+  defineModule,
+  sqliteAdapter,
+} from '@ketvietlab/ketjs'
+import type { Adapter, Ctx, ServiceRpcRequest } from '@ketvietlab/ketjs'
 import { postgresAdapter } from '@ketvietlab/ketjs-postgres'
 import { rpcFixture, tokens } from './fixtures/service-rpc.ts'
 import { adminUrl, live } from './postgres-live.ts'
@@ -133,6 +143,125 @@ test('Experiment Service RPC deploys independently and replays a lost response o
   await exerciseDeployments(rpcFixture())
 })
 
+async function exerciseReceiptAndReadOnlyContract(open: () => Adapter) {
+  const deployment = (command: string) =>
+    defineDeployment({
+      name: 'rpc_counter',
+      headless: true,
+      modules: [
+        defineModule({
+          name: 'counter',
+          functions: {
+            [command]: {
+              input: { note: 'text?' },
+              output: { number: 'int', note: 'text?' },
+              returns: 'one',
+              idempotent: true,
+              transactional: true,
+              handler: async (ctx, input) => ({
+                number: await ctx.sequence('counter.number'),
+                note: input['note'] === 'invalid-output' ? false : input['note'],
+                private: 'not projected',
+              }),
+            },
+            forbidden: {
+              input: { action: 'text' },
+              returns: 'none',
+              handler: async (ctx, input) => {
+                const sequence = (inner: Ctx) => inner.sequence('counter.number')
+                if (input['action'] === 'sequence') await sequence(ctx)
+                if (input['action'] === 'nested') await ctx.tx(sequence)
+                if (input['action'] === 'notify') await ctx.notify('counter', 'changed')
+                if (input['action'] === 'stream') await (await ctx.streams.open('counter')).end()
+              },
+            },
+          },
+        }),
+      ],
+      serviceRpc: {
+        experiment: true,
+        operations: [
+          { name: 'counter.advance', version: 1, fn: `counter.${command}`, kind: 'command' },
+          { name: 'counter.query', version: 1, fn: 'counter.forbidden', kind: 'query' },
+        ],
+        authenticate: (credential) => (credential === tokens.north ? { id: 'counter-caller' } : null),
+        authorize: () => ({
+          tenant: null,
+          company: null,
+          allow: [`counter.${command}`, 'counter.forbidden'],
+        }),
+      },
+      serve: {
+        openStore: async () => {
+          const adapter = open()
+          await adapter.open()
+          return adapter
+        },
+      },
+    })
+  const request: ServiceRpcRequest = {
+    name: 'counter.advance',
+    version: 1,
+    credential: tokens.north,
+    input: {},
+    idempotencyKey: 'receipt-1',
+  }
+  const first = await bootDeployment(deployment('advance'), { env, port: 0 })
+  try {
+    const original = await first.serviceRpc!.dispatch(request)
+    assert.deepEqual(original, { ok: true, value: { number: 1 } }, 'undefined optional output is absent')
+    assert.deepEqual(
+      await first.serviceRpc!.dispatch(request),
+      original,
+      'same-key response matches before restart',
+    )
+  } finally {
+    await first.close()
+  }
+  const renamed = await bootDeployment(deployment('allocate'), { env, port: 0 })
+  try {
+    const rpc = renamed.serviceRpc!
+    assert.deepEqual(
+      await rpc.dispatch(request),
+      { ok: true, value: { number: 1 } },
+      'renaming only the private handler does not start a second command',
+    )
+    const differentInput = await rpc.dispatch({ ...request, input: { note: null } })
+    assert.equal(differentInput.ok ? 'unexpected success' : differentInput.error.code, 'idempotency_conflict')
+    for (const action of ['sequence', 'nested', 'notify', 'stream']) {
+      const result = await rpc.dispatch({
+        name: 'counter.query',
+        version: 1,
+        credential: tokens.north,
+        input: { action },
+      })
+      assert.equal(result.ok ? 'unexpected success' : result.error.code, 'internal', action)
+    }
+    const badOutput = await rpc.dispatch({
+      ...request,
+      idempotencyKey: 'bad-output',
+      input: { note: 'invalid-output' },
+    })
+    assert.equal(badOutput.ok ? 'unexpected success' : badOutput.error.code, 'internal')
+    assert.deepEqual(
+      await rpc.dispatch({ ...request, idempotencyKey: 'bad-output', input: { note: null } }),
+      { ok: true, value: { number: 2, note: null } },
+      'the refused queries, conflicting replay and invalid output spent no sequence number or receipt',
+    )
+  } finally {
+    await renamed.close()
+  }
+}
+
+test('Experiment Service RPC preserves a projected receipt across a private rename on SQLite', async () => {
+  const scratch = await mkdtemp(join(tmpdir(), 'ketjs-rpc-receipt-'))
+  try {
+    await exerciseReceiptAndReadOnlyContract(() => sqliteAdapter(join(scratch, 'counter.sqlite')))
+  } finally {
+    await rm(scratch, { recursive: true, force: true })
+  }
+})
+
 test(
   'Experiment Service RPC commits the same receipt and data on live PostgreSQL',
   process.env.KET_RPC_LIVE_REQUIRED === '1' ? {} : live,
@@ -141,7 +270,7 @@ test(
     const databases = new Map<string, string>()
     try {
       await admin.open()
-      for (const tenant of ['north', 'south']) {
+      for (const tenant of ['north', 'south', 'counter']) {
         const database = `rpc_${tenant}_${randomUUID().replaceAll('-', '')}`
         await admin.exec(`CREATE DATABASE "${database}"`)
         databases.set(tenant, database)
@@ -157,6 +286,9 @@ test(
           },
         }),
       )
+      const counters = new URL(adminUrl)
+      counters.pathname = `/${databases.get('counter')!}`
+      await exerciseReceiptAndReadOnlyContract(() => postgresAdapter(counters.toString()))
     } finally {
       try {
         for (const name of databases.values()) await admin.exec(`DROP DATABASE "${name}" WITH (FORCE)`)

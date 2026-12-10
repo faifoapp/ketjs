@@ -58,6 +58,12 @@ export function compileServiceRpc(
 ): ReadonlyMap<string, CompiledServiceRpcBinding> {
   const compiled = new Map<string, CompiledServiceRpcBinding>()
   const seen = new Set<string>()
+  const identityBound = new Set<string>()
+  for (const route of Object.values(manifest.routes)) {
+    const binding = route.binding
+    if (binding && Object.values(binding.inputs).some((input) => input.from === 'identity'))
+      identityBound.add(binding.fn)
+  }
   const fail = (code: string, message: string) => diag.add({ code, module: deployment, message })
   for (const binding of bindings) {
     if (
@@ -85,6 +91,13 @@ export function compileServiceRpc(
       fail(
         'E_SERVICE_RPC_FUNCTION',
         `Service RPC operation "${key}" must bind a function in this deployment that neither provisions nor reads across companies`,
+      )
+      continue
+    }
+    if (identityBound.has(binding.fn)) {
+      fail(
+        'E_SERVICE_RPC_IDENTITY_INPUT',
+        `Service RPC operation "${key}" cannot publish a function with inputs supplied by an HTTP binding's verified identity`,
       )
       continue
     }

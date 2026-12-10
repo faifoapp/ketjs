@@ -54,9 +54,17 @@ a datastore and still passes the explicit allow-list to `callFn`.
 
 Author operation names in lowercase and use positive integer versions. Composition and `ket check`
 refuse duplicate name/version pairs, missing functions, unsupported kinds and unprojected returns.
+They also refuse a function if any composed HTTP binding supplies one of its inputs from the
+verified actor, company, or branch. Give RPC its own function and read identity from `ctx.actor`
+and `ctx.scope` instead of accepting it as input.
 Keep an operation's name/version tied to its contract. Use a new version when you intentionally change
 that contract and need old and new callers to coexist. A binding can publish an `internal` function
 on the authenticated Service RPC surface without making it available at `/_ket/fn`.
+
+Queries are read-only in the function context, including inside `ctx.tx`. They cannot change models,
+enqueue jobs, advance sequences, publish notifications, or open stream writers. This checks KetJS
+capabilities, not arbitrary side effects in deployment-owned JavaScript. Use a command for durable
+changes.
 
 ## Generate caller types
 
@@ -105,13 +113,17 @@ application/json` and `Authorization: Bearer <credential>`. The receiver accepts
 compression, does not use cookies or send CORS grants, and rejects unexpected input fields. Use
 strings for exact decimals, safe JS integers for `int`, finite numbers for `float`, and offsets for
 `datetime`. An optional field can be absent or `null`. A `json` input is an object or array. On output,
-projection keeps declared row fields, not an arbitrary handler result. A projected `json` field is
-still the whole value, so return only data suitable for the caller there.
+projection keeps declared row fields, not an arbitrary handler result. An optional projected field
+set to `undefined` is omitted before validation and before storing the command receipt. An explicit
+`null` is retained. Invalid output rolls back the command's datastore transaction. A projected
+`json` field is still the whole value, so return only data suitable for the caller there.
 
 Commands require `Idempotency-Key` with 1–255 visible ASCII characters. Queries refuse that header.
 A command receipt and its datastore writes commit together. The namespace includes the receiver,
 tenant, service identity, authorized company/branch, and operation name/version. It does not include
-the wire adapter. Reuse the same key for an explicit retry of the same command input. Changing the
+the wire adapter or private function name. Renaming only the function does not invalidate the receipt
+as long as the updated binding and service grant still authorize the same operation. Reuse the same
+key for an explicit retry of the same command input. Changing the
 input under the same key produces a conflict. A remote command is not part of the caller's transaction.
 Do not make remote calls inside a local datastore transaction expecting them to roll back with it.
 
