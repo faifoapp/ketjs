@@ -14,7 +14,7 @@ test('the learning island owns requests, rejects stale responses and stops on di
   }
   const code = buildSync({
     stdin: {
-      contents: `import factory from './tutorials/view/src/islands/task-search.tsx'; import * as view from './tutorials/view/node_modules/@ketvietlab/ketjs-view/dist/index.js'; export { factory, view };`,
+      contents: `import factory from './tutorials/view/src/islands/task-search.tsx'; import * as view from './tutorials/view/node_modules/@faifoapp/ketjs-view/dist/index.js'; export { factory, view };`,
       resolveDir: process.cwd(),
     },
     bundle: true,
@@ -23,7 +23,7 @@ test('the learning island owns requests, rejects stale responses and stops on di
     write: false,
     platform: 'browser',
     jsx: 'automatic',
-    jsxImportSource: '@ketvietlab/ketjs-view',
+    jsxImportSource: '@faifoapp/ketjs-view',
   }).outputFiles[0].text
   runInNewContext(code, context)
   const { factory, view } = context.Lab

@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { countingHost, each, html, mount, signal } from '@ketvietlab/ketjs-view'
-import { createMirror } from '@ketvietlab/ketjs-view/mirror'
-import type { Mirror, MirrorKey, MirrorOptions } from '@ketvietlab/ketjs-view/mirror'
+import { countingHost, each, html, mount, signal } from '@faifoapp/ketjs-view'
+import { createMirror } from '@faifoapp/ketjs-view/mirror'
+import type { Mirror, MirrorKey, MirrorOptions } from '@faifoapp/ketjs-view/mirror'
 
 test('queued writes never cross accounts, including a switch back to the original account', async () => {
   const scope = signal('account-a')

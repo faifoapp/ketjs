@@ -1,7 +1,7 @@
 ---
 title: Configuration
 description: Configure workspace selection, deployment boundaries and runtime settings.
-group: Set up KetJS
+group: Set up ketjs
 order: 3
 ---
 

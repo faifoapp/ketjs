@@ -23,7 +23,7 @@ export function previewDocument(code, { runtimeUrl, colors, nonce }) {
   });
   try {
     const module={exports:{}};
-    const require=(name)=>{if(name==='@ketvietlab/ketjs-view')return KetPlayground.view;if(name==='@ketvietlab/ketjs-view/jsx-runtime'||name==='@ketvietlab/ketjs-view/jsx-dev-runtime')return KetPlayground.jsx;throw new Error('This browser playground supports ketjs-view imports only. Use the Node lab for server packages.');};
+    const require=(name)=>{if(name==='@faifoapp/ketjs-view')return KetPlayground.view;if(name==='@faifoapp/ketjs-view/jsx-runtime'||name==='@faifoapp/ketjs-view/jsx-dev-runtime')return KetPlayground.jsx;throw new Error('This browser playground supports ketjs-view imports only. Use the Node lab for server packages.');};
     new Function('require','module','exports',${literal(code)})(require,module,module.exports);
     if(typeof module.exports.default!=='function')throw new Error('Export a default factory returning a view function.');
     const instance=module.exports.default();

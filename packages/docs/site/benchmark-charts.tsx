@@ -1,4 +1,4 @@
-import { BarChart, Text } from '@ketvietlab/design-system'
+import { BarChart, Text } from 'faifo-design'
 
 type Measurement = {
   framework: string
@@ -21,9 +21,9 @@ export type BenchmarkReport = {
 }
 const descriptions = {
   database:
-    'Actual DB operations on 50,000 indexed rows. KetJS adapters and their raw drivers use the same engine, SQL and durability settings. Higher is better.',
+    'Actual DB operations on 50,000 indexed rows. ketjs adapters and their raw drivers use the same engine, SQL and durability settings. Higher is better.',
   server:
-    'HTTP/1.1 over loopback, 16 keep-alive clients. Each server uses the same KetJS adapter and SQL. Higher is better; this is not a production capacity test.',
+    'HTTP/1.1 over loopback, 16 keep-alive clients. Each server uses the same ketjs adapter and SQL. Higher is better; this is not a production capacity test.',
   ssr: 'Production-mode public render APIs, including element creation and HTML escaping. Equivalent product markup is verified. Higher is better.',
 }
 const names = {

@@ -8,8 +8,8 @@
 // were standing on.
 
 import { contractProps } from './contracts.ts'
-import { renderIsland } from '@ketvietlab/ketjs-view'
-import type { IslandRegistry } from '@ketvietlab/ketjs-view'
+import { renderIsland } from '@faifoapp/ketjs-view'
+import type { IslandRegistry } from '@faifoapp/ketjs-view'
 import type { Compiled, Scope } from './ktl/compile.ts'
 import { KetError } from '../kernel/errors.ts'
 import type { Manifest } from '../types.ts'

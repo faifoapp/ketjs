@@ -1,18 +1,18 @@
 ---
 title: Durable jobs and workers
-description: Declare, enqueue, execute, retry, inspect, and operate KetJS background jobs.
+description: Declare, enqueue, execute, retry, inspect, and operate ketjs background jobs.
 group: Runtime services
 order: 1
 ---
 
-KetJS jobs are durable rows in the application database. Enqueueing may share a transaction with
+ketjs jobs are durable rows in the application database. Enqueueing may share a transaction with
 business data, and a separate worker process claims jobs with leases. Redis is not required.
 
 ## Declare a job
 
 ```ts
 // File: src/modules/sales/index.ts
-import { defineJob, defineModule } from '@ketvietlab/ketjs'
+import { defineJob, defineModule } from '@faifoapp/ketjs'
 
 export const sales = defineModule({
   name: 'sales',
@@ -112,7 +112,7 @@ prints it, `ket diff` compares it, and `ket check` rejects one that does not par
 
 ```ts
 // File: src/modules/hotel/jobs.ts
-import { defineJob } from '@ketvietlab/ketjs'
+import { defineJob } from '@faifoapp/ketjs'
 
 export const jobs = {
   catchUp: defineJob({

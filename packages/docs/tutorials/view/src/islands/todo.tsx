@@ -1,5 +1,5 @@
 // File: src/islands/todo.tsx
-import { signal, each } from '@ketvietlab/ketjs-view'
+import { signal, each } from '@faifoapp/ketjs-view'
 
 export default function Todo(_props: Record<string, unknown>) {
   const tasks = signal([{ id: 1, title: 'Learn signals', done: false }])

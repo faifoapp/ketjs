@@ -10,7 +10,7 @@ import {
   validateForm,
   validationIssue,
   valuesFromFormData,
-} from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
 
 type Signup = {
   email: string

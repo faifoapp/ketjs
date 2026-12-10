@@ -2,17 +2,17 @@
 title: Database correctness before convenience
 description: Why model scope, exact decimals, validated changesets and explicit transactions matter more than a convenient CRUD wrapper.
 category: Data
-author: KetJS team
+author: ketjs team
 date: "2026-08-21"
 order: 2
 ---
 The most expensive database bugs often look harmless at first. An amount is converted to a JavaScript number, a row is created in the wrong company, or two related writes are committed separately. Each operation succeeds, yet the business state is wrong.
 
-KetJS puts model scope, validation and transactional operations into the application contract. The goal is to make the rules of a write visible and enforceable, not simply to shorten SQL. This article uses an order-and-payment workflow to explain the decisions worth reviewing in **KetJS 0.2.0 Preview**.
+ketjs puts model scope, validation and transactional operations into the application contract. The goal is to make the rules of a write visible and enforceable, not simply to shorten SQL. This article uses an order-and-payment workflow to explain the decisions worth reviewing in **ketjs 0.2.0 Preview**.
 
 ## Declare what the data belongs to
 
-Every KetJS model chooses a scope: `shared`, `company`, or `company+branch`. There is no default, because accidentally sharing company data is a serious error.
+Every ketjs model chooses a scope: `shared`, `company`, or `company+branch`. There is no default, because accidentally sharing company data is a serious error.
 
 “Shared” has a precise boundary: shared across companies inside one tenant database. It does not mean globally shared across every tenant. A catalogue might belong there, while invoices normally belong to a company. A stock movement may need the additional operational branch boundary.
 
@@ -30,11 +30,11 @@ Keep transport concerns outside that decision. An HTTP route translates a reques
 
 ## Money needs an explicit arithmetic contract
 
-A decimal field is not an invitation to convert values to floating-point numbers. KetJS handles decimals as exact values and defines adapter behavior for comparisons and aggregates.
+A decimal field is not an invitation to convert values to floating-point numbers. ketjs handles decimals as exact values and defines adapter behavior for comparisons and aggregates.
 
 For example, numerically equal values such as `1.0` and `1.00` must group together even when their stored text differs. An average can produce a non-terminating rational, so an unrounded decimal average fails rather than silently selecting a scale. A query requesting a finite average must declare its scale and supported rounding rule.
 
-Those guarantees apply to KetJS queries. Raw SQLite SQL still follows SQLite's native coercion behavior. Mixing the two paths without understanding their arithmetic semantics can undo the consistency an application expects.
+Those guarantees apply to ketjs queries. Raw SQLite SQL still follows SQLite's native coercion behavior. Mixing the two paths without understanding their arithmetic semantics can undo the consistency an application expects.
 
 For a payment workflow, write tests around the important cases: equal values with different representations, a rounding tie, a negative adjustment and a sum larger than a convenient floating-point example. The happy path of `10 + 20` is not evidence that money handling is correct.
 
@@ -50,7 +50,7 @@ A transaction does not make an external email or payment provider part of the da
 
 A model declaration describes the desired schema; an existing database contains a physical schema and real data. Moving between them needs a plan.
 
-KetJS derives schema information and supports migration planning and physical verification. Its non-destructive default is useful precisely because renaming or dropping a column can destroy information that a declaration alone cannot recover. Read the generated plan rather than assuming a schema change is safe because the code compiles.
+ketjs derives schema information and supports migration planning and physical verification. Its non-destructive default is useful precisely because renaming or dropping a column can destroy information that a declaration alone cannot recover. Read the generated plan rather than assuming a schema change is safe because the code compiles.
 
 For an evaluation, make a small database with representative rows, change a model and inspect the migration. Check what happens to existing values and indexes. For multiple tenant databases, the operational problem also includes knowing which tenants have reached which schema state; see [migrations and adapters](/docs/migrations/).
 

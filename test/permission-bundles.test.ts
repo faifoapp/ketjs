@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { compose, defineModule, permissionDigest } from '@ketvietlab/ketjs'
-import type { KetError } from '@ketvietlab/ketjs'
+import { compose, defineModule, permissionDigest } from '@faifoapp/ketjs'
+import type { KetError } from '@faifoapp/ketjs'
 
 const handler = () => ({ ok: true })
 

@@ -17,7 +17,7 @@ The completed View project uses this configuration:
 
 ```ts
 // File: learn-view/ket-view.config.ts
-import { defineConfig } from '@ketvietlab/ketjs-view-tools'
+import { defineConfig } from '@faifoapp/ketjs-view-tools'
 
 export default defineConfig({
   pages: 'src/pages',
@@ -34,7 +34,7 @@ export default defineConfig({
 
 ## Understand what generation produces
 
-Pages render during `ket-view build`. The result includes HTML, styles, browser entries and assets. A static host serves those files; it does not run the KetJS server for every request. Islands add behavior after the initial HTML loads.
+Pages render during `ket-view build`. The result includes HTML, styles, browser entries and assets. A static host serves those files; it does not run the ketjs server for every request. Islands add behavior after the initial HTML loads.
 
 Keep code that reads Markdown or filesystem data in build-time page modules. Only serializable props and browser code should cross into an island. Never send the entire content collection as an island identity key.
 
@@ -51,7 +51,7 @@ npm run preview
 
 ## Deploy the generated directory
 
-For Cloudflare static hosting, the artifact is `dist`. Run the build in an environment with Node.js 24.22.3+ or 26.13.1+, then configure the host to serve that directory. The browser playground also works as static assets: compiling an example happens on the visitor's computer.
+For Cloudflare static hosting, the artifact is `dist`. Run the build in an environment with Node.js 24.24.0+ or 26.15.0+, then configure the host to serve that directory. The browser playground also works as static assets: compiling an example happens on the visitor's computer.
 
 Test the generated homepage, `/about/`, `/todo/`, and `/data/` directly. Inspect title/description, keyboard navigation, mobile overflow and a JavaScript-disabled view. The todo controls require JavaScript; the article and navigation should remain meaningful without it.
 

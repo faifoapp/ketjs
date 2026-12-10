@@ -15,8 +15,11 @@ Let an application add modules published as npm packages, starting with KetSuite
 
 ```bash
 # Run from: /path/to/example-app
-ket install product stock --from @ketvietlab/ketsuite@<version>
+ket install product stock --from @faifoapp/example-modules@<version>
 ```
+
+`@faifoapp/example-modules` is a placeholder for a future approved module source, not a package
+available to install today.
 
 The command must keep every guarantee the framework already makes about composition, migrations and
 access. It is a tool for the deployment owner at development time, not a runtime feature.
@@ -27,7 +30,7 @@ These existing decisions and behaviors shape the design and are not reopened by 
 
 - [D67](/docs/architecture-decisions/#d67-deployment-composition-replaces-the-module-application-lifecycle):
   `DeploymentSpec.modules` is the only composition list. There is no runtime install state, no App List
-  screen, and every tenant of a deployment receives the same manifest. KetJS removed an earlier module
+  screen, and every tenant of a deployment receives the same manifest. ketjs removed an earlier module
   lifecycle with runtime installs and self-installing bridges; this plan does not restore it.
   `ket install` edits source and dependencies, and a change takes effect only after a build and release.
 - [D50](/docs/architecture-decisions/#d50-module-paths-discover-packages-they-do-not-decide-the-deployment)
@@ -49,7 +52,7 @@ These existing decisions and behaviors shape the design and are not reopened by 
 | Question | Default | Reason |
 | --- | --- | --- |
 | Approach | Any package that ships module roots can be installed; KetSuite is the first such package | Keeps the framework independent of KetSuite and reuses the existing resolver |
-| Sources | Only the `@ketvietlab` scope, and only versions published with npm provenance, until a source allowlist exists | Scope ownership plus provenance ties a package to its repository and build |
+| Sources | Only the `@faifoapp` scope, and only versions published with npm provenance, until a source allowlist exists | Scope ownership plus provenance ties a package to its repository and build |
 | Where the selection lives | A data file owned by the CLI, `ket.install.json` | Rewriting TypeScript reliably needs a parser; the name stays distinct from the `ket.module.json` descriptor |
 | Command names | `ket install` and `ket uninstall` | The verb developers already use for packages; neither command runs in production |
 
@@ -213,7 +216,7 @@ dependencies, so `ket uninstall` can tell which modules were pulled in only by t
 ```jsonc
 // File: example-app/ket.install.json
 {
-  "packages": { "@ketvietlab/ketsuite": "<version>" },
+  "packages": { "@faifoapp/example-modules": "<version>" },
   "deployments": {
     "app": ["crm", "product"]
   }
@@ -241,8 +244,8 @@ Presets and bridges come from the package's data and never appear in the file as
 
 ## Spike results
 
-A throwaway spike on 2026-10-24 used a project created by `ket new` with KetJS 0.6.1 from npm, Node 26.7
-and npm 11.19 on macOS, a fixture package with two modules, and the published `@ketvietlab/ketsuite`
+A throwaway spike on 2026-10-24 used a project created by `ket new` with ketjs 0.6.1 from npm, Node 26.7
+and npm 11.19 on macOS, a fixture package with two modules, and the published KetSuite
 0.1.41. Nothing was changed in this repository.
 
 **Resolution already works.** With the fixture's root in `modulePaths` and one module selected by name,
@@ -275,7 +278,7 @@ model of the application must declare a scope; the scaffold's own model failed w
 Installing KetSuite therefore requires source changes the installer must not make.
 
 **Two framework copies pass composition and fail at runtime.** The published KetSuite 0.1.41 depends on
-`@ketvietlab/ketjs` 0.2.0 and `@ketvietlab/ketjs-view` 0.2.0, so the project held two copies of each.
+`@faifoapp/ketjs` 0.2.0 and `@faifoapp/ketjs-view` 0.2.0, so the project held two copies of each.
 After scoping the model and adding the missing `./package.json` export by hand, `product` and `uom`
 composed with 28 warnings and `ket check` reported no errors. A call to `product.listAttributes` then
 failed with `E_INTERNAL`: its handler used the query helpers of the nested 0.2.0 copy on columns created by
@@ -295,12 +298,12 @@ Large workspaces were not measured.
 
 ### P0: KetSuite can be installed as a package
 
-KetSuite work, independent of the framework phases, done after KetSuite moves to KetJS 0.6.1.
+KetSuite work, independent of the framework phases, done after KetSuite moves to ketjs 0.6.1.
 
-1. Declare `@ketvietlab/ketjs` and `@ketvietlab/ketjs-view` as `peerDependencies` with the same range.
+1. Declare `@faifoapp/ketjs` and `@faifoapp/ketjs-view` as `peerDependencies` with the same range.
    Before 1.0 a minor release is breaking, so the range covers one minor, for example `>=0.7.0 <0.8.0`; a
-   caret range on 0.6 would not accept 0.7. Publish a new version built against the current KetJS: the
-   published 0.1.41 still depends on KetJS 0.2.0 and fails at runtime in a current application.
+   caret range on 0.6 would not accept 0.7. Publish a new version built against the current ketjs: the
+   published 0.1.41 still depends on ketjs 0.2.0 and fails at runtime in a current application.
 2. Export `./package.json`, so the package root can be found through Node resolution.
 3. Generate `dist/modules/<name>/ket.module.json` for every module during the build, with a test that each
    descriptor name equals the module's `defineModule()` name. The published tarball already places each
@@ -315,7 +318,7 @@ KetSuite work, independent of the framework phases, done after KetSuite moves to
    modules by name.
 
 Done when a project created by `ket new` with the KetSuite tarball shows one copy each of
-`@ketvietlab/ketjs` and `@ketvietlab/ketjs-view` in `npm ls`, `ket modules` resolves `product` with
+`@faifoapp/ketjs` and `@faifoapp/ketjs-view` in `npm ls`, `ket modules` resolves `product` with
 `uom`, `ket check` reports no errors or warnings, `ket migrate --dry-run` only creates tables, and a call
 to a `product` function through `/_ket/fn` succeeds.
 
@@ -326,7 +329,7 @@ to a `product` function through `/_ket/fn` succeeds.
 2. `ket install --plan` builds the candidate as C2 describes, with lifecycle scripts disabled, and prints
    the three-part report from C3 together with package versions, integrity, provenance and install
    scripts.
-3. The plan refuses more than one copy of `@ketvietlab/ketjs` or `@ketvietlab/ketjs-view`, a KetJS version
+3. The plan refuses more than one copy of `@faifoapp/ketjs` or `@faifoapp/ketjs-view`, a ketjs version
    outside the package's peer range, mismatched peer ranges for the two, missing provenance and any source
    outside the allowed scope.
 4. Document package roots in Module discovery and CLI configuration, add an installation guide, and list
@@ -408,7 +411,7 @@ P2 acceptance cases:
 | Planning imports module code | Only in staging, with lifecycle scripts disabled and only from allowed sources; documented as trusted server code |
 | Disabled install scripts break a native dependency during planning | `sharp` and `esbuild` loaded without scripts on macOS; P0 still makes native dependencies lazy, and the plan reports an import failure instead of guessing |
 | A package brings its own framework copy, composes, and fails at runtime | The singleton check refuses it before anything is written; the release smoke test calls an installed function |
-| KetSuite and KetJS versions drift | Peer ranges checked before anything is written; KetSuite releases against each KetJS minor |
+| KetSuite and ketjs versions drift | Peer ranges checked before anything is written; KetSuite releases against each ketjs minor |
 | A removal blocks every later migration | C4 makes removal an explicit, exported drop instead of a silent block |
 | Export files hold production data | Written only to the directory the operator names; the option's documentation states the retention duty |
 | Bridges grow a deployment's composition | Each addition is written to `ket.install.json` and shown in the plan before it applies |
@@ -419,10 +422,10 @@ P2 acceptance cases:
 
 ## Order
 
-1. P0 in KetSuite, after it moves to KetJS 0.6.1. KetSuite 0.1.42 makes that move without P0, so P0
+1. P0 in KetSuite, after it moves to ketjs 0.6.1. KetSuite 0.1.42 makes that move without P0, so P0
    ships in a later KetSuite version.
 2. The decision record for C1 to C5, export-and-drop, presets and bridges: [D79](/docs/architecture-decisions/#d79-packaged-modules-enter-a-deployment-through-its-source), recorded.
-3. P1 and P2 in KetJS, released together in the first minor release after both are done.
+3. P1 and P2 in ketjs, released together in the first minor release after both are done.
 4. KetSuite widens its peer range to that release.
 5. P3: presets and bridges as D79 decides; every other item with its own decision record.
 
@@ -431,10 +434,10 @@ The dependencies between these steps:
 ```mermaid
 %% File: packages/docs/content/docs/module-installation-plan.md
 flowchart TD
-  current["KetSuite on KetJS 0.6.1"] --> p0["P0: KetSuite packaging"]
+  current["KetSuite on ketjs 0.6.1"] --> p0["P0: KetSuite packaging"]
   adr["D79 recorded"] --> p1["P1: read-only plan"]
   p1 --> p2["P2: apply, uninstall, upgrade"]
-  p2 --> minor["First KetJS minor with P1 and P2"]
+  p2 --> minor["First ketjs minor with P1 and P2"]
   minor --> widen["KetSuite widens its peer range"]
   p0 --> widen
   widen --> p3["P3: presets, bridges, further items"]
@@ -468,12 +471,12 @@ Maintainers settled the open decisions on 2026-10-25:
 3. P1 and P2 ship together in the first minor release after both are done; other releases do not wait.
 4. Presets are package data that the CLI expands. Bridges are added to a deployment's selection when every
    module they join is selected.
-5. KetSuite starts P0 after it moves to KetJS 0.6.1.
+5. KetSuite starts P0 after it moves to ketjs 0.6.1.
 
 ## Basis and limits
 
 This plan is based on the framework's resolver, migration planner, boot sequence, CLI, scaffold and
-decision records, and on the published `@ketvietlab/ketsuite` 0.1.41 tarball: 106 module directories under
+decision records, and on the published KetSuite 0.1.41 tarball: 106 module directories under
 `dist/modules`, 8.9 MB packed, and `product` depending only on `uom` in its source. The
 [spike](#spike-results) exercised resolution, wiring, native dependencies without install scripts and
 staging cost on one small project. No `ket install` code exists. Linux and Windows, pnpm and Yarn

@@ -1,7 +1,7 @@
 import { attachDiagrams } from './diagrams.ts'
-import { Button, Field, Icon, IconButton, Text } from '@ketvietlab/design-system'
-import type { IslandFactory } from '@ketvietlab/ketjs-view'
-import { BrandMark, BrandPreview, BrandWordmark } from './logo.tsx'
+import { Button, Field, Icon, IconButton, Text } from 'faifo-design'
+import type { IslandFactory } from '@faifoapp/ketjs-view'
+import { BrandMark, BrandWordmark } from './logo.tsx'
 import { DiagramViewer } from './diagram-viewer.tsx'
 import { MenuIcon, ThemeIcon } from './header-icons.tsx'
 import { searchItems, type SearchItem } from './search.ts'
@@ -19,10 +19,9 @@ const controls: IslandFactory<Props> = (props) => ({
   view: () => (
     <>
       <header class="site-header">
-        <a class="brand" href="/" aria-label="KetJS preview homepage">
+        <a class="brand" href="/" aria-label="ketjs homepage">
           <BrandMark />
           <BrandWordmark />
-          <BrandPreview />
         </a>
         <nav class="desktop-navigation" aria-label="Main navigation">
           {links.map((link) => (
@@ -47,7 +46,7 @@ const controls: IslandFactory<Props> = (props) => ({
           <span class="mobile-theme">
             <IconButton id="theme-toggle-mobile" label="Switch theme" icon={<ThemeIcon />} />
           </span>
-          <a class="github-link" href="https://github.com/ketvietlab/ketjs">
+          <a class="github-link" href="https://github.com/faifoapp/ketjs">
             GitHub ↗
           </a>
         </div>
@@ -66,14 +65,14 @@ const controls: IslandFactory<Props> = (props) => ({
               </a>
             ))}
             <a href="/search/">Browse all topics</a>
-            <a href="https://github.com/ketvietlab/ketjs">GitHub ↗</a>
+            <a href="https://github.com/faifoapp/ketjs">GitHub ↗</a>
           </nav>
         </div>
       </header>
       <dialog class="site-search" id="search-dialog" aria-labelledby="search-title">
         <div class="search-heading">
           <Text as="h2" id="search-title" variant="headingLg">
-            Search KetJS
+            Search ketjs
           </Text>
           <Button id="close-search" label="Close" size="compact" />
         </div>

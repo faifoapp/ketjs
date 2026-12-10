@@ -1,10 +1,10 @@
-# @ketvietlab/ketjs-view-tools
+# @faifoapp/ketjs-view-tools
 
-Static-site tooling for `@ketvietlab/ketjs-view`. It renders marker-free page HTML, bundles CSS and
+Static-site tooling for `@faifoapp/ketjs-view`. It renders marker-free page HTML, bundles CSS and
 JavaScript, and preserves hydration markers only inside explicit islands. Its dependencies are
 ketjs-view, esbuild, and acorn with acorn-jsx for the optional JSX compiler; it does not install the server framework, database adapters or service SDKs.
 
-Use `npm create @ketvietlab/view@latest my-site` to start a project, then run `npm run dev`.
+Use `npm create @faifoapp/view@next my-site` to start a project, then run `npm run dev`.
 
 ## Pages and content collections
 
@@ -14,7 +14,7 @@ filename routing still works for single pages. Async content can be loaded befor
 
 ```tsx
 // File: my-site/src/pages/guides.tsx
-import { definePages } from '@ketvietlab/ketjs-view-tools'
+import { definePages } from '@faifoapp/ketjs-view-tools'
 
 const guides = [{ path: '/docs/start/', title: 'Start', summary: 'Build your first site.' }]
 export default definePages(guides.map(guide => ({
@@ -24,7 +24,7 @@ export default definePages(guides.map(guide => ({
 })))
 ```
 
-Configure TypeScript with `jsx: "react-jsx"` and `jsxImportSource: "@ketvietlab/ketjs-view"`.
+Configure TypeScript with `jsx: "react-jsx"` and `jsxImportSource: "@faifoapp/ketjs-view"`.
 The standard `ket-view check`, `ket-view build`, `ket-view dev` and `ket-view preview` commands
 handle these collections; consumers do not need their own HTML generation loop.
 
@@ -42,7 +42,7 @@ Head scripts are separate from the automatically bundled island entry.
 
 ```tsx
 // File: my-site/src/pages/index.tsx
-import { definePage } from '@ketvietlab/ketjs-view-tools'
+import { definePage } from '@faifoapp/ketjs-view-tools'
 
 export default definePage({
   head: {
@@ -71,7 +71,7 @@ hosts do.
 ## Full-stack KetJS island builds
 
 For a KetJS deployment, `ket dev --source` uses the compiler exported by
-`@ketvietlab/ketjs-view-tools/island-build`. The project's `ket.dev.json` maps
+`@faifoapp/ketjs-view-tools/island-build`. The project's `ket.dev.json` maps
 island names to source entries and their production output paths. `ket-view islands`
 emits the production bundles. Each entry is bundled as one browser ESM module.
 The compiler keeps independent import graphs for incremental builds in development.
@@ -89,8 +89,8 @@ use `ketJsxPlugin()` with esbuild or `transformKetJsx(source)` per module.
 
 ```bash
 # Run from: repository root
-npm run build --workspace @ketvietlab/ketjs-view
-npm run build --workspace @ketvietlab/ketjs-view-tools
+npm run build --workspace @faifoapp/ketjs-view
+npm run build --workspace @faifoapp/ketjs-view-tools
 node --test packages/ketjs-view-tools/test/page-collections.test.mjs
 ```
 

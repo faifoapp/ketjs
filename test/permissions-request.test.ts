@@ -8,8 +8,8 @@ import {
   memorySessionStore,
   sqliteAdapter,
   nullLog,
-} from '@ketvietlab/ketjs'
-import type { Adapter } from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
+import type { Adapter } from '@faifoapp/ketjs'
 
 const SECRET = 'permissions-request-test'
 

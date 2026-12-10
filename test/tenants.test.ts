@@ -15,8 +15,8 @@ import {
   nullLog,
   sqliteAdapter,
   memorySessionStore,
-} from '@ketvietlab/ketjs'
-import type { Adapter, ServeContext, Route, Sessions } from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
+import type { Adapter, ServeContext, Route, Sessions } from '@faifoapp/ketjs'
 import { createTenants } from '../packages/ketjs/src/server/tenants.ts'
 // The same module instance as createTenants: a hub is per adapter per module copy.
 import { notificationHub } from '../packages/ketjs/src/server/notify.ts'

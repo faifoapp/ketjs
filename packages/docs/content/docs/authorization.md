@@ -7,7 +7,7 @@ order: 2
 
 ## Permission grants name operations
 
-KetJS grants callable functions, rather than granting a table and assuming every operation on it is safe. A permission check and an effect declaration solve separate problems: the grant decides whether the caller may invoke an operation; effects bound what that operation can access.
+ketjs grants callable functions, rather than granting a table and assuming every operation on it is safe. A permission check and an effect declaration solve separate problems: the grant decides whether the caller may invoke an operation; effects bound what that operation can access.
 
 ## Resolve grants per request
 
@@ -54,7 +54,7 @@ The inventory describes the composed deployment. Grant sets must be evaluated ag
 
 ## Identity and tenant isolation
 
-Resolve the viewer from the request identity contract. Externally supplied identities and KetJS sessions have different ownership and sign-out behavior. Bind sessions and runtime state to the selected tenant. Read [Sessions and tenant isolation](/docs/sessions-tenants/) before configuring those hooks.
+Resolve the viewer from the request identity contract. Externally supplied identities and ketjs sessions have different ownership and sign-out behavior. Bind sessions and runtime state to the selected tenant. Read [Sessions and tenant isolation](/docs/sessions-tenants/) before configuring those hooks.
 
 ## Presentation is not an authorization boundary
 

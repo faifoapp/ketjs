@@ -7,7 +7,7 @@ import {
   schemaFromManifest,
   sqliteAdapter,
   verifyPhysicalSchema,
-} from '@ketvietlab/ketjs'
+} from '@faifoapp/ketjs'
 
 const manifestWith = (value: 'text' | 'text?') =>
   compose(

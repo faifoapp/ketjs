@@ -22,7 +22,7 @@ import { transform } from 'esbuild'
 import type { Plugin } from 'esbuild'
 
 export type KetJsxOptions = {
-  /** Package that provides `html` and the JSX runtime. Defaults to `@ketvietlab/ketjs-view`. */
+  /** Package that provides `html` and the JSX runtime. Defaults to `@faifoapp/ketjs-view`. */
   importSource?: string
   /** How to read the source. Defaults to `tsx`. */
   loader?: 'tsx' | 'jsx'
@@ -147,7 +147,7 @@ function plan(element: JsxElement): Plan | null {
 }
 
 export async function transformKetJsx(source: string, options: KetJsxOptions = {}): Promise<KetJsxResult> {
-  const importSource = options.importSource ?? '@ketvietlab/ketjs-view'
+  const importSource = options.importSource ?? '@faifoapp/ketjs-view'
   const stripped = await transform(source, {
     loader: options.loader ?? 'tsx',
     jsx: 'preserve',

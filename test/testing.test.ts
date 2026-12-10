@@ -5,9 +5,9 @@ import { existsSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { defineDeployment, defineModule, from, json, text, withHeaders } from '@ketvietlab/ketjs'
-import type { Ctx, JobContext } from '@ketvietlab/ketjs'
-import { CookieJar, createTestDeployment, TestHttpError } from '@ketvietlab/ketjs/testing'
+import { defineDeployment, defineModule, from, json, text, withHeaders } from '@faifoapp/ketjs'
+import type { Ctx, JobContext } from '@faifoapp/ketjs'
+import { CookieJar, createTestDeployment, TestHttpError } from '@faifoapp/ketjs/testing'
 
 const headless = defineModule({
   name: 'headless_test',

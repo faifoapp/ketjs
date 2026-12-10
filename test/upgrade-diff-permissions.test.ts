@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { compose, defineModule, diffManifests } from '@ketvietlab/ketjs'
-import type { FnSpec, ModuleSpec } from '@ketvietlab/ketjs'
+import { compose, defineModule, diffManifests } from '@faifoapp/ketjs'
+import type { FnSpec, ModuleSpec } from '@faifoapp/ketjs'
 
 /**
  * An upgrade can widen who may call a function, or what a call may do, without a

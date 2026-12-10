@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { callFn, compose, defineModule, from, migrateOne, sqliteAdapter, project } from '@ketvietlab/ketjs'
-import type { Ctx } from '@ketvietlab/ketjs'
+import { callFn, compose, defineModule, from, migrateOne, sqliteAdapter, project } from '@faifoapp/ketjs'
+import type { Ctx } from '@faifoapp/ketjs'
 
 /**
  * `output` used to be a comment: composed into the manifest and read by nothing, so

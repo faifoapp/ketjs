@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { compose, createKetServer, sqliteAdapter } from '@ketvietlab/ketjs'
-import type { BrowserNavigation } from '@ketvietlab/ketjs'
+import { compose, createKetServer, sqliteAdapter } from '@faifoapp/ketjs'
+import type { BrowserNavigation } from '@faifoapp/ketjs'
 
 type Options = NonNullable<Parameters<BrowserNavigation['navigate']>[1]> & { context?: unknown }
 type Navigate = (href: string, mode?: string, scroll?: number[] | null, options?: Options) => Promise<void>

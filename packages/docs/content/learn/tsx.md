@@ -17,7 +17,7 @@ Replace `src/pages/index.tsx` in your local project with:
 
 ```tsx
 // File: learn-view/src/pages/index.tsx
-import { definePage } from '@ketvietlab/ketjs-view-tools'
+import { definePage } from '@faifoapp/ketjs-view-tools'
 
 function Feature({ title, detail }: { title: string; detail: string }) {
   return <li><strong>{title}</strong><p>{detail}</p></li>

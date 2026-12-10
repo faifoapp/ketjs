@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { compileKtl, compose, defineModule, desc, eq, from, gte, table } from '@ketvietlab/ketjs'
+import { compileKtl, compose, defineModule, desc, eq, from, gte, table } from '@faifoapp/ketjs'
 
 function measure(name: string, iterations: number, operation: () => unknown) {
   for (let index = 0; index < 2000; index++) operation()

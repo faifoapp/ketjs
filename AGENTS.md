@@ -1,16 +1,16 @@
-# KétJS agent rules
+# ketjs agent rules
 
 This file is the canonical repository guide for coding agents and contributors.
 
 ## Repository scope
 
-This repository holds the KetJS framework only: `ketjs`, `ketjs-view`, `ketjs-postgres`,
+This repository holds the ketjs framework only: `ketjs`, `ketjs-view`, `ketjs-postgres`,
 `ketjs-view-tools` and `create-view`. KetSuite, the design system, Flow and Website clients live
-in the KetSuite source and consume KetJS from npm; do not add them back here.
+in the KetSuite source and consume ketjs from npm; do not add them back here.
 The framework marketing and documentation site lives in `packages/docs`; it is a private,
 independently installed ketjs-view consumer for `ketjs.dev`, not a published framework package.
 A framework change a consumer needs is released from this repository and then adopted by version.
-`skills/ketjs` is the agent skill for consumers writing code on KetJS. It summarizes the documentation
+`skills/ketjs` is the agent skill for consumers writing code on ketjs. It summarizes the documentation
 and links to it rather than restating every contract. A change to a contract it summarizes updates the skill
 in the same change.
 
@@ -40,7 +40,7 @@ in the same change.
 - Documentation-only changes need a diff/content check, not a runtime test suite. Once the scoped checks pass, do not broaden or repeat them without a new change or a specific unresolved failure in scope.
 - Report the deployment, commands/checks run, results, and anything not verified. A local scoped pass is not a full-suite pass. Out-of-scope failures must be reported without turning this task into unrelated repairs.
 - Preserve the existing branch policy: promotion to develop owns the broad verification gate. Integration has no broad framework CI. The explicitly required VERSION/CHANGE_LOG gate is the exception: version changes must verify documentation and labs before integration. Do not move the broad gate into local work or change CI to compensate for scoped local testing.
-- These local verification rules apply to work spanning both KétJS and Két Việt; keep the same deployment boundary across repositories. A broader local run requires an explicit user request.
+- These local verification rules apply to work spanning both ketjs and Két Việt; keep the same deployment boundary across repositories. A broader local run requires an explicit user request.
 
 ## Pull requests and CI
 
@@ -60,6 +60,9 @@ in the same change.
   changes require content and diff checks, not a runtime build or test suite.
 - List commands, results, the deployment boundary, and anything not verified in the pull request
   description. After review changes or a rebase, re-run checks affected by those changes.
+- Land documentation and deployment workflow changes in `develop` first. Promote the verified
+  `develop` head through a `fix/release-*` pull request into `master`; do not back-merge `master`
+  into `develop` for documentation deployments.
 - On promotion from `integration` into `develop` and on `fix/release-*` pull requests into `master`,
   the `tests` check requires the full Linux suite on Node.js 24 and 26 with PostgreSQL 17 and a macOS
   development smoke check on Node.js 26. A pull request into `master` from any other branch or a fork

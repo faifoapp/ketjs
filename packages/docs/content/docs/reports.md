@@ -5,7 +5,7 @@ group: ketjs-view and KTL
 order: 9
 ---
 
-KetJS treats a printable document as a manifest capability. The business module owns the data projection,
+ketjs treats a printable document as a manifest capability. The business module owns the data projection,
 default template, translations, and target model. A central report application may then manage versions,
 preview documents, and cache artifacts without importing the business module.
 
@@ -18,7 +18,7 @@ flowchart LR
   manifest --> runtime["Central report runtime\ntemplate versions + cache"]
   admin["Report administration UI"] --> runtime
   runtime --> source["Permission-checked ctx.call"]
-  source --> engine["@ketvietlab/ketjs/pdf\nconstrained tree + embedded fonts"]
+  source --> engine["@faifoapp/ketjs/pdf\nconstrained tree + embedded fonts"]
   engine --> preview["HTML preview"]
   engine --> artifact["Private PDF artifact"]
   artifact --> cache["Fingerprint cache"]
@@ -30,7 +30,7 @@ The ownership boundary is deliberate:
   paper settings, and translations.
 - The central report runtime owns operator customizations, immutable published versions, rollback, preview,
   artifact storage, and cache invalidation.
-- `@ketvietlab/ketjs/pdf` owns the portable rendering engine and has no knowledge of Sale, Purchase, Stock, Account, or
+- `@faifoapp/ketjs/pdf` owns the portable rendering engine and has no knowledge of Sale, Purchase, Stock, Account, or
   any other application domain.
 - A backend module discovers available documents through `reportsOf()` and adds Print actions to its existing
   record screen.
@@ -41,7 +41,7 @@ independently installable cross-domain capability with its own ownership and dep
 
 ```ts
 // File: src/modules/sale/index.ts
-import { defineModule } from '@ketvietlab/ketjs'
+import { defineModule } from '@faifoapp/ketjs'
 
 export default defineModule({
   name: 'sale',
@@ -88,7 +88,7 @@ margins. Network resources, scripts, CSS, declarations, and unknown tags or attr
 
 ### Printing numbers and dates
 
-KetJS does not ship locale-aware amount or date filters for reports. A print route passes its own
+ketjs does not ship locale-aware amount or date filters for reports. A print route passes its own
 through `compileReportTemplate(source, { filters })`, bound to the locale the document is rendered
 in, because a report is compiled, translated and cached per locale and its amounts should follow the
 same locale its labels do. A typical pair:
@@ -110,7 +110,7 @@ import {
   interFontUrl,
   renderPdf,
   renderReportHtml,
-} from '@ketvietlab/ketjs/pdf'
+} from '@faifoapp/ketjs/pdf'
 
 const document = compileReportTemplate(source, { translate }).render(viewModel)
 const preview = renderReportHtml(document)

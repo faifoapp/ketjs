@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-Use the latest patch of the supported release line across all installed `@ketvietlab/ketjs*` packages
-and `@ketvietlab/create-view`. The [support policy](https://ketjs.dev/docs/support-policy/) covers
+Use the latest patch of the supported release line across all installed `@faifoapp/ketjs*` packages
+and `@faifoapp/create-view`. The [support policy](https://ketjs.dev/docs/support-policy/) covers
 runtime and platform compatibility.
 
 | Release line | Security support |
@@ -20,8 +20,8 @@ and `/_ket/health/ready` for liveness and readiness.
 
 ## Reporting a vulnerability
 
-Use [Report a vulnerability](https://github.com/ketvietlab/ketjs/security/advisories/new) on
-`ketvietlab/ketjs`. Keep the report and follow-up in GitHub's private vulnerability reporting thread.
+Use [Report a vulnerability](https://github.com/faifoapp/ketjs/security/advisories/new) on
+`faifoapp/ketjs`. Keep the report and follow-up in GitHub's private vulnerability reporting thread.
 Keep vulnerability details out of public issues, pull requests, and discussions.
 
 Include the affected packages and versions, Node.js version, relevant configuration, expected and

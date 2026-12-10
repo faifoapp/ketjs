@@ -1,11 +1,11 @@
 ---
 title: Module discovery
-description: Resolve selected KetJS modules from filesystem roots without making file presence executable.
+description: Resolve selected ketjs modules from filesystem roots without making file presence executable.
 group: Application composition
 order: 3
 ---
 
-KetJS can compose modules imported by the workspace and modules selected by name from filesystem
+ketjs can compose modules imported by the workspace and modules selected by name from filesystem
 roots. The layout resembles module search paths, but discovering a descriptor does not select or
 execute that module.
 
@@ -33,7 +33,7 @@ custom-addons/
         └── index.js
 ```
 
-Directories without `ket.module.json` are ignored. KetJS does not recursively search arbitrary
+Directories without `ket.module.json` are ignored. ketjs does not recursively search arbitrary
 subdirectories for descriptors.
 
 ## Descriptor
@@ -61,7 +61,7 @@ The entry default-exports a normal module:
 
 ```ts
 // File: src/modules/sale_discount/index.ts
-import { defineModule } from '@ketvietlab/ketjs'
+import { defineModule } from '@faifoapp/ketjs'
 
 export default defineModule({
   name: 'sale_discount',
@@ -82,7 +82,7 @@ Declare roots relative to the workspace artifact or as absolute deployment paths
 
 ```ts
 // File: ket.workspace.ts
-import { defineDeployment, defineWorkspace } from '@ketvietlab/ketjs'
+import { defineDeployment, defineWorkspace } from '@faifoapp/ketjs'
 import { pricing } from './modules/pricing.ts'
 
 export default defineWorkspace({
@@ -190,13 +190,13 @@ Common codes include `E_MODULE_PATH_MISSING`, `E_MODULE_DESCRIPTOR`,
 `E_DEPENDENCY_CYCLE`.
 
 Every failure is a `KetError` with a machine-readable code, a human message, and a remediation hint
-when KetJS can identify one.
+when ketjs can identify one.
 
 ## Programmatic resolution
 
 ```ts
 // File: ket.workspace.ts
-import { composeWorkspace, resolveWorkspace } from '@ketvietlab/ketjs'
+import { composeWorkspace, resolveWorkspace } from '@faifoapp/ketjs'
 
 const resolved = await resolveWorkspace(workspace, {
   baseUrl: new URL('./ket.workspace.js', import.meta.url),

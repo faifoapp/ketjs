@@ -1,4 +1,4 @@
-# KetJS on-page SEO audit
+# ketjs on-page SEO audit
 
 Scope: the local `ketjs.dev` static-site deployment in `packages/docs`, reviewed 2026-10-07.
 This is an audit of our generated HTML and its rendering/navigation code, not a production crawl,

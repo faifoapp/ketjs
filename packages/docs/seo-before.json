@@ -6,8 +6,8 @@
   "reports": [
     {
       "route": "/404/",
-      "title": "Page not found | KetJS",
-      "description": "Explore the KetJS framework and documentation.",
+      "title": "Page not found | ketjs",
+      "description": "Explore the ketjs framework and documentation.",
       "canonical": "https://ketjs.dev/404/",
       "noindex": true,
       "schemaTypes": [],
@@ -30,8 +30,8 @@
     },
     {
       "route": "/blog/",
-      "title": "From the KetJS team | KetJS",
-      "description": "Framework notes, architecture, and the ideas behind KetJS.",
+      "title": "From the ketjs team | ketjs",
+      "description": "Framework notes, architecture, and the ideas behind ketjs.",
       "canonical": "https://ketjs.dev/blog/",
       "noindex": false,
       "schemaTypes": [],
@@ -57,7 +57,7 @@
     },
     {
       "route": "/blog/introducing-ketjs/",
-      "title": "Introducing KetJS | KetJS",
+      "title": "Introducing ketjs | ketjs",
       "description": "One application contract, composable modules, and a view layer that starts with HTML.",
       "canonical": "https://ketjs.dev/blog/introducing-ketjs/",
       "noindex": false,
@@ -83,8 +83,8 @@
     },
     {
       "route": "/docs/api/",
-      "title": "Public API | KetJS",
-      "description": "Supported KetJS, theme, testing, view, and PostgreSQL package entrypoints.",
+      "title": "Public API | ketjs",
+      "description": "Supported ketjs, theme, testing, view, and PostgreSQL package entrypoints.",
       "canonical": "https://ketjs.dev/docs/api/",
       "noindex": false,
       "schemaTypes": [],
@@ -109,7 +109,7 @@
     },
     {
       "route": "/docs/architecture-decisions/",
-      "title": "Architecture decisions | KetJS",
+      "title": "Architecture decisions | ketjs",
       "description": "Historical design rationale and trade-offs; current contracts live in the topic guides.",
       "canonical": "https://ketjs.dev/docs/architecture-decisions/",
       "noindex": false,
@@ -136,7 +136,7 @@
     },
     {
       "route": "/docs/authorization/",
-      "title": "Authorization | KetJS",
+      "title": "Authorization | ketjs",
       "description": "Grant operations, enforce declared effects and keep tenant data isolated.",
       "canonical": "https://ketjs.dev/docs/authorization/",
       "noindex": false,
@@ -162,8 +162,8 @@
     },
     {
       "route": "/docs/benchmarks/",
-      "title": "Benchmarks | KetJS",
-      "description": "Fresh, reproducible measurements for KetJS 0.1.41, with raw results and explicit measurement limits.",
+      "title": "Benchmarks | ketjs",
+      "description": "Fresh, reproducible measurements for ketjs 0.1.41, with raw results and explicit measurement limits.",
       "canonical": "https://ketjs.dev/docs/benchmarks/",
       "noindex": false,
       "schemaTypes": [],
@@ -188,8 +188,8 @@
     },
     {
       "route": "/docs/cli-config/",
-      "title": "CLI and configuration | KetJS",
-      "description": "Inspect, build, run, migrate, and configure KetJS applications from the ket command line.",
+      "title": "CLI and configuration | ketjs",
+      "description": "Inspect, build, run, migrate, and configure ketjs applications from the ket command line.",
       "canonical": "https://ketjs.dev/docs/cli-config/",
       "noindex": false,
       "schemaTypes": [],
@@ -214,7 +214,7 @@
     },
     {
       "route": "/docs/configuration/",
-      "title": "Configuration | KetJS",
+      "title": "Configuration | ketjs",
       "description": "Configure workspace selection, deployment boundaries and runtime settings.",
       "canonical": "https://ketjs.dev/docs/configuration/",
       "noindex": false,
@@ -240,8 +240,8 @@
     },
     {
       "route": "/docs/contributing/",
-      "title": "Contributing | KetJS",
-      "description": "Work on KetJS with explicit package ownership and focused verification.",
+      "title": "Contributing | ketjs",
+      "description": "Work on ketjs with explicit package ownership and focused verification.",
       "canonical": "https://ketjs.dev/docs/contributing/",
       "noindex": false,
       "schemaTypes": [],
@@ -266,8 +266,8 @@
     },
     {
       "route": "/docs/data/",
-      "title": "Queries and changesets | KetJS",
-      "description": "Read and write KetJS data with immutable queries, validated changesets, and transactions.",
+      "title": "Queries and changesets | ketjs",
+      "description": "Read and write ketjs data with immutable queries, validated changesets, and transactions.",
       "canonical": "https://ketjs.dev/docs/data/",
       "noindex": false,
       "schemaTypes": [],
@@ -292,8 +292,8 @@
     },
     {
       "route": "/docs/deployment/",
-      "title": "Deployment | KetJS",
-      "description": "Build, migrate, release, scale, and operate KetJS HTTP and worker processes safely.",
+      "title": "Deployment | ketjs",
+      "description": "Build, migrate, release, scale, and operate ketjs HTTP and worker processes safely.",
       "canonical": "https://ketjs.dev/docs/deployment/",
       "noindex": false,
       "schemaTypes": [],
@@ -318,7 +318,7 @@
     },
     {
       "route": "/docs/form-validation/",
-      "title": "Form validation | KetJS",
+      "title": "Form validation | ketjs",
       "description": "Share form schemas between server and browser, manage field state, and return structured HTTP 422 errors.",
       "canonical": "https://ketjs.dev/docs/form-validation/",
       "noindex": false,
@@ -344,8 +344,8 @@
     },
     {
       "route": "/docs/functions/",
-      "title": "Functions and effects | KetJS",
-      "description": "Define KetJS operations with checked signatures, explicit effects, permissions, dry-run, and idempotency.",
+      "title": "Functions and effects | ketjs",
+      "description": "Define ketjs operations with checked signatures, explicit effects, permissions, dry-run, and idempotency.",
       "canonical": "https://ketjs.dev/docs/functions/",
       "noindex": false,
       "schemaTypes": [],
@@ -370,8 +370,8 @@
     },
     {
       "route": "/docs/http/",
-      "title": "HTTP routes and responses | KetJS",
-      "description": "Serve KetJS functions, module routes, dynamic paths, HTML, JSON, binary data, and streamed responses.",
+      "title": "HTTP routes and responses | ketjs",
+      "description": "Serve ketjs functions, module routes, dynamic paths, HTML, JSON, binary data, and streamed responses.",
       "canonical": "https://ketjs.dev/docs/http/",
       "noindex": false,
       "schemaTypes": [],
@@ -396,8 +396,8 @@
     },
     {
       "route": "/docs/",
-      "title": "Documentation | KetJS",
-      "description": "Build your first KetJS application, understand its architecture, then find the contract you need.",
+      "title": "Documentation | ketjs",
+      "description": "Build your first ketjs application, understand its architecture, then find the contract you need.",
       "canonical": "https://ketjs.dev/docs/",
       "noindex": false,
       "schemaTypes": [],
@@ -422,7 +422,7 @@
     },
     {
       "route": "/docs/integrations/",
-      "title": "Storage, transport, and streams | KetJS",
+      "title": "Storage, transport, and streams | ketjs",
       "description": "Use tenant-namespaced blob storage, bounded uploads, outbound providers, and resumable streams.",
       "canonical": "https://ketjs.dev/docs/integrations/",
       "noindex": false,
@@ -448,8 +448,8 @@
     },
     {
       "route": "/docs/jobs/",
-      "title": "Durable jobs and workers | KetJS",
-      "description": "Declare, enqueue, execute, retry, inspect, and operate KetJS background jobs.",
+      "title": "Durable jobs and workers | ketjs",
+      "description": "Declare, enqueue, execute, retry, inspect, and operate ketjs background jobs.",
       "canonical": "https://ketjs.dev/docs/jobs/",
       "noindex": false,
       "schemaTypes": [],
@@ -474,8 +474,8 @@
     },
     {
       "route": "/docs/logging/",
-      "title": "Operational logging | KetJS",
-      "description": "Drivers, the event catalogue, redaction, and how KetJS records what a deployment is doing.",
+      "title": "Operational logging | ketjs",
+      "description": "Drivers, the event catalogue, redaction, and how ketjs records what a deployment is doing.",
       "canonical": "https://ketjs.dev/docs/logging/",
       "noindex": false,
       "schemaTypes": [],
@@ -500,7 +500,7 @@
     },
     {
       "route": "/docs/menus-i18n/",
-      "title": "Menus and localization | KetJS",
+      "title": "Menus and localization | ketjs",
       "description": "Compose permission-aware navigation and module-owned translated message catalogues.",
       "canonical": "https://ketjs.dev/docs/menus-i18n/",
       "noindex": false,
@@ -526,7 +526,7 @@
     },
     {
       "route": "/docs/migrations/",
-      "title": "Migrations and adapters | KetJS",
+      "title": "Migrations and adapters | ketjs",
       "description": "Derive schemas, plan safe migrations, use SQLite or PostgreSQL, and migrate tenant fleets.",
       "canonical": "https://ketjs.dev/docs/migrations/",
       "noindex": false,
@@ -552,8 +552,8 @@
     },
     {
       "route": "/docs/models/",
-      "title": "Models and scopes | KetJS",
-      "description": "Declare KetJS models, field types, indexes, relations, extensions, and row isolation.",
+      "title": "Models and scopes | ketjs",
+      "description": "Declare ketjs models, field types, indexes, relations, extensions, and row isolation.",
       "canonical": "https://ketjs.dev/docs/models/",
       "noindex": false,
       "schemaTypes": [],
@@ -578,8 +578,8 @@
     },
     {
       "route": "/docs/module-discovery/",
-      "title": "Module discovery | KetJS",
-      "description": "Resolve selected KetJS modules from filesystem roots without making file presence executable.",
+      "title": "Module discovery | ketjs",
+      "description": "Resolve selected ketjs modules from filesystem roots without making file presence executable.",
       "canonical": "https://ketjs.dev/docs/module-discovery/",
       "noindex": false,
       "schemaTypes": [],
@@ -604,8 +604,8 @@
     },
     {
       "route": "/docs/modules/",
-      "title": "Modules and manifest | KetJS",
-      "description": "Build composable KetJS modules and understand the immutable manifest derived from a deployment.",
+      "title": "Modules and manifest | ketjs",
+      "description": "Build composable ketjs modules and understand the immutable manifest derived from a deployment.",
       "canonical": "https://ketjs.dev/docs/modules/",
       "noindex": false,
       "schemaTypes": [],
@@ -630,7 +630,7 @@
     },
     {
       "route": "/docs/open-questions/",
-      "title": "Open questions | KetJS",
+      "title": "Open questions | ketjs",
       "description": "Known gaps, unsettled design questions, and weak spots in the current implementation.",
       "canonical": "https://ketjs.dev/docs/open-questions/",
       "noindex": false,
@@ -657,8 +657,8 @@
     },
     {
       "route": "/docs/openapi/",
-      "title": "HTTP contracts and OpenAPI | KetJS",
-      "description": "Record transport-neutral HTTP contracts in the KetJS manifest and generate deployment-specific OpenAPI documents.",
+      "title": "HTTP contracts and OpenAPI | ketjs",
+      "description": "Record transport-neutral HTTP contracts in the ketjs manifest and generate deployment-specific OpenAPI documents.",
       "canonical": "https://ketjs.dev/docs/openapi/",
       "noindex": false,
       "schemaTypes": [],
@@ -683,7 +683,7 @@
     },
     {
       "route": "/docs/project-structure/",
-      "title": "Directory structure | KetJS",
+      "title": "Directory structure | ketjs",
       "description": "Understand the files in a scaffolded application and how modules grow.",
       "canonical": "https://ketjs.dev/docs/project-structure/",
       "noindex": false,
@@ -709,8 +709,8 @@
     },
     {
       "route": "/docs/quick-start/",
-      "title": "Quick start | KetJS",
-      "description": "Scaffold, inspect, and run a minimal KetJS application.",
+      "title": "Quick start | ketjs",
+      "description": "Scaffold, inspect, and run a minimal ketjs application.",
       "canonical": "https://ketjs.dev/docs/quick-start/",
       "noindex": false,
       "schemaTypes": [],
@@ -735,8 +735,8 @@
     },
     {
       "route": "/docs/release-notes/",
-      "title": "Release notes | KetJS",
-      "description": "The coordinated KetJS 0.1.41 release and its package boundaries.",
+      "title": "Release notes | ketjs",
+      "description": "The coordinated ketjs 0.1.41 release and its package boundaries.",
       "canonical": "https://ketjs.dev/docs/release-notes/",
       "noindex": false,
       "schemaTypes": [],
@@ -761,8 +761,8 @@
     },
     {
       "route": "/docs/releasing/",
-      "title": "Publishing packages | KetJS",
-      "description": "Prepare, verify, and publish a coordinated KetJS release to npm.",
+      "title": "Publishing packages | ketjs",
+      "description": "Prepare, verify, and publish a coordinated ketjs release to npm.",
       "canonical": "https://ketjs.dev/docs/releasing/",
       "noindex": false,
       "schemaTypes": [],
@@ -787,7 +787,7 @@
     },
     {
       "route": "/docs/rendering/",
-      "title": "Rendering and islands | KetJS",
+      "title": "Rendering and islands | ketjs",
       "description": "Build first-party UI with ketjs-view signals, templates, SSR, hydration, JSX, and interactive islands.",
       "canonical": "https://ketjs.dev/docs/rendering/",
       "noindex": false,
@@ -813,7 +813,7 @@
     },
     {
       "route": "/docs/reports/",
-      "title": "Reports and PDF | KetJS",
+      "title": "Reports and PDF | ketjs",
       "description": "Declare business-owned reports and render constrained KTL as deterministic PDF documents.",
       "canonical": "https://ketjs.dev/docs/reports/",
       "noindex": false,
@@ -839,7 +839,7 @@
     },
     {
       "route": "/docs/request-lifecycle/",
-      "title": "Request lifecycle | KetJS",
+      "title": "Request lifecycle | ketjs",
       "description": "Follow a request through deployment composition, identity, domain behavior and rendering.",
       "canonical": "https://ketjs.dev/docs/request-lifecycle/",
       "noindex": false,
@@ -865,7 +865,7 @@
     },
     {
       "route": "/docs/sessions-tenants/",
-      "title": "Sessions and tenants | KetJS",
+      "title": "Sessions and tenants | ketjs",
       "description": "Configure signed sessions, company and branch scope, permissions, and one-database-per-tenant isolation.",
       "canonical": "https://ketjs.dev/docs/sessions-tenants/",
       "noindex": false,
@@ -891,8 +891,8 @@
     },
     {
       "route": "/docs/testing/",
-      "title": "Testing | KetJS",
-      "description": "Exercise KetJS applications through real HTTP, isolated datastores, sessions, tenants, and durable workers.",
+      "title": "Testing | ketjs",
+      "description": "Exercise ketjs applications through real HTTP, isolated datastores, sessions, tenants, and durable workers.",
       "canonical": "https://ketjs.dev/docs/testing/",
       "noindex": false,
       "schemaTypes": [],
@@ -917,8 +917,8 @@
     },
     {
       "route": "/docs/themes/",
-      "title": "Themes and KTL | KetJS",
-      "description": "Build KetJS themes with KTL templates, browser JavaScript, styles, tokens, regions, joints, sections, and islands.",
+      "title": "Themes and KTL | ketjs",
+      "description": "Build ketjs themes with KTL templates, browser JavaScript, styles, tokens, regions, joints, sections, and islands.",
       "canonical": "https://ketjs.dev/docs/themes/",
       "noindex": false,
       "schemaTypes": [],
@@ -943,8 +943,8 @@
     },
     {
       "route": "/docs/upgrading/",
-      "title": "Upgrading KetJS | KetJS",
-      "description": "Audit compatibility, physical schemas, queries, and tenant sessions before changing a KetJS version.",
+      "title": "Upgrading ketjs | ketjs",
+      "description": "Audit compatibility, physical schemas, queries, and tenant sessions before changing a ketjs version.",
       "canonical": "https://ketjs.dev/docs/upgrading/",
       "noindex": false,
       "schemaTypes": [],
@@ -969,7 +969,7 @@
     },
     {
       "route": "/docs/view-static-sites/",
-      "title": "Static sites with ketjs-view | KetJS",
+      "title": "Static sites with ketjs-view | ketjs",
       "description": "Scaffold, develop, and deliver plain HTML, CSS, and JavaScript with explicit interactive islands.",
       "canonical": "https://ketjs.dev/docs/view-static-sites/",
       "noindex": false,
@@ -995,8 +995,8 @@
     },
     {
       "route": "/docs/workspaces/",
-      "title": "Workspaces and deployments | KetJS",
-      "description": "Define immutable KetJS deployments, shared datastores, themes, HTTP roles, and workers.",
+      "title": "Workspaces and deployments | ketjs",
+      "description": "Define immutable ketjs deployments, shared datastores, themes, HTTP roles, and workers.",
       "canonical": "https://ketjs.dev/docs/workspaces/",
       "noindex": false,
       "schemaTypes": [],
@@ -1021,8 +1021,8 @@
     },
     {
       "route": "/examples/",
-      "title": "Start with something real | KetJS",
-      "description": "Small, focused examples that show how KetJS fits together.",
+      "title": "Start with something real | ketjs",
+      "description": "Small, focused examples that show how ketjs fits together.",
       "canonical": "https://ketjs.dev/examples/",
       "noindex": false,
       "schemaTypes": [],
@@ -1048,7 +1048,7 @@
     },
     {
       "route": "/examples/notes/",
-      "title": "Notes application | KetJS",
+      "title": "Notes application | ketjs",
       "description": "A SQLite-backed application with a module, model, function, migration, and HTTP route.",
       "canonical": "https://ketjs.dev/examples/notes/",
       "noindex": false,
@@ -1074,7 +1074,7 @@
     },
     {
       "route": "/examples/static-site/",
-      "title": "Static site with islands | KetJS",
+      "title": "Static site with islands | ketjs",
       "description": "Build plain HTML, CSS, and JavaScript with optional interactive islands and no application server.",
       "canonical": "https://ketjs.dev/examples/static-site/",
       "noindex": false,
@@ -1100,7 +1100,7 @@
     },
     {
       "route": "/",
-      "title": "KetJS — The composable fullstack framework",
+      "title": "ketjs — The composable fullstack framework",
       "description": "Build modular fullstack applications with explicit contracts, reactive islands, durable jobs, and a small dependency surface.",
       "canonical": "https://ketjs.dev/",
       "noindex": false,
@@ -1124,7 +1124,7 @@
     },
     {
       "route": "/learn/",
-      "title": "Learn KetJS | KetJS",
+      "title": "Learn ketjs | ketjs",
       "description": "A practical path from your first deployment to a modular fullstack application.",
       "canonical": "https://ketjs.dev/learn/",
       "noindex": false,
@@ -1150,8 +1150,8 @@
     },
     {
       "route": "/search/",
-      "title": "Search KetJS | KetJS",
-      "description": "Explore the KetJS framework and documentation.",
+      "title": "Search ketjs | ketjs",
+      "description": "Explore the ketjs framework and documentation.",
       "canonical": "https://ketjs.dev/search/",
       "noindex": false,
       "schemaTypes": [],

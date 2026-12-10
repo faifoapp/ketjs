@@ -1,6 +1,6 @@
 {
-  "name": "@ketvietlab/create-view",
-  "version": "1.0.0-rc.2",
+  "name": "@faifoapp/create-view",
+  "version": "1.0.0-rc.3",
   "description": "Create a static HTML project powered by ketjs-view.",
   "type": "module",
   "license": "MIT",
@@ -11,12 +11,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ketvietlab/ketjs.git",
+    "url": "git+https://github.com/faifoapp/ketjs.git",
     "directory": "packages/create-view"
   },
-  "homepage": "https://github.com/ketvietlab/ketjs#readme",
+  "homepage": "https://github.com/faifoapp/ketjs#readme",
   "bugs": {
-    "url": "https://github.com/ketvietlab/ketjs/issues"
+    "url": "https://github.com/faifoapp/ketjs/issues"
   },
   "keywords": [
     "create",
@@ -26,7 +26,7 @@
     "typescript"
   ],
   "engines": {
-    "node": "^24.22.3 || >=26.13.1"
+    "node": "^24.24.0 || >=26.15.0"
   },
   "scripts": {
     "prepack": "npm run build --prefix ../.."
