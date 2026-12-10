@@ -13,6 +13,8 @@ import { join, normalize, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { callFn } from './fn.ts'
+import { isServiceRpcPath } from './service-rpc-http.ts'
+import { SERVICE_RPC_PATH } from '../kernel/service-rpc.ts'
 import { isJsonType, isSameOriginRequest } from './request.ts'
 import { applyCors, vary } from './cors.ts'
 import { createHttpSecurity } from './http-security.ts'
@@ -854,7 +856,15 @@ export function createKetServer(o: ServeOpts) {
 
 export async function createHttpServer(
   o: ServeOpts,
-  { development, previewPath }: { development: boolean; previewPath?: string },
+  {
+    development,
+    previewPath,
+    serviceRpcHttp,
+  }: {
+    development: boolean
+    previewPath?: string
+    serviceRpcHttp?: (url: URL, req: IncomingMessage, res: ServerResponse) => Promise<void>
+  },
 ) {
   if (!o.adapter && !o.pool)
     throw new KetErr({ code: 'E_NO_DATABASE', message: 'createKetServer needs either an adapter or a pool' })
@@ -1011,6 +1021,11 @@ export async function createHttpServer(
     let requestLog = o.log
     try {
       const url = requestUrl(req)
+      if (serviceRpcHttp && isServiceRpcPath(url.pathname)) {
+        route = SERVICE_RPC_PATH
+        await serviceRpcHttp(url, req, res)
+        return
+      }
       if (url.pathname === LIVENESS_PATH || url.pathname === READINESS_PATH) {
         route = url.pathname
         res.setHeader('cache-control', 'no-store')

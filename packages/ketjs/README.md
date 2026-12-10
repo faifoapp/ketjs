@@ -165,6 +165,17 @@ For outbound email, use `smtpTransport()` from `@faifoapp/ketjs/smtp` in `serve.
 It supports STARTTLS and implicit TLS without adding dependencies. See the
 [SMTP transport guide](../docs/content/docs/integrations.md#smtp-transport) for configuration and receipts.
 
+## Service RPC (Experiment)
+
+Service RPC is off unless a deployment explicitly publishes operations and configures service
+authentication and authorization. It uses the same function validator, projection, and transactional
+receipts as the runtime. Use `serviceRpcContracts`, `serviceRpcContractSource`, and the server-side
+`createServiceRpcClient` as described in the [Service RPC guide](../docs/content/docs/service-rpc.md).
+Queries cannot use write capabilities, including sequences. Functions with HTTP identity-bound
+inputs cannot be published over RPC. Command receipts follow the versioned operation, not the
+private function name, and store the projected response returned to the caller.
+The experimental APIs and wire format are not stable.
+
 ## Generate API contracts
 
 `ket openapi --deployment NAME --out openapi/NAME.json` generates an OpenAPI 3.1 document from the compiled
