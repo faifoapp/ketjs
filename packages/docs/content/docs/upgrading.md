@@ -14,7 +14,7 @@ moving the application lock. Include the [persisted format contracts](#persisted
 The current coordinated release is `{{VERSION}}`. Use the same exact version for the ketjs packages your
 application needs. KetSuite and its design system have their own release process.
 
-ketjs `{{VERSION}}` requires Node.js 24.22.3 or later on 24.x, or 26.13.1 or later.
+ketjs `{{VERSION}}` requires Node.js 24.24.0 or later on 24.x, or 26.15.0 or later.
 Update development, CI and production images before upgrading. See [Changes in 1.0](#changes-in-1-0)
 for the affected contracts, or [Changes in 0.9.0](#changes-in-0-9-0) for the previous line.
 

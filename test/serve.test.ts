@@ -535,7 +535,7 @@ test('ket new: writes a deployment whose workspace composes', async () => {
     dependencies: Record<string, string>
     overrides: Record<string, Record<string, string>>
   }
-  assert.equal(pkg.engines.node, '^24.22.3 || >=26.13.1')
+  assert.equal(pkg.engines.node, '^24.24.0 || >=26.15.0')
   assert.match(pkg.dependencies['@faifoapp/ketjs'] ?? '', /^\d+\.\d+\.\d+/)
   assert.equal(
     pkg.overrides['@ketvietlab/ketspec']?.['@faifoapp/ketjs-view'],

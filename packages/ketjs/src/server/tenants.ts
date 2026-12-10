@@ -25,6 +25,8 @@ export type TenantSpec = {
    * back an adapter object that a prior pool entry already closed.
    */
   open: (key: string, config: RuntimeConfig) => Adapter | Promise<Adapter>
+  /** Create an unopened inspection adapter for an existing tenant, without creating files or a database. */
+  openRead?: (key: string, config: RuntimeConfig) => Adapter | Promise<Adapter>
   /**
    * Check that a tenant datastore already exists without creating or opening it.
    * Required by read-only fleet inspection commands such as `ket schema verify`.

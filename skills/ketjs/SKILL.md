@@ -85,6 +85,14 @@ For `ket new` containers, follow **Containerize a scaffolded application** in `d
 Build one image from the npm lockfile for both roles. The generated image defaults to `serve` and
 sets `HOST=0.0.0.0`. Override the command for `worker` and disable the HTTP readiness check.
 
+When the pinned version and deployment use committed SQL migrations, generate per logical datastore,
+review and commit the artifacts, and apply them to each destination before starting runtime roles.
+For PostgreSQL, all artifact-mode roles must resolve `public` as their only application schema. Do
+not use baseline to bypass physical drift in model columns, primary keys, or named indexes. Do not
+call the legacy model migration writer against artifact history or edit markers. Manual backfill
+callbacks pass one statement at a time and leave transaction control to the runner. Read **Committed
+SQL artifacts** in `migrations.md` for baseline and manual backfills, and `deployment.md` for packaging.
+
 ## 1. One helper per need, per consumer
 
 - A consumer keeps **one** shared helper for each recurring need: building a refusal result, rolling
