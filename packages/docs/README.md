@@ -64,11 +64,16 @@ later on 24.x, or 26.13.1 or later (set `NODE_VERSION` when the build image's de
 site build needs no `NPM_TOKEN`. The Worker's settings are managed in Cloudflare. See
 [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/).
 
-A release merge into `master` changes the lockfile to a version that npm does not have yet, so the build
-it starts fails at `npm ci`. After publishing, `release.yml` rebuilds `master` by posting to the Worker's
-[Deploy Hook](https://developers.cloudflare.com/workers/ci-cd/builds/deploy-hooks/), stored as the
-`KETJS_DOCS_DEPLOY_HOOK` secret of the GitHub `npm` environment. The hook URL needs no other credential,
-so keep it secret and recreate it if it leaks.
+The **Deploy documentation** workflow calls the Worker's
+[Deploy Hook](https://developers.cloudflare.com/workers/ci-cd/builds/deploy-hooks/) whenever `master` is
+updated, including after a merge. Create the hook for `master` and store its URL in the repository's
+Actions secret `KETJS_DOCS_DEPLOY_HOOK`. If you use the hook for every update, disable automatic
+production builds in Cloudflare to avoid duplicate builds. Keep the Git integration connected so
+Cloudflare can fetch the branch.
+
+A release merge can introduce npm versions that are not public yet. After publishing and verifying
+those packages, `release.yml` calls the same hook again. A successful hook request means Cloudflare
+accepted a build. Check Cloudflare's build history for the deployment result.
 
 ## Content and rendering
 
