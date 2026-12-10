@@ -51,6 +51,9 @@ before building the release. Copy the entire immutable history into the release 
 the path in `migration.directory` relative to the runtime working directory, or an absolute path. The
 migration job and application roles must see the same chain and built workspace. Keep older artifacts
 because both a new database replay and an existing database's history validation need them.
+For PostgreSQL artifact mode, use `public` as the only effective application schema in the search path
+of every migration, inspection, and runtime connection. See the migration guide for the exact
+search path rules.
 
 ```bash
 # Run from: example-app

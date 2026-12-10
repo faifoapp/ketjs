@@ -51,6 +51,12 @@ changes need `--allow-destructive` both to generate and to apply. V1 supports a 
 chain, with no automatic down, reset, or repair. Application SQL is separate from KetJS internal table
 maintenance such as jobs and sessions.
 
+PostgreSQL artifact mode targets `public`. Migration, inspection, and runtime connections must use
+`public` as the creation schema, with only `pg_catalog` ahead of it and no other effective schemas in
+the search path. For example, `"$user", public` works only if the user's schema does not resolve.
+An active temporary schema or another application schema causes an error before model DDL rather
+than being silently bypassed. This requirement does not change legacy migration mode.
+
 ### Starting from an existing database
 
 For a new database, replay the chain from the start. For an existing legacy database, first generate the
@@ -62,6 +68,8 @@ adopted. Baseline records `adopted`, does not execute its SQL, and cannot skip l
 existing history always disables the legacy marker writers, even if a deployment later omits `migration`.
 On PostgreSQL this also applies to a legacy role with no grants on the artifact history table.
 Column type checks include declared modifiers, such as a fixed precision or scale on `NUMERIC`.
+Model fields must be writable. Baseline and readiness reject SQLite generated or hidden columns and
+PostgreSQL generated columns or always-generated identity columns in place of ordinary model fields.
 
 ### Manual DDL and backfills
 

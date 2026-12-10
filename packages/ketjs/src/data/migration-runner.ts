@@ -43,8 +43,18 @@ async function withHistory<T>(
   // stale validation to commit. In either case a retry reads the new history.
   return adapter.tx(async (tx) => {
     if (tx.name === 'postgres') {
-      if (write) await tx.all(`SELECT pg_advisory_xact_lock(${SCHEMA_MIGRATION_LOCK})`)
+      if (write) await tx.all(`SELECT pg_catalog.pg_advisory_xact_lock(${SCHEMA_MIGRATION_LOCK})`)
       else await tx.exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
+      // The SQL artifacts and catalog checks target public. Test the caller's
+      // effective path before inspecting any markers or running unqualified SQL.
+      // Only pin the path after proving it already resolves to the same schema.
+      const [scope] = await tx.all(`SELECT pg_catalog.current_schema() = 'public'
+        AND pg_catalog.current_schemas(true) = ARRAY['pg_catalog', 'public']::pg_catalog.name[]
+        AS supported`)
+      if (scope?.supported !== true)
+        invalidArtifact(
+          'PostgreSQL artifact migrations require public as the only effective application schema in search_path (with pg_catalog first and no active temporary schema)',
+        )
       await tx.exec('SET LOCAL search_path TO public, pg_temp')
     }
     return work(tx)

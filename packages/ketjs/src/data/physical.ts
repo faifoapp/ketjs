@@ -8,7 +8,7 @@
 import type { Adapter } from '../types.ts'
 import type { Column, Schema } from './migrate.ts'
 
-type PhysicalColumn = { type: string; nullable: boolean; primary: boolean }
+type PhysicalColumn = { type: string; nullable: boolean; primary: boolean; writable: boolean }
 type PhysicalIndex = {
   fields: string[]
   unique: boolean
@@ -58,6 +58,7 @@ async function inspectSqliteTable(adapter: Adapter, table: string): Promise<Phys
       // primary-key contract as required while checking PK identity separately.
       nullable: !truthy(row.notnull) && !primary,
       primary,
+      writable: Number(row.hidden) === 0,
     }
   }
 
@@ -89,6 +90,7 @@ async function inspectPostgresTable(adapter: Adapter, table: string): Promise<Ph
     `SELECT a.attname AS column_name,
             pg_catalog.format_type(a.atttypid, a.atttypmod) AS data_type,
             NOT a.attnotnull AS is_nullable,
+            a.attgenerated = '' AND a.attidentity <> 'a' AS is_writable,
             EXISTS (
               SELECT 1 FROM pg_catalog.pg_constraint con
               WHERE con.conrelid = c.oid AND con.contype = 'p' AND a.attnum = ANY (con.conkey)
@@ -109,6 +111,7 @@ async function inspectPostgresTable(adapter: Adapter, table: string): Promise<Ph
       type: normalizeType(row.data_type),
       nullable: truthy(row.is_nullable),
       primary: truthy(row.is_primary),
+      writable: truthy(row.is_writable),
     }
   }
 
@@ -236,6 +239,7 @@ async function comparePhysicalSchema(
       const primary = column.base === 'id'
       if (held.primary !== primary)
         issues.push(`column ${path} is ${held.primary ? '' : 'not '}the expected primary key`)
+      if (!held.writable) issues.push(`column ${path} is not a writable model column`)
     }
     for (const columnName of Object.keys(strict ? actual.columns : (before?.columns ?? {}))) {
       if (!expected.columns[columnName] && actual.columns[columnName])

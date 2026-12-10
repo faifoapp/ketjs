@@ -13,6 +13,7 @@ import {
   schemaFromManifest,
   sqliteAdapter,
 } from '@ketvietlab/ketjs'
+import type { Adapter } from '@ketvietlab/ketjs'
 import { postgresAdapter } from '@ketvietlab/ketjs-postgres'
 import { bootDeployment } from '../packages/ketjs/src/server/boot.ts'
 import { bootWorker } from '../packages/ketjs/src/server/worker.ts'
@@ -207,6 +208,55 @@ test('SQLite baseline needs legacy ownership, only adopts the first artifact, an
     )
   } finally {
     await adapter.close()
+    loc.close()
+  }
+})
+
+async function assertGeneratedColumnDrift(
+  loc: ReturnType<typeof scratch>,
+  db: Adapter,
+  openStore: () => Promise<Adapter>,
+  generatedColumn: string,
+) {
+  const first = generateMigrationArtifact(loc, dbKey, targetOf())!.artifact.metadata.id
+  const chain = readMigrationArtifacts(loc, dbKey)
+  const spec = {
+    ...specOf(),
+    migration: { directory: loc.directory, mode: 'artifact' as const, dialect: loc.dialect },
+    serve: { openStore },
+    worker: { queues: { background: 1 } },
+  }
+  const drift = /catalog_entry\.title is not a writable model column/
+  const makeGenerated = async () => {
+    await db.exec('ALTER TABLE catalog_entry DROP COLUMN title')
+    await db.exec(`ALTER TABLE catalog_entry ADD COLUMN title ${generatedColumn}`)
+  }
+  await migrateOne(db, composeWorkspace([specOf()]).deployments.catalog!, { deployment: 'catalog' })
+  await makeGenerated()
+  await assert.rejects(baselineMigrationArtifacts(db, chain, first), drift)
+  assert.equal((await migrationArtifactStatus(db, chain)).phase, 'legacy')
+
+  await db.exec('ALTER TABLE catalog_entry DROP COLUMN title')
+  await db.exec('ALTER TABLE catalog_entry ADD COLUMN title TEXT')
+  assert.equal((await baselineMigrationArtifacts(db, chain, first))[0]?.outcome, 'adopted')
+  assert.deepEqual((await migrationArtifactStatus(db, chain)).pending, [])
+  await makeGenerated()
+  await assert.rejects(migrationArtifactStatus(db, chain), drift)
+  await assert.rejects(bootWorker(spec, { env: { KET_LOG: 'null' } }), drift)
+}
+
+test('SQLite baseline and readiness refuse a generated column in place of a writable field', async () => {
+  const loc = scratch()
+  const openStore = async () => {
+    const db = sqliteAdapter(join(loc.directory, 'application.sqlite'))
+    await db.open()
+    return db
+  }
+  const db = await openStore()
+  try {
+    await assertGeneratedColumnDrift(loc, db, openStore, "TEXT GENERATED ALWAYS AS ('derived') VIRTUAL")
+  } finally {
+    await db.close()
     loc.close()
   }
 })
@@ -664,6 +714,74 @@ async function withPostgresDatabase(
     }
   }
 }
+
+test(
+  'live PostgreSQL rejects a shadowing search path before apply, status, or runtime boot',
+  live,
+  async () => {
+    const loc = scratch('postgres')
+    try {
+      await withPostgresDatabase(async (db, url) => {
+        await db.exec('CREATE SCHEMA tenant_a')
+        await db.exec('CREATE TABLE tenant_a.catalog_entry (id TEXT PRIMARY KEY)')
+        await db.exec("INSERT INTO tenant_a.catalog_entry (id) VALUES ('already there')")
+        const first = generateMigrationArtifact(loc, dbKey, targetOf())!.artifact.metadata.id
+        const chain = readMigrationArtifacts(loc, dbKey)
+        const openStore = async () => {
+          const store = postgresAdapter(url.toString(), { max: 1 })
+          await store.open()
+          await store.exec('SET search_path TO tenant_a, public')
+          return store
+        }
+        const drift = /public as the only effective application schema in search_path/
+        const shadowed = await openStore()
+        try {
+          await assert.rejects(migrationArtifactStatus(shadowed, chain), drift)
+          await assert.rejects(applyMigrationArtifacts(shadowed, chain), drift)
+          await assert.rejects(baselineMigrationArtifacts(shadowed, chain, first), drift)
+          const [row] = await shadowed.all('SELECT id FROM catalog_entry')
+          assert.equal(row?.id, 'already there')
+          assert.equal(
+            (await db.all("SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace")).length,
+            0,
+          )
+          await shadowed.exec('SET search_path TO public, tenant_a')
+          await assert.rejects(migrationArtifactStatus(shadowed, chain), drift)
+        } finally {
+          await shadowed.close()
+        }
+
+        await applyMigrationArtifacts(db, chain)
+        assert.deepEqual((await migrationArtifactStatus(db, chain)).pending, [])
+        const spec = {
+          ...specOf(),
+          migration: { directory: loc.directory, mode: 'artifact' as const, dialect: loc.dialect },
+          serve: { openStore },
+          worker: { queues: { background: 1 } },
+        }
+        await assert.rejects(bootWorker(spec, { env: { KET_LOG: 'null' } }), drift)
+      })
+    } finally {
+      loc.close()
+    }
+  },
+)
+
+test('live PostgreSQL baseline and readiness refuse generated columns in model fields', live, async () => {
+  const loc = scratch('postgres')
+  try {
+    await withPostgresDatabase(async (db, url) => {
+      const openStore = async () => {
+        const store = postgresAdapter(url.toString())
+        await store.open()
+        return store
+      }
+      await assertGeneratedColumnDrift(loc, db, openStore, "TEXT GENERATED ALWAYS AS ('derived') STORED")
+    })
+  } finally {
+    loc.close()
+  }
+})
 
 test(
   'live PostgreSQL refuses legacy writers without access to the artifact history table',
