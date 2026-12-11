@@ -3,22 +3,32 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { dirname, join, relative } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const fixture = join(root, 'test/fixtures/reference.openapi.json')
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const packageName = '@faifoapp/lantern'
-const project = mkdtempSync(join(tmpdir(), 'lantern-install-'))
+const sourceLock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'))
+for (const entry of [sourceLock, sourceLock.packages['']]) {
+  assert.equal(entry.name, packageName)
+  assert.equal(entry.version, manifest.version)
+}
 const npmCli = process.env.npm_execpath
 assert.ok(npmCli, 'run this check with npm run test:pack')
 const npm = (args, cwd) => execFileSync(process.execPath, [npmCli, ...args], { cwd, encoding: 'utf8' })
+const [candidate, ...extra] = process.argv.slice(2)
+assert.equal(extra.length, 0, 'usage: npm run test:pack -- [tarball]')
+const tarball = candidate && resolve(candidate)
+const project = mkdtempSync(join(tmpdir(), 'lantern-install-'))
 
 try {
-  const [packed] = JSON.parse(npm(['pack', '--json', '--pack-destination', project], root))
+  const packArgs = tarball ? ['--dry-run', tarball] : ['--pack-destination', project]
+  const [packed] = JSON.parse(npm(['pack', '--json', ...packArgs], root))
   assert.equal(packed.name, packageName)
   assert.equal(packed.version, manifest.version)
+  assert.equal(packed.filename, `faifoapp-lantern-${manifest.version}.tgz`)
   assert.ok(
     packed.files.every(
       ({ path }) => path.startsWith('dist/') || ['LICENSE', 'README.md', 'package.json'].includes(path),
@@ -26,13 +36,19 @@ try {
   )
 
   writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'lantern-smoke', private: true }))
-  npm(['install', '--save-exact', '--no-audit', '--no-fund', join(project, packed.filename)], project)
+  npm(
+    ['install', '--save-exact', '--no-audit', '--no-fund', tarball ?? join(project, packed.filename)],
+    project,
+  )
   const require = createRequire(join(project, 'package.json'))
   const lantern = require.resolve(packageName)
   const installed = JSON.parse(readFileSync(join(dirname(lantern), '../package.json'), 'utf8'))
   const lock = JSON.parse(readFileSync(join(project, 'package-lock.json'), 'utf8'))
   assert.equal(installed.name, packageName)
   assert.equal(installed.version, manifest.version)
+  assert.deepEqual(installed.bin, manifest.bin)
+  assert.deepEqual(installed.exports, manifest.exports)
+  assert.equal(installed.publishConfig.provenance, true)
   assert.equal(lock.packages[`node_modules/${packageName}`].version, manifest.version)
   for (const asset of Object.keys(manifest.exports).filter((key) => key !== '.')) {
     assert.ok(require.resolve(packageName + asset.slice(1)))
