@@ -1,0 +1,126 @@
+name: Publish Lantern prerelease
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact prerelease version from the Lantern manifest on master
+        required: true
+        type: string
+      publish:
+        description: Publish to npm next (leave unchecked for a read-only dry-run)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  LANTERN_VERSION: ${{ inputs.version }}
+  LANTERN_PUBLISH: ${{ inputs.publish }}
+
+jobs:
+  build:
+    name: Check and pack Lantern
+    if: github.repository == 'faifoapp/ketjs' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/lantern
+    outputs:
+      integrity: ${{ steps.pack.outputs.integrity }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - name: Validate the dispatch and release checks
+        run: |
+          node tools/manual-release.mjs validate
+          node --test tools/manual-release.test.mjs
+      - name: Check Lantern
+        run: |
+          npm ci --no-audit
+          npm test
+      - name: Pack and smoke-test the exact candidate
+        id: pack
+        run: |
+          candidate_dir="$RUNNER_TEMP/lantern-candidate"
+          tarball="$candidate_dir/faifoapp-lantern-$LANTERN_VERSION.tgz"
+          mkdir "$candidate_dir"
+          npm pack --pack-destination "$candidate_dir"
+          integrity=$(node tools/manual-release.mjs integrity)
+          npm run test:pack -- "$tarball"
+          test "$integrity" = "$(node tools/manual-release.mjs integrity)"
+          printf 'integrity=%s\n' "$integrity" >> "$GITHUB_OUTPUT"
+      - name: Report dry-run result without publishing
+        if: inputs.publish == false
+        run: node tools/manual-release.mjs dry-run
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: lantern-manual-${{ github.sha }}
+          path: ${{ runner.temp }}/lantern-candidate/*.tgz
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  publish:
+    name: Publish the checked Lantern tarball to next
+    if: github.repository == 'faifoapp/ketjs' && github.ref == 'refs/heads/master' && inputs.publish == true
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: npm
+    concurrency:
+      group: npm-publish-lantern
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: packages/lantern
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org/
+          scope: '@faifoapp'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: lantern-manual-${{ github.sha }}
+          path: ${{ runner.temp }}/lantern-candidate
+      - name: Verify the candidate and refuse an existing version
+        id: preflight
+        env:
+          LANTERN_INTEGRITY: ${{ needs.build.outputs.integrity }}
+        run: node tools/manual-release.mjs preflight
+      - name: Generate and verify provenance without npm credentials
+        env:
+          LANTERN_INTEGRITY: ${{ needs.build.outputs.integrity }}
+        run: node tools/manual-release.mjs attest "$(npm root -g)"
+      - name: Publish only the checked tarball with npm provenance
+        working-directory: ${{ runner.temp }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_PUBLISH_TOKEN }}
+        run: |
+          : "${NODE_AUTH_TOKEN:?NPM_PUBLISH_TOKEN is required for publishing}"
+          # Signing is complete. Do not let npm replace the configured token via OIDC exchange.
+          unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN NPM_ID_TOKEN
+          node "$GITHUB_WORKSPACE/packages/lantern/tools/npm-with-provenance-file.mjs" \
+            "$(env -u NODE_AUTH_TOKEN npm root -g)" publish "./lantern-candidate/faifoapp-lantern-$LANTERN_VERSION.tgz" \
+            --registry=https://registry.npmjs.org/ --access public --tag next --ignore-scripts \
+            --provenance-file ./lantern-candidate/npm-provenance.json
+      - name: Verify npm metadata and signed provenance
+        env:
+          LANTERN_INTEGRITY: ${{ needs.build.outputs.integrity }}
+          LANTERN_LATEST_BEFORE: ${{ steps.preflight.outputs.latest }}
+        run: node tools/manual-release.mjs verify "$(npm root -g)"
