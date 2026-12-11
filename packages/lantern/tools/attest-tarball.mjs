@@ -32,9 +32,7 @@ assert.equal(sha512, env.LANTERN_EXPECTED_SHA512, 'tarball does not match the ch
 // Use the signer and verifier from the Node distribution's npm CLI. The internal
 // module is not a public API, so module or payload changes fail this job closed.
 const npm = createRequire(join(npmRoot, 'npm', 'package.json'))
-const { generateProvenance, verifyProvenance } = npm(
-  join(dirname(npm.resolve('libnpmpublish')), 'lib', 'provenance.js'),
-)
+const { generateProvenance, verifyProvenance } = npm('libnpmpublish/lib/provenance.js')
 const npa = npm('npm-package-arg')
 const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
 const packed = await npm('pacote').manifest(tarball)
