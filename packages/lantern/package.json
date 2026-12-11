@@ -1,6 +1,6 @@
 {
   "name": "@faifoapp/lantern",
-  "version": "1.0.0-rc.5",
+  "version": "1.0.0-rc.6",
   "description": "Lantern: an API reference and try-it console for OpenAPI 3 documents, built on Faifo Design.",
   "type": "module",
   "license": "MIT",

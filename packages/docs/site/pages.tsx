@@ -49,7 +49,7 @@ const Footer = () => (
   </footer>
 )
 
-function FeatureVisual({ kind }: { kind: string }) {
+function featureVisual(kind: string) {
   if (kind === 'islands')
     return (
       <div class="feature-visual islands-visual" aria-hidden="true">
@@ -177,7 +177,7 @@ function Home({ page, content }: { page: ContentPage; content: ContentPage[] }) 
               title={feature.title}
               summary={feature.description}
               href={feature.href}
-              media={<FeatureVisual kind={feature.visual} />}
+              media={featureVisual(feature.visual)}
             />
           ))}
         </div>

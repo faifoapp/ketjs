@@ -12,7 +12,7 @@ read-only until you choose **Try it out**.
 
 Lantern is maintained in KetJS but versioned and packaged separately from the framework.
 Use Node.js 24.24.0 or later on 24.x, or 26.15.0 or later. Once the prerelease is
-published, install it from npm's `next` channel. Use `@faifoapp/lantern@1.0.0-rc.5`
+published, install it from npm's `next` channel. Use `@faifoapp/lantern@1.0.0-rc.6`
 instead if you want to pin this exact candidate.
 
 ```sh
@@ -35,7 +35,7 @@ Install that tarball in the project containing the API description.
 
 ```sh
 # Run from: /path/to/api-project
-npm install --save-dev /path/to/ketjs/packages/lantern/faifoapp-lantern-1.0.0-rc.5.tgz
+npm install --save-dev /path/to/ketjs/packages/lantern/faifoapp-lantern-1.0.0-rc.6.tgz
 npx lantern build openapi.json --out site --lang en --theme light
 ```
 
@@ -59,7 +59,7 @@ KetJS 1.0.0-rc.4 route and request contracts.
 
 ```sh
 # Run from: /path/to/api-project
-npm install --save-exact @faifoapp/ketjs@1.0.0-rc.4 @faifoapp/lantern@1.0.0-rc.5
+npm install --save-exact @faifoapp/ketjs@1.0.0-rc.4 @faifoapp/lantern@1.0.0-rc.6
 ```
 
 ```ts
@@ -311,7 +311,7 @@ Do not set a separate npm `provenance` flag or config for this invocation.
 ```sh
 # Run from: /path/to/lantern-release-artifact
 node /path/to/ketjs/packages/lantern/tools/npm-with-provenance-file.mjs "$(npm root -g)" \
-  publish ./faifoapp-lantern-1.0.0-rc.5.tgz \
+  publish ./faifoapp-lantern-1.0.0-rc.6.tgz \
   --access public --tag next --provenance-file ./npm-provenance.json
 ```
 
