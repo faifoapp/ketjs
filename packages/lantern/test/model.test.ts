@@ -20,6 +20,8 @@ import {
   tryParameters,
 } from '../dist/request.js'
 import { exampleOf, MAX_SCHEMA_ROWS, schemaRows } from '../dist/schema.js'
+import { referenceMessages } from '../dist/messages.js'
+import { jsonTokens } from '../dist/payload.js'
 
 const document = {
   openapi: '3.1.0',
@@ -323,16 +325,46 @@ test('ketspec response: reads the KetJS error envelope and bounds the body', () 
 })
 
 test('ketspec messages: every locale has every key, and the product is called Lantern', () => {
-  const keys = Object.keys(SPEC_MESSAGES.en).sort()
+  const placeholders = (message: string) => (message.match(/\{\w+\}/g) ?? []).sort()
   for (const locale of SPEC_LOCALES) {
-    assert.deepEqual(Object.keys(SPEC_MESSAGES[locale]).sort(), keys, locale)
-    for (const [key, value] of Object.entries(SPEC_MESSAGES[locale]))
-      assert.notEqual(value.trim(), '', `${locale} ${key}`)
+    for (const catalog of [SPEC_MESSAGES, referenceMessages] as const) {
+      const entries = Object.entries(catalog[locale])
+      const english = new Map(Object.entries(catalog.en))
+      assert.deepEqual(entries.map(([key]) => key).sort(), [...english.keys()].sort(), locale)
+      for (const [key, value] of entries) {
+        assert.notEqual(value.trim(), '', `${locale} ${key}`)
+        assert.deepEqual(placeholders(value), placeholders(english.get(key) ?? ''), `${locale} ${key}`)
+      }
+    }
     assert.equal(SPEC_MESSAGES[locale]['spec.brand'], 'Lantern')
   }
   assert.equal(specTranslator('vi-VN').locale, 'vi')
+  assert.equal(specTranslator('ja-JP').locale, 'ja')
+  for (const locale of ['zh', 'zh-Hans', 'zh-CN']) assert.equal(specTranslator(locale).locale, 'zh-CN')
+  for (const locale of ['es-ES', 'es-MX']) assert.equal(specTranslator(locale).locale, 'es')
+  assert.equal(specTranslator('zh-Hant').locale, 'en')
+  assert.equal(specTranslator('ja,en;q=0.8').locale, 'en')
   assert.equal(specTranslator('fr').locale, 'en')
   assert.match(specTranslator('en')('spec.try.timeout', { seconds: 30 }), /30 seconds/)
+})
+
+test('Lantern payload: syntax highlighting keeps exact text, including malformed or oversized drafts', () => {
+  const value = '{"name":"<script>", "count": -2.5e3, "flag": true, "nothing": null}'
+  const tokens = jsonTokens(value)
+  assert.equal(tokens.map((token) => token.text).join(''), value)
+  assert.deepEqual(
+    tokens.filter((token) => token.kind).map(({ kind }) => kind),
+    ['key', 'string', 'key', 'number', 'key', 'literal', 'key', 'literal'],
+  )
+  const editing = '{"name": "incomplete'
+  assert.equal(
+    jsonTokens(editing)
+      .map((token) => token.text)
+      .join(''),
+    editing,
+  )
+  const huge = value.repeat(2000)
+  assert.deepEqual(jsonTokens(huge), [{ text: huge, kind: null }])
 })
 
 test('Lantern fixture: resolves the OpenAPI 3.1 operations and referenced schemas', () => {

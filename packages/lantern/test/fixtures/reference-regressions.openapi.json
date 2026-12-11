@@ -1,0 +1,68 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Orders reference regressions", "version": "1.0.0" },
+  "components": {
+    "schemas": {
+      "RecursiveList": { "type": "array", "items": { "$ref": "#/components/schemas/RecursiveList" } },
+      "OrderExample": { "type": "object", "example": { "origin": "schema-only" } }
+    }
+  },
+  "paths": {
+    "/orders": {
+      "get": {
+        "operationId": "orders",
+        "summary": "List orders",
+        "tags": ["orders"],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "description": "Host parameter description",
+            "schema": { "type": "string", "minLength": 1, "pattern": "^Order$" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Schema example",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OrderExample" } } }
+          },
+          "201": {
+            "description": "Schema examples",
+            "content": { "application/json": { "schema": { "examples": [null, "another-example"] } } }
+          },
+          "202": {
+            "description": "Media example",
+            "content": {
+              "application/json": {
+                "examples": { "preferred": { "value": "media-wins" } },
+                "schema": { "type": "string", "example": "schema-loses" }
+              }
+            }
+          },
+          "203": {
+            "description": "Constraints without an example",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "quantity": { "type": "integer", "minimum": 5, "multipleOf": 5, "default": 10 },
+                    "state": { "type": "string", "enum": ["HostState"] }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders/details": {
+      "get": {
+        "operationId": "orders-details",
+        "summary": "List order details",
+        "tags": ["orders"],
+        "responses": { "200": { "description": "OK" } }
+      }
+    }
+  }
+}

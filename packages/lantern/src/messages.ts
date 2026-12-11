@@ -1,7 +1,8 @@
 /**
- * Spec's own message catalog. The product name is not translated: the UI
- * always says "Spec". Placeholders use `{name}`.
+ * Lantern's own message catalogs. The product name is not translated.
+ * Placeholders use `{name}`.
  */
+import { publicTranslations, referenceTranslations } from './messages-international.ts'
 
 const en = {
   'spec.brand': 'Lantern',
@@ -393,20 +394,40 @@ const vi: Record<MessageKey, string> = {
   'spec.method.trace': 'TRACE',
 }
 
-export const SPEC_LOCALES = ['en', 'vi'] as const
+export const SPEC_LOCALES = ['en', 'vi', 'ja', 'zh-CN', 'es'] as const
 export type SpecLocale = (typeof SPEC_LOCALES)[number]
 
-export const SPEC_MESSAGES: Record<SpecLocale, Record<MessageKey, string>> = { en, vi }
+const selectTranslations = <Key extends string>(
+  translations: Record<Key, readonly string[]>,
+  column: 0 | 1 | 2,
+): Record<Key, string> => {
+  const keys: Key[] = Object.keys(translations) as Key[]
+  return Object.fromEntries(keys.map((key) => [key, translations[key][column]])) as Record<Key, string>
+}
+
+export const SPEC_MESSAGES: Record<SpecLocale, Record<MessageKey, string>> = {
+  en,
+  vi,
+  ja: selectTranslations(publicTranslations, 0),
+  'zh-CN': selectTranslations(publicTranslations, 1),
+  es: selectTranslations(publicTranslations, 2),
+}
 
 export type Translate = ((key: MessageKey, params?: Record<string, string | number>) => string) & {
   locale: SpecLocale
 }
 
-/** Unknown locales fall back to English; `vi-VN` resolves to `vi`. */
-export const specLocale = (value: string | null | undefined): SpecLocale => {
-  const base = (value ?? '').toLowerCase().split(/[-_]/)[0]
-  return (SPEC_LOCALES as readonly string[]).includes(base ?? '') ? (base as SpecLocale) : 'en'
+/** Accept a single language tag, never an Accept-Language negotiation header. */
+export const matchSpecLocale = (value: string | null | undefined): SpecLocale | null => {
+  const tag = value?.trim().toLowerCase().replaceAll('_', '-') ?? ''
+  if (!/^[a-z]{2}(?:-[a-z0-9]+)*$/.test(tag)) return null
+  if (/^zh(?:$|-(?:cn|hans)(?:-|$))/.test(tag)) return 'zh-CN'
+  const base = tag.split('-')[0]
+  return base === 'en' || base === 'vi' || base === 'ja' || base === 'es' ? base : null
 }
+
+/** Unsupported or missing locales fall back to English. */
+export const specLocale = (value: string | null | undefined): SpecLocale => matchSpecLocale(value) ?? 'en'
 
 export const specTranslator = (locale: string | null | undefined): Translate => {
   const resolved = specLocale(locale)
@@ -420,3 +441,105 @@ export const specTranslator = (locale: string | null | undefined): Translate => 
     })
   return Object.assign(translate, { locale: resolved })
 }
+
+// Presentation copy is private so existing consumer catalogs and translators need no new keys.
+const referenceEn = {
+  'spec.reference.problemObject': 'The document is not a JSON object.',
+  'spec.reference.problemVersion': 'Use a document with an OpenAPI 3.0 or 3.1 version field.',
+  'spec.reference.problemPaths': 'The paths field must be an object.',
+  'spec.reference.issueCircular': 'Circular reference: {name}',
+  'spec.reference.issueReference': 'Cannot resolve {name}',
+  'spec.reference.issueOperation': 'An operation must be an object.',
+  'spec.reference.issueParameter': 'A parameter needs a name and a location.',
+  'spec.reference.issueDuplicate': 'The operationId {name} is used more than once.',
+  'spec.reference.constraintUnique': 'unique items',
+  'spec.reference.constraintAdditional': 'no other properties',
+  'spec.reference.constraintFormat': 'format: {name}',
+  'spec.reference.constraintEnum': 'enum: {name}',
+  'spec.reference.constraintConst': 'const: {name}',
+  'spec.reference.constraintLength': 'length',
+  'spec.reference.constraintItems': 'items',
+  'spec.reference.constraintValue': 'value',
+  'spec.reference.constraintMultiple': 'multiple of {name}',
+  'spec.reference.constraintPattern': 'pattern: {name}',
+  'spec.reference.constraintDefault': 'default: {name}',
+  'spec.reference.parameters': 'Parameters',
+  'spec.reference.noParameters': 'No parameters.',
+  'spec.reference.requestBody': 'Request body',
+  'spec.reference.requiredBody': 'Request body · required',
+  'spec.reference.example': 'Example',
+  'spec.reference.schema': 'Schema',
+  'spec.reference.schemas': 'Schemas',
+  'spec.reference.singleOperation': '1 operation',
+  'spec.reference.tryEnable': 'Try it out',
+  'spec.reference.tryExit': 'Back to read-only',
+  'spec.reference.tryHint': 'Enable the console to edit and send a request from this operation.',
+  'spec.reference.source': 'OpenAPI JSON URL',
+  'spec.reference.explore': 'Explore',
+  'spec.reference.language': 'Language',
+  'spec.reference.theme.switchLight': 'Switch to light theme',
+  'spec.reference.theme.switchDark': 'Switch to dark theme',
+  'spec.reference.sourceLoading': 'Loading the OpenAPI document…',
+  'spec.reference.sourceLoaded': 'OpenAPI document loaded.',
+  'spec.reference.sourceAddress': 'Enter an HTTP or HTTPS URL without credentials.',
+  'spec.reference.sourceFailed':
+    'Could not load an OpenAPI 3 JSON document. Check the URL, access, and browser CORS rules.',
+  'spec.schema.parent': 'Nested under {name}.',
+}
+
+export type ReferenceKey = keyof typeof referenceEn
+
+const referenceVi: Record<ReferenceKey, string> = {
+  'spec.reference.problemObject': 'Tài liệu không phải là đối tượng JSON.',
+  'spec.reference.problemVersion': 'Hãy dùng tài liệu có trường phiên bản OpenAPI 3.0 hoặc 3.1.',
+  'spec.reference.problemPaths': 'Trường paths phải là một đối tượng.',
+  'spec.reference.issueCircular': 'Tham chiếu vòng: {name}',
+  'spec.reference.issueReference': 'Không tìm được tham chiếu {name}',
+  'spec.reference.issueOperation': 'Operation phải là một đối tượng.',
+  'spec.reference.issueParameter': 'Tham số phải có tên và vị trí.',
+  'spec.reference.issueDuplicate': 'operationId {name} được sử dụng nhiều lần.',
+  'spec.reference.constraintUnique': 'các phần tử không trùng',
+  'spec.reference.constraintAdditional': 'không có thuộc tính khác',
+  'spec.reference.constraintFormat': 'định dạng: {name}',
+  'spec.reference.constraintEnum': 'giá trị cho phép: {name}',
+  'spec.reference.constraintConst': 'hằng số: {name}',
+  'spec.reference.constraintLength': 'độ dài',
+  'spec.reference.constraintItems': 'số phần tử',
+  'spec.reference.constraintValue': 'giá trị',
+  'spec.reference.constraintMultiple': 'bội số của {name}',
+  'spec.reference.constraintPattern': 'mẫu: {name}',
+  'spec.reference.constraintDefault': 'mặc định: {name}',
+  'spec.reference.parameters': 'Tham số',
+  'spec.reference.noParameters': 'Không có tham số.',
+  'spec.reference.requestBody': 'Nội dung yêu cầu',
+  'spec.reference.requiredBody': 'Nội dung yêu cầu · bắt buộc',
+  'spec.reference.example': 'Ví dụ',
+  'spec.reference.schema': 'Schema',
+  'spec.reference.schemas': 'Các schema',
+  'spec.reference.singleOperation': '1 operation',
+  'spec.reference.tryEnable': 'Thử gửi yêu cầu',
+  'spec.reference.tryExit': 'Quay lại chế độ chỉ đọc',
+  'spec.reference.tryHint': 'Bật bảng điều khiển để chỉnh sửa và gửi yêu cầu từ endpoint này.',
+  'spec.reference.source': 'URL JSON OpenAPI',
+  'spec.reference.explore': 'Mở tài liệu',
+  'spec.reference.language': 'Ngôn ngữ',
+  'spec.reference.theme.switchLight': 'Chuyển sang giao diện sáng',
+  'spec.reference.theme.switchDark': 'Chuyển sang giao diện tối',
+  'spec.reference.sourceLoading': 'Đang tải tài liệu OpenAPI…',
+  'spec.reference.sourceLoaded': 'Đã tải tài liệu OpenAPI.',
+  'spec.reference.sourceAddress': 'Nhập URL HTTP hoặc HTTPS không chứa thông tin xác thực.',
+  'spec.reference.sourceFailed':
+    'Không tải được tài liệu JSON OpenAPI 3. Hãy kiểm tra URL, quyền truy cập và quy tắc CORS của trình duyệt.',
+  'spec.schema.parent': 'Nằm trong {name}.',
+}
+
+export const referenceMessages: Record<SpecLocale, Record<ReferenceKey, string>> = {
+  en: referenceEn,
+  vi: referenceVi,
+  ja: selectTranslations(referenceTranslations, 0),
+  'zh-CN': selectTranslations(referenceTranslations, 1),
+  es: selectTranslations(referenceTranslations, 2),
+}
+
+export const referenceMessage = (locale: SpecLocale, key: ReferenceKey, name = ''): string =>
+  (referenceMessages[locale] ?? referenceEn)[key].replace('{name}', () => name)
