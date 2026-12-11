@@ -12,7 +12,17 @@ show the schema-derived example and live console alongside the reference. The
 ## A static site
 
 Lantern is maintained in KetJS but versioned and packaged separately from the framework.
-Until it is published, build a local tarball with Node.js 24.24.0 or later on 24.x, or 26.15.0 or later.
+Use Node.js 24.24.0 or later on 24.x, or 26.15.0 or later. Once the prerelease is
+published, install it from npm's `next` channel. Use `@faifoapp/lantern@1.0.0-rc.4`
+instead if you want to pin this exact candidate.
+
+```sh
+# Run from: /path/to/api-project
+npm install --save-dev @faifoapp/lantern@next
+npx lantern build openapi.json --out site --lang en --theme light
+```
+
+Before publication, build a local tarball instead.
 
 ```sh
 # Run from: packages/lantern
@@ -26,7 +36,7 @@ Install that tarball in the project containing the API description.
 
 ```sh
 # Run from: /path/to/api-project
-npm install --save-dev /path/to/ketjs/packages/lantern/faifoapp-lantern-0.1.46.tgz
+npm install --save-dev /path/to/ketjs/packages/lantern/faifoapp-lantern-1.0.0-rc.4.tgz
 npx lantern build openapi.json --out site --lang en --theme light
 ```
 
@@ -65,7 +75,7 @@ page around it.
 ## Upgrading from `@ketvietlab/ketspec`
 
 An existing pin to `@ketvietlab/ketspec` stays on the old package and needs no
-changes. To opt in, replace the dependency with the Lantern tarball or a future npm release and change
+changes. To opt in, replace the dependency with the Lantern tarball or the npm prerelease and change
 the package prefix on imports to `@faifoapp/lantern`. The export subpaths,
 browser asset URLs, query routes and `data-spec-*` hooks are unchanged. The new
 package provides `lantern` and keeps `ketspec` as an alias, so build scripts can
@@ -123,3 +133,38 @@ Calls go from the reader's browser straight to the API, so the API must allow
 the page's origin (CORS) for anything but same-origin hosting.
 
 The [provenance record](PROVENANCE.md) identifies the reviewed source and the import boundary.
+
+## Prepare a prerelease with npm provenance
+
+The [Lantern release candidate workflow](../../.github/workflows/lantern-provenance.yml)
+runs on pushes to matching `fix/lantern-*` branches. Once the workflow is on the
+default branch, a maintainer can also run it manually on the intended release
+ref. Use a run for the exact source commit you intend to publish. The GitHub-hosted
+build job checks Node.js security support, tests Lantern, then installs and smoke-tests
+the packed tarball in a clean project. A separate job uses GitHub OIDC and npm's
+Sigstore signer to produce and verify an npm-compatible SLSA provenance bundle.
+Neither job publishes anything or uses npm publishing credentials.
+
+Download `lantern-release-<commit>` from the successful run. It contains the exact
+`.tgz`, `npm-provenance.json`, and a `receipt.json` with the package identity,
+tarball SHA-512, source ref and commit, workflow run, and transparency log entry.
+Confirm the receipt against the intended run and tarball. Do not repack or modify
+the tarball after signing.
+
+A maintainer with a valid npm session can attach that bundle when publishing.
+npm 11.21.3 rejects `--no-provenance` together with `--provenance-file`, while
+the tarball's `publishConfig.provenance` otherwise selects automatic signing.
+Use the [Lantern helper](tools/npm-with-provenance-file.mjs) from the source
+checkout. It runs the installed npm CLI and makes the explicit bundle take
+precedence for this invocation. npm still handles authentication and verifies
+the bundle against the tarball. Neither file nor npm's installed files change.
+Do not set a separate npm `provenance` flag or config for this invocation.
+
+```sh
+# Run from: /path/to/lantern-release-artifact
+node /path/to/ketjs/packages/lantern/tools/npm-with-provenance-file.mjs "$(npm root -g)" \
+  publish ./faifoapp-lantern-1.0.0-rc.4.tgz \
+  --access public --tag next --provenance-file ./npm-provenance.json
+```
+
+This workflow does not create or move Git tags or release any framework packages.
