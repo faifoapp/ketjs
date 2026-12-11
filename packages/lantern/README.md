@@ -217,10 +217,13 @@ not saved in the page URL, and refreshing opens the host's original document.
 Choose **Try it out** inside an expanded operation to edit its destination
 server, credentials, parameters, and request body. The console keeps a live
 `curl` preview. The reference separates examples from schemas where examples
-are available. Response examples use the selected media type's example first,
-then an explicit `example` or the first `examples` entry on its schema. Lantern
-does not generate response examples. The request and response bodies use Porto Faifo Mono Medium,
-with syntax colors for JSON.
+are available. For the selected response media type, Lantern uses its inline
+`example` or the first named example with a `value` before checking the
+schema's `example` or first `examples` entry. It follows local `$ref` chains
+through responses, media types, and named examples without fetching external
+references or following cycles indefinitely. Lantern does not generate response
+examples. The request and response bodies use Porto Faifo Mono Medium, with
+syntax colors for JSON.
 
 - **Sign in** in the top bar (and on each console) opens a dialog with one
   field per credential the document declares: bearer token, basic credentials

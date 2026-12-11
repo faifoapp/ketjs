@@ -312,16 +312,111 @@ test('Lantern regressions: operation triggers and their controlled panels never 
     assert.ok(html.includes(`<div id="${panel}" data-spec-operation-details`))
 })
 
+const responseExample = (html: string, status: number) =>
+  html.match(new RegExp(`<pre[^>]*aria-label="${status} Example"[^>]*>(.*?)</pre>`, 's'))?.[1]
+
 test('Lantern regressions: response examples fall back to explicit schema examples only', () => {
   const html = renderSpecPage({ document: operationRegressions(), assets, url: '/docs?operation=orders' })
-  const responseExample = (status: number) =>
-    html.match(new RegExp(`<pre[^>]*aria-label="${status} Example"[^>]*>(.*?)</pre>`, 's'))?.[1]
-  assert.match(responseExample(200) ?? '', /schema-only/)
-  assert.match(responseExample(201) ?? '', />null</)
-  const chosen = responseExample(202) ?? ''
+  assert.match(responseExample(html, 200) ?? '', /schema-only/)
+  assert.match(responseExample(html, 201) ?? '', />null</)
+  const chosen = responseExample(html, 202) ?? ''
   assert.match(chosen, /media-wins/)
   assert.doesNotMatch(chosen, /schema-loses/)
-  assert.equal(responseExample(203), undefined)
+  assert.equal(responseExample(html, 203), undefined)
+})
+
+const linkedResponsePage = () => {
+  const responseRef = (name: string) => ({ $ref: `#/components/responses/${name}` })
+  const mediaRef = (name: string) => ({ $ref: `#/components/responses/${name}/content/application~1json` })
+  const exampleRef = (name: string) => ({ $ref: `#/components/examples/${name}` })
+  const response = (description: string, media: object) => ({
+    description,
+    content: { 'application/json': media },
+  })
+  const schema = { example: 'schema-fallback' }
+  const document = {
+    openapi: '3.1.0',
+    info: { title: 'Linked response examples', version: '1.0.0' },
+    paths: {
+      '/orders': {
+        get: {
+          operationId: 'linked-orders',
+          responses: {
+            200: responseRef('Direct'),
+            201: responseRef('AliasOne'),
+            202: responseRef('LinkedMedia'),
+            206: responseRef('CycleOne'),
+            207: response('Unusable examples', {
+              schema,
+              examples: {
+                cycle: exampleRef('CycleOne'),
+                missing: exampleRef('Missing'),
+                external: { $ref: 'https://example.invalid/spec.json#/components/examples/Remote' },
+              },
+            }),
+            208: response('Media cycle', mediaRef('MediaCycle')),
+            226: response('Linked media with schema fallback', mediaRef('SchemaOnly')),
+          },
+        },
+      },
+    },
+    components: {
+      responses: {
+        Direct: response('Direct reference', { example: 'media-direct', schema }),
+        AliasOne: responseRef('AliasTwo'),
+        AliasTwo: responseRef('Direct'),
+        LinkedMedia: response('Linked media', mediaRef('MediaAlias')),
+        MediaAlias: response('Media alias', mediaRef('MediaSource')),
+        MediaSource: response('Media source', {
+          schema,
+          examples: {
+            broken: exampleRef('Missing'),
+            linked: exampleRef('AliasOne'),
+            later: { value: 'later-example' },
+          },
+        }),
+        CycleOne: responseRef('CycleTwo'),
+        CycleTwo: responseRef('CycleOne'),
+        MediaCycle: response('Media cycle target', mediaRef('MediaCycle')),
+        SchemaOnly: response('Schema source', { schema }),
+      },
+      examples: {
+        AliasOne: exampleRef('AliasTwo'),
+        AliasTwo: exampleRef('Value'),
+        Value: { value: 'media-linked' },
+        CycleOne: exampleRef('CycleTwo'),
+        CycleTwo: exampleRef('CycleOne'),
+      },
+    },
+  }
+  return renderSpecPage({ document, assets, url: '/docs?operation=linked-orders' })
+}
+
+test('Lantern linked response examples: direct and aliased responses prefer the media example', () => {
+  const html = linkedResponsePage()
+  for (const status of [200, 201]) {
+    const example = responseExample(html, status) ?? ''
+    assert.match(example, /media-direct/, String(status))
+    assert.doesNotMatch(example, /schema-fallback/, String(status))
+  }
+})
+
+test('Lantern linked response examples: media and example aliases retain precedence', () => {
+  const html = linkedResponsePage()
+  const example = responseExample(html, 202) ?? ''
+  assert.match(example, /media-linked/)
+  assert.doesNotMatch(example, /schema-fallback|later-example/)
+  assert.match(responseExample(html, 226) ?? '', /schema-fallback/)
+})
+
+test('Lantern linked response examples: cycles, missing targets and external refs do not block fallback', (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', () => assert.fail('SSR must not fetch example refs'))
+  const html = linkedResponsePage()
+  assert.match(html, /circular reference #\/components\/responses\/CycleOne/)
+  assert.equal(responseExample(html, 206), undefined)
+  assert.match(responseExample(html, 207) ?? '', /schema-fallback/)
+  assert.equal(responseExample(html, 208), undefined)
+  assert.equal(fetch.mock.callCount(), 0)
 })
 
 test('Lantern regressions: schema and parameter constraints are translated in the reference and console', () => {
