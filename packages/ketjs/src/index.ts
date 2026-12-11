@@ -299,6 +299,7 @@ export type {
 
 export { sqliteAdapter } from './data/sqlite.ts'
 export { assertAdapter, ADAPTER_METHODS } from './data/adapter.ts'
+export { mysqlDialect } from './data/mysql-dialect.ts'
 export { createAdapterPool } from './data/pool.ts'
 export type { AdapterPool, PoolOptions } from './data/pool.ts'
 export {

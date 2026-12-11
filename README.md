@@ -124,7 +124,7 @@ HTML previews and deterministic PDF rendering for those report contracts.
 ## A small core, optional adapters
 
 The core uses Node built-ins and the separately published ketjs-view package. SQLite uses Node's
-built-in driver; the PostgreSQL driver stays in its optional adapter. The browser-safe view package
+built-in driver. PostgreSQL and MySQL drivers stay in their optional adapters. The browser-safe view package
 has no runtime dependencies.
 
 | Package | Use it for |
@@ -132,10 +132,11 @@ has no runtime dependencies.
 | [`@faifoapp/ketjs`](packages/ketjs) | Fullstack applications, module composition, data, HTTP, jobs, and CLI |
 | [`@faifoapp/ketjs-view`](packages/ketjs-view) | Signals, templates, DOM updates, server rendering, islands, island stores, and the Mirror server-state cache |
 | [`@faifoapp/ketjs-postgres`](packages/ketjs-postgres) | PostgreSQL support |
+| [`@faifoapp/ketjs-mysql`](packages/ketjs-mysql) | MySQL 8.4 support with externally applied SQL artifacts |
 | [`@faifoapp/ketjs-view-tools`](packages/ketjs-view-tools) | Static page building, asset bundling, and development tools |
 | [`@faifoapp/create-view`](packages/create-view) | Static-site scaffolding |
 
-These five packages share the framework release. KetSuite, its design system, Flow, and Website
+These packages share the framework release starting with the first release after RC6 that includes MySQL. KetSuite, its design system, Flow, and Website
 clients live outside this repository and consume ketjs from npm.
 
 [Lantern](packages/lantern/README.md) turns an OpenAPI 3 document into an API reference and request
@@ -165,7 +166,7 @@ hyphens. Keep `@latest` to avoid reusing an older locally installed CLI, or choo
 for a reproducible scaffold.
 
 Already have a project? Install the framework with `npm install @faifoapp/ketjs`.
-Add `@faifoapp/ketjs-postgres` when you need the PostgreSQL adapter.
+Add `@faifoapp/ketjs-postgres` when you need the PostgreSQL adapter. For MySQL 8.4, see the [MySQL adapter guide](packages/ketjs-mysql/README.md) for setup and the supported migration workflow.
 
 ### Authenticated API starter
 

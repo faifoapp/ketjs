@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { migrateOne } from '../data/fleet.ts'
+import { mysqlMigrationError } from '../data/mysql-migrations.ts'
 import { readMigrationArtifacts } from '../data/migration-artifacts.ts'
 import { migrationArtifactStatus } from '../data/migration-runner.ts'
 import { schemaFromManifest } from '../data/migrate.ts'
@@ -21,11 +22,26 @@ export function deploymentArtifactChain(spec: DeploymentSpec, manifest: Manifest
 /** Build once per process. Opting in always checks readiness, even with KET_MIGRATE=0. */
 export function deploymentModelPreparation(spec: DeploymentSpec, manifest: Manifest, migrate: boolean) {
   if (spec.migration === undefined)
-    return async (adapter: Adapter) =>
-      migrate ? (await migrateOne(adapter, manifest, { deployment: spec.name })).length : 0
+    return async (adapter: Adapter) => {
+      if (adapter.name === 'mysql')
+        mysqlMigrationError('MySQL deployments require migration.mode "artifact" with dialect "mysql"')
+      return migrate ? (await migrateOne(adapter, manifest, { deployment: spec.name })).length : 0
+    }
   const chain = deploymentArtifactChain(spec, manifest)
   return async (adapter: Adapter) => {
-    const command = `ket migrate apply --deployment ${spec.name}${spec.serve?.tenants ? ' --tenant KEY' : ''}`
+    if (adapter.name === 'mysql') {
+      if (spec.worker) mysqlMigrationError('the durable worker is not supported on MySQL 8.4')
+      if (spec.serve?.rateLimit) mysqlMigrationError('database rate limiting is not supported on MySQL 8.4')
+      if (spec.serve?.resolveStream && !spec.serve.streamStore)
+        mysqlMigrationError(
+          'configure a custom streamStore; the database stream store is not supported on MySQL 8.4',
+        )
+    }
+    const target = `--deployment ${spec.name}${spec.serve?.tenants ? ' --tenant KEY' : ''}`
+    const command =
+      adapter.name === 'mysql'
+        ? `Apply the reviewed SQL externally, then run ket migrate status ${target}`
+        : `Run ket migrate apply ${target}`
     try {
       const status = await migrationArtifactStatus(adapter, chain)
       if (status.phase === 'legacy') throw new Error('the legacy schema must be baselined first')
@@ -33,7 +49,7 @@ export function deploymentModelPreparation(spec: DeploymentSpec, manifest: Manif
         throw new Error(`${status.pending.length} committed migration(s) are pending`)
     } catch (error) {
       throw new Error(
-        `deployment "${spec.name}" model schema is not ready: ${(error as Error).message}. Run ${command} after resolving the reported state.`,
+        `deployment "${spec.name}" model schema is not ready: ${(error as Error).message}. ${command} after resolving the reported state.`,
         { cause: error },
       )
     }

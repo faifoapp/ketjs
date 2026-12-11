@@ -13,8 +13,9 @@ import {
   renderModelSql,
 } from './migrate.ts'
 import type { Schema } from './migrate.ts'
+import { renderMysqlMigration } from './mysql-migrations.ts'
 
-export type MigrationDialect = 'sqlite' | 'postgres'
+export type MigrationDialect = 'sqlite' | 'postgres' | 'mysql'
 export type MigrationArtifactLocation = { directory: string; dialect: MigrationDialect }
 export type MigrationTarget = { schema: Schema; deployments: Record<string, Schema> }
 export const emptySchema: Schema = { version: 1, tables: {} }
@@ -249,7 +250,17 @@ function decode(
   })
   if (offset !== body.length || (metadata.kind === 'manual' && (!previous || statements.length)))
     invalidArtifact('invalid SQL payload for artifact kind')
-  if (metadata.kind === 'schema') {
+  if (dialect === 'mysql') {
+    if (
+      metadata.kind !== 'schema' ||
+      metadata.destructive ||
+      !isDeepStrictEqual(
+        statements,
+        renderMysqlMigration(previous?.metadata.target.schema ?? emptySchema, metadata.target.schema),
+      )
+    )
+      invalidArtifact('MySQL artifacts must contain exactly their generated additive model SQL')
+  } else if (metadata.kind === 'schema') {
     const destructive = statements.map((sql) =>
       statementDestructive(sql, previous?.metadata.target.schema ?? emptySchema, metadata.target.schema),
     )
@@ -264,7 +275,7 @@ export function readMigrationArtifacts(
   datastore: string,
   missingOk = false,
 ): MigrationArtifact[] {
-  if (!validName(datastore) || !['sqlite', 'postgres'].includes(location.dialect))
+  if (!validName(datastore) || !['sqlite', 'postgres', 'mysql'].includes(location.dialect))
     invalidArtifact('invalid datastore or dialect')
   let names: string[]
   try {
@@ -307,22 +318,28 @@ export function generateMigrationArtifact(
   let statements: string[] = []
   let kind: ArtifactMetadata['kind'] = 'schema'
   let destructive = false
-  try {
-    const ops = planMigration(source.schema, target.schema, options)
-    if (options.manual) invalidArtifact('--manual requires a transition that needs hand-written DDL/backfill')
-    destructive = ops.some((op) => op.destructive)
-    statements = renderModelSql(ops, {
-      quoteIdent,
-      columnSql: (col) =>
-        location.dialect === 'postgres' ? PG_TYPES[col.base] : sqlTypeOf({ ...col, optional: false }),
-    })
-  } catch (error) {
-    if (!(error instanceof ManualMigrationRequiredError) || !options.manual) throw error
-    const ops = migrationOperations(source.schema, target.schema)
-    refuseDestructive(ops, options.allowDestructive)
-    kind = 'manual'
-    destructive = ops.some((op) => op.destructive)
-  }
+  if (location.dialect === 'mysql') {
+    if (options.manual)
+      invalidArtifact('MySQL does not support manual callback artifacts; run the generated SQL externally')
+    statements = renderMysqlMigration(source.schema, target.schema)
+  } else
+    try {
+      const ops = planMigration(source.schema, target.schema, options)
+      if (options.manual)
+        invalidArtifact('--manual requires a transition that needs hand-written DDL/backfill')
+      destructive = ops.some((op) => op.destructive)
+      statements = renderModelSql(ops, {
+        quoteIdent,
+        columnSql: (col) =>
+          location.dialect === 'postgres' ? PG_TYPES[col.base] : sqlTypeOf({ ...col, optional: false }),
+      })
+    } catch (error) {
+      if (!(error instanceof ManualMigrationRequiredError) || !options.manual) throw error
+      const ops = migrationOperations(source.schema, target.schema)
+      refuseDestructive(ops, options.allowDestructive)
+      kind = 'manual'
+      destructive = ops.some((op) => op.destructive)
+    }
   const sql = statements.map((statement) => `${statement};\n\n`).join('')
   const signed = {
     version: 1,

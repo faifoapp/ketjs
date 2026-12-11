@@ -217,7 +217,7 @@ async function migrateCommitted(action: string, ws: Workspace, specs: Deployment
     if (
       !datastore ||
       !directory ||
-      (dialect !== 'sqlite' && dialect !== 'postgres') ||
+      (dialect !== 'sqlite' && dialect !== 'postgres' && dialect !== 'mysql') ||
       all ||
       tenant ||
       opt('deployment') ||
@@ -225,7 +225,7 @@ async function migrateCommitted(action: string, ws: Workspace, specs: Deployment
       opt('at')
     )
       throw new Error(
-        'usage: ket migrate generate --datastore KEY --dialect sqlite|postgres --dir DIRECTORY [--dry-run]',
+        'usage: ket migrate generate --datastore KEY --dialect sqlite|postgres|mysql --dir DIRECTORY [--dry-run]',
       )
     const slot = Object.hasOwn(ws.datastores, datastore) ? ws.datastores[datastore] : undefined
     if (!slot) throw new Error(`unknown logical datastore "${datastore}"`)
@@ -295,6 +295,8 @@ async function migrateCommitted(action: string, ws: Workspace, specs: Deployment
       const state = await migrationArtifactStatus(adapter, chain)
       const last = state.history.at(-1)
       const pending = through ? state.pending.slice(0, state.pending.indexOf(through) + 1) : state.pending
+      if (state.phase === 'external')
+        return `MySQL catalog ${state.verified ? 'matches ' + state.verified : 'is empty'}; ${pending.length} pending${pending.length ? `, next ${pending[0]}` : ''} (no history written)`
       return state.phase === 'legacy'
         ? 'legacy marker present; review baseline eligibility with ket migrate baseline --at ID'
         : `${last ? `${last.id} (${last.outcome})` : 'no applied history'}; ${pending.length} pending${pending.length ? `, next ${pending[0]}` : ''}`
@@ -393,7 +395,7 @@ const HELP = `ket — zero-dependency fullstack framework
     --all                   with --json, inventory every deployment
   ket migrate [--deployment X]     plan migrations (add --allow-destructive to permit data loss)
     --all                   …or apply them to every tenant database (add --dry-run)
-  ket migrate generate --datastore KEY --dialect sqlite|postgres --dir DIRECTORY
+  ket migrate generate --datastore KEY --dialect sqlite|postgres|mysql --dir DIRECTORY
   ket migrate apply|status --deployment NAME [--tenant KEY | --all]
   ket migrate baseline --deployment NAME --at INITIAL_ID [--tenant KEY | --all]
   ket schema verify [--deployment X]  compare the physical database, migration marker, and manifest
