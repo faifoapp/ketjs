@@ -152,7 +152,7 @@ import { lanternRoutes, type LanternRoutesOptions } from '${packageName}/ketjs'
 const options: LanternRoutesOptions = {
   path: '/spec',
   document: {},
-  locale: (request) => request.headers['accept-language'],
+  locale: (request) => request.headers['x-fixture-locale'] === 'vi' ? 'vi' : 'en',
   renderPage: (page) => renderSpecPage({ ...page, nonce: page.nonce }),
 }
 defineModule({ name: 'reference', routes: lanternRoutes(options) })

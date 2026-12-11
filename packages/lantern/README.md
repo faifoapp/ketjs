@@ -89,8 +89,11 @@ the top-level `servers` of the embedded copy, to `/` for `/spec` or `/tune` for
 requests. The browser still calls the server directly, and its server field
 remains editable.
 
-Pass a fixed `locale` or a callback such as `locale: (request) =>
-request.headers['accept-language']` if the host selects the locale per request.
+Pass a fixed `locale` or use `locale: (request) => localeForRequest(request)`,
+where `localeForRequest` is your application's locale resolver. Return the
+single language tag your host selected, for example `vi` for a request with
+`Accept-Language: vi,en;q=0.8`. Do not return the entire header.
+
 The adapter passes KetJS's request CSP nonce to `renderSpecPage`, which escapes
 it on both script elements. To keep a host-specific shell, pass
 `renderPage(options, request)` and reuse the generated `options` including

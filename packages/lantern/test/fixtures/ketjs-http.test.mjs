@@ -16,6 +16,20 @@ const freeze = (value) => {
   return value
 }
 const document = freeze(structuredClone(fixture))
+// This fixture host negotiates just the two languages its reference supports.
+const localeForRequest = (request) =>
+  (request.headers['accept-language'] ?? '')
+    .split(',')
+    .map((choice) => {
+      const [tag, weight] = choice
+        .trim()
+        .toLowerCase()
+        .split(/\s*;\s*q=/)
+      return { locale: tag.split('-')[0], weight: weight === undefined ? 1 : Number(weight) }
+    })
+    .filter(({ locale, weight }) => (locale === 'en' || locale === 'vi') && weight > 0 && weight <= 1)
+    .sort((a, b) => b.weight - a.weight)[0]?.locale
+
 const assetTypes = {
   'ketspec.mjs': 'text/javascript',
   'design-system.css': 'text/css',
@@ -41,7 +55,7 @@ test('Lantern routes use the public KetJS RC4 HTTP, auth and CSP contracts', asy
         document,
         anonymous: true,
         tryIt: 'same-origin',
-        locale: (req) => req.headers['accept-language'],
+        locale: (request) => localeForRequest(request),
         theme: 'dark',
         timeoutSeconds: 12,
         renderPage: async (options, req) => {
@@ -106,7 +120,7 @@ test('Lantern routes use the public KetJS RC4 HTTP, auth and CSP contracts', asy
 
   await t.test('anonymous opt-in serves the prefixed page and its six fixed assets', async () => {
     const response = await get('/tune/spec?operation=getNote&group=Notes&q=note&keep=yes', {
-      headers: { 'accept-language': 'vi' },
+      headers: { 'accept-language': 'vi,en;q=0.8' },
     })
     assert.equal(response.status, 200)
     assert.equal(response.headers.get('cache-control'), 'no-store')
