@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
@@ -10,6 +19,8 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const fixture = join(root, 'test/fixtures/reference.openapi.json')
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const packageName = '@faifoapp/lantern'
+const ketjs = '@faifoapp/ketjs'
+const ketjsVersion = manifest.devDependencies[ketjs]
 const sourceLock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'))
 for (const entry of [sourceLock, sourceLock.packages['']]) {
   assert.equal(entry.name, packageName)
@@ -21,10 +32,18 @@ const npm = (args, cwd) => execFileSync(process.execPath, [npmCli, ...args], { c
 const [candidate, ...extra] = process.argv.slice(2)
 assert.equal(extra.length, 0, 'usage: npm run test:pack -- [tarball]')
 const tarball = candidate && resolve(candidate)
-const project = mkdtempSync(join(tmpdir(), 'lantern-install-'))
+const scratch = mkdtempSync(join(tmpdir(), 'lantern-install-'))
+const project = join(scratch, 'static')
+const serverProject = join(scratch, 'server')
+const install = (directory, name, dependencies) => {
+  mkdirSync(directory)
+  writeFileSync(join(directory, 'package.json'), JSON.stringify({ name, type: 'module', private: true }))
+  npm(['install', '--save-exact', '--no-audit', '--no-fund', ...dependencies], directory)
+  return JSON.parse(readFileSync(join(directory, 'package-lock.json'), 'utf8'))
+}
 
 try {
-  const packArgs = tarball ? ['--dry-run', tarball] : ['--pack-destination', project]
+  const packArgs = tarball ? ['--dry-run', tarball] : ['--pack-destination', scratch]
   const [packed] = JSON.parse(npm(['pack', '--json', ...packArgs], root))
   assert.equal(packed.name, packageName)
   assert.equal(packed.version, manifest.version)
@@ -35,21 +54,20 @@ try {
     ),
   )
 
-  writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'lantern-smoke', private: true }))
-  npm(
-    ['install', '--save-exact', '--no-audit', '--no-fund', tarball ?? join(project, packed.filename)],
-    project,
-  )
+  const exactTarball = tarball ?? join(scratch, packed.filename)
+  const lock = install(project, 'lantern-static-smoke', [exactTarball])
+  const installedLantern = `node_modules/${packageName}`
+  assert.equal(lock.packages[installedLantern].version, manifest.version)
+  assert.equal(lock.packages[installedLantern].integrity, packed.integrity)
+  assert.ok(!Object.hasOwn(lock.packages, `node_modules/${ketjs}`))
   const require = createRequire(join(project, 'package.json'))
   const lantern = require.resolve(packageName)
   const installed = JSON.parse(readFileSync(join(dirname(lantern), '../package.json'), 'utf8'))
-  const lock = JSON.parse(readFileSync(join(project, 'package-lock.json'), 'utf8'))
   assert.equal(installed.name, packageName)
   assert.equal(installed.version, manifest.version)
   assert.deepEqual(installed.bin, manifest.bin)
   assert.deepEqual(installed.exports, manifest.exports)
   assert.equal(installed.publishConfig.provenance, true)
-  assert.equal(lock.packages[`node_modules/${packageName}`].version, manifest.version)
   for (const asset of Object.keys(manifest.exports).filter((key) => key !== '.')) {
     assert.ok(require.resolve(packageName + asset.slice(1)))
   }
@@ -66,6 +84,7 @@ for (const value of [renderSpecPage, readSpec, schemaRows]) assert.equal(typeof 
   )
 
   const fromLantern = createRequire(lantern)
+  assert.throws(() => fromLantern.resolve(ketjs), { code: 'MODULE_NOT_FOUND' })
   const fromDesign = createRequire(fromLantern.resolve('faifo-design'))
   const renderer = '@faifoapp/ketjs-view'
   assert.equal(fromLantern.resolve(renderer), fromDesign.resolve(renderer))
@@ -110,9 +129,57 @@ for (const value of [renderSpecPage, readSpec, schemaRows]) assert.equal(typeof 
       file,
     )
   }
+
+  const serverLock = install(serverProject, 'lantern-ketjs-smoke', [exactTarball, `${ketjs}@${ketjsVersion}`])
+  assert.equal(serverLock.packages[installedLantern].integrity, packed.integrity)
+  assert.equal(serverLock.packages[`node_modules/${ketjs}`].version, ketjsVersion)
+  const serverRequire = createRequire(join(serverProject, 'package.json'))
+  const adapter = serverRequire.resolve(`${packageName}/ketjs`)
+  assert.equal(adapter, realpathSync(join(serverProject, installedLantern, 'dist/ketjs.js')))
+  assert.equal(installed.exports['./ketjs'].types, './dist/ketjs.d.ts')
+  assert.ok(readFileSync(join(dirname(adapter), 'ketjs.d.ts'), 'utf8').includes('function lanternRoutes('))
+  const smokeTest = 'ketjs-http.test.mjs'
+  copyFileSync(fixture, join(serverProject, 'reference.openapi.json'))
+  copyFileSync(join(dirname(fixture), smokeTest), join(serverProject, smokeTest))
+  execFileSync(process.execPath, ['--test', smokeTest], { cwd: serverProject, stdio: 'inherit' })
+
+  writeFileSync(
+    join(serverProject, 'consumer.ts'),
+    `import { defineModule } from '${ketjs}'
+import { renderSpecPage } from '${packageName}'
+import { lanternRoutes, type LanternRoutesOptions } from '${packageName}/ketjs'
+
+const options: LanternRoutesOptions = {
+  path: '/spec',
+  document: {},
+  locale: (request) => request.headers['x-fixture-locale'] === 'vi' ? 'vi' : 'en',
+  renderPage: (page) => renderSpecPage({ ...page, nonce: page.nonce }),
+}
+defineModule({ name: 'reference', routes: lanternRoutes(options) })
+`,
+  )
+  const sourceRequire = createRequire(join(root, 'package.json'))
+  const compiler = join(dirname(sourceRequire.resolve('typescript/package.json')), 'bin/tsc')
+  execFileSync(
+    process.execPath,
+    [
+      compiler,
+      '--noEmit',
+      '--strict',
+      '--skipLibCheck',
+      '--module',
+      'nodenext',
+      '--types',
+      'node',
+      '--typeRoots',
+      join(root, 'node_modules/@types'),
+      'consumer.ts',
+    ],
+    { cwd: serverProject, stdio: 'inherit' },
+  )
   console.log(
-    `Verified ${packed.id}, one ${renderer} renderer, public exports, and ${lanternFiles.length} identical site files from both commands.`,
+    `Verified ${packed.id}: ${lanternFiles.length} identical site files from both commands without the KetJS server, one ${renderer} renderer, and HTTP plus JS/types in a clean KetJS ${ketjsVersion} consumer.`,
   )
 } finally {
-  rmSync(project, { recursive: true, force: true })
+  rmSync(scratch, { recursive: true, force: true })
 }

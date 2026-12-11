@@ -1,6 +1,6 @@
 {
   "name": "@faifoapp/lantern",
-  "version": "1.0.0-rc.4",
+  "version": "1.0.0-rc.5",
   "description": "Lantern: an API reference and try-it console for OpenAPI 3 documents, built on Faifo Design.",
   "type": "module",
   "license": "MIT",
@@ -26,7 +26,7 @@
   },
   "scripts": {
     "build": "node tools/build.mjs",
-    "test": "npm run build && node --test test/*.test.ts",
+    "test": "npm run build && node --test test/*.test.ts test/fixtures/ketjs-http.test.mjs",
     "prepack": "npm run build",
     "test:pack": "node tools/check-tarball.mjs"
   },
@@ -39,6 +39,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./ketjs": {
+      "types": "./dist/ketjs.d.ts",
+      "default": "./dist/ketjs.js"
+    },
     "./browser": "./dist/browser/ketspec.mjs",
     "./styles.css": "./dist/styles.css",
     "./assets/logo-light.svg": "./dist/assets/logo-light.svg",
@@ -49,6 +53,14 @@
     "faifo-design": "0.5.7",
     "@faifoapp/ketjs-view": "1.0.0-rc.4"
   },
+  "peerDependencies": {
+    "@faifoapp/ketjs": "^1.0.0-rc.4"
+  },
+  "peerDependenciesMeta": {
+    "@faifoapp/ketjs": {
+      "optional": true
+    }
+  },
   "publishConfig": {
     "access": "public",
     "provenance": true,
@@ -58,6 +70,7 @@
     "dist"
   ],
   "devDependencies": {
+    "@faifoapp/ketjs": "1.0.0-rc.4",
     "@types/node": "26.2.0",
     "esbuild": "0.28.2",
     "typescript": "7.0.2"
