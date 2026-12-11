@@ -64,6 +64,10 @@ test('ketspec page: the reference lists collapsed operations with native links',
   assert.match(html, /href="\?operation=createOrder#spec-operation-createOrder" aria-expanded="false"/)
   assert.doesNotMatch(html, /aria-expanded="true"|aria-label="Body schema"|id="spec-try"/)
   assert.match(html, /<form data-spec-search="true" role="search"/)
+  assert.match(html, /aria-labelledby="spec-authentication-heading"/)
+  assert.match(html, /aria-labelledby="spec-operations-heading"/)
+  assert.match(html, /data-spec-operation="info"/)
+  assert.match(html, /data-spec-operation="positive"/)
   assert.match(html, /<form data-spec-openapi-form="true"/)
   assert.match(html, /data-label-hidden="true"[^>]*><label[^>]+for="spec-openapi-url"/)
   assert.match(html, /data-appearance="embedded" id="spec-openapi-url"[^>]+disabled="true"/)
@@ -211,6 +215,7 @@ test('Lantern page: only nested schema tables draw branches in the Field column'
   const headers = tables.find((table) => table.includes('>Headers</caption>'))
   assert.ok(request && response && headers)
   assert.match(html, />Schemas</)
+  assert.match(html, /aria-labelledby="spec-schemas-heading"/)
 
   const fields = [...request.matchAll(/<td\b[^>]*data-col="field"[^>]*>([\s\S]*?)<\/td>/g)]
   assert.deepEqual(

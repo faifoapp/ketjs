@@ -429,6 +429,7 @@ export const referenceTranslations = {
   'spec.reference.example': ['例', '示例', 'Ejemplo'],
   'spec.reference.schema': ['スキーマ', '结构', 'Esquema'],
   'spec.reference.schemas': ['スキーマ一覧', '结构列表', 'Esquemas'],
+  'spec.reference.singleOperation': ['1 件の操作', '1 个操作', '1 operación'],
   'spec.reference.tryEnable': ['リクエストを試す', '试用请求', 'Probar la solicitud'],
   'spec.reference.tryExit': ['読み取り専用に戻る', '返回只读模式', 'Volver al modo de solo lectura'],
   'spec.reference.tryHint': [

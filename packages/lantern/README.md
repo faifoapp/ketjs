@@ -184,8 +184,9 @@ not saved in the page URL, and refreshing opens the host's original document.
 - **Navigation.** Operations are grouped by their first tag, or by the first
   path segment when a document has no tags. Search matches method, path,
   operation id, summary and capability. Open an endpoint to see its details
-  inline. The separate **Schemas** section lists named component schemas when
-  the description defines them.
+  inline. Authentication, Operations, and Schemas have separate panels, with
+  a method-colored edge alongside each endpoint label. The **Schemas** panel
+  lists named component schemas when the description defines them.
 - **Operations.** Method, path, authentication, idempotency and the KetJS
   extensions; `x-ket-capability` (a key, or `{ key, action }`) reads as a
   Permission fact such as `crm.pipeline · assign`, and `x-ket-idempotent` as the

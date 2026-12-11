@@ -511,11 +511,27 @@ const schemeLocation = (scheme: SecurityScheme, t: Translate): string => {
   return scheme.scheme ?? scheme.type
 }
 
+const ReferencePanel = (props: { id: string; title: string; icon: JSXChild; body: JSXChild }) => (
+  <section data-spec-reference-panel aria-labelledby={`${props.id}-heading`}>
+    <header data-spec-reference-panel-heading>
+      {props.icon}
+      <div id={`${props.id}-heading`}>
+        <Text as="h2" variant="headingLg" fontWeight="semibold">
+          {props.title}
+        </Text>
+      </div>
+    </header>
+    <div data-spec-reference-panel-body>{props.body}</div>
+  </section>
+)
+
 const ReferenceControls = (props: ReferenceProps & { model: SpecModel }) => {
   const { model, t } = props
   if (model.securitySchemes.length === 0) return null
   return (
-    <Surface
+    <ReferencePanel
+      id="spec-authentication"
+      icon={<Icon name="lock" />}
       title={t('spec.auth.title')}
       body={
         <Disclosure
@@ -605,61 +621,80 @@ const ReferencePage = (
             ...(model.description ? [<Paragraphs text={model.description} />] : []),
             ...optional(IssuesNotice({ model, t })),
             ...optional(ReferenceControls(props)),
-            <ReferenceSearch {...props} />,
-            ...(query
-              ? [
-                  <Text breakWord>
-                    {t('spec.search.count', { count: matches.length, total: model.operations.length, query })}
-                  </Text>,
-                ]
-              : []),
-            ...(query && matches.length > MAX_SEARCH_RESULTS
-              ? [
-                  <Notice
-                    tone="info"
-                    announcement="off"
-                    title={t('spec.search.title')}
-                    message={t('spec.search.capped', { shown: MAX_SEARCH_RESULTS })}
-                  />,
-                ]
-              : []),
-            ...(groupId || query
-              ? [<LinkButton label={t('spec.search.clear')} href={props.href(emptyRoute)} />]
-              : []),
-            <Section
+            <ReferencePanel
+              id="spec-operations"
+              icon={<Icon name="route" />}
               title={t('spec.navigation.operations')}
               body={
-                groups.length === 0 ? (
-                  <EmptyState
-                    title={t(query ? 'spec.search.emptyTitle' : 'spec.overview.emptyTitle')}
-                    message={
-                      query ? t('spec.search.emptyMessage', { query }) : t('spec.overview.emptyMessage')
-                    }
-                  />
-                ) : (
-                  <Stack
-                    items={groups.map((group) => (
-                      <Disclosure
-                        summary={group.label}
-                        meta={
-                          <Badge
-                            label={t('spec.group.operations', { count: group.operations.length })}
-                            size="small"
-                          />
-                        }
-                        open
-                        body={
-                          <Stack
-                            gap="tight"
-                            items={group.operations.map((operation) => (
-                              <OperationRow {...props} operation={operation} open={operation === opened} />
-                            ))}
-                          />
+                <Stack
+                  items={[
+                    <ReferenceSearch {...props} />,
+                    ...(query
+                      ? [
+                          <Text breakWord>
+                            {t('spec.search.count', {
+                              count: matches.length,
+                              total: model.operations.length,
+                              query,
+                            })}
+                          </Text>,
+                        ]
+                      : []),
+                    ...(query && matches.length > MAX_SEARCH_RESULTS
+                      ? [
+                          <Notice
+                            tone="info"
+                            announcement="off"
+                            title={t('spec.search.title')}
+                            message={t('spec.search.capped', { shown: MAX_SEARCH_RESULTS })}
+                          />,
+                        ]
+                      : []),
+                    ...(groupId || query
+                      ? [<LinkButton label={t('spec.search.clear')} href={props.href(emptyRoute)} />]
+                      : []),
+                    groups.length === 0 ? (
+                      <EmptyState
+                        title={t(query ? 'spec.search.emptyTitle' : 'spec.overview.emptyTitle')}
+                        message={
+                          query ? t('spec.search.emptyMessage', { query }) : t('spec.overview.emptyMessage')
                         }
                       />
-                    ))}
-                  />
-                )
+                    ) : (
+                      <Stack
+                        gap="column"
+                        items={groups.map((group) => (
+                          <Disclosure
+                            summary={group.label}
+                            meta={
+                              <Badge
+                                label={
+                                  group.operations.length === 1
+                                    ? referenceMessage(t.locale, 'spec.reference.singleOperation')
+                                    : t('spec.group.operations', { count: group.operations.length })
+                                }
+                                size="small"
+                              />
+                            }
+                            open
+                            body={
+                              <Stack
+                                gap="compact"
+                                items={group.operations.map((operation) => (
+                                  <OperationRow
+                                    {...props}
+                                    operation={operation}
+                                    open={operation === opened}
+                                  />
+                                ))}
+                              />
+                            }
+                          />
+                        ))}
+                      />
+                    ),
+                  ]}
+                />
               }
             />,
             ...optional(ComponentSchemas(props)),
@@ -683,7 +718,7 @@ const OperationRow = (
   const id = operationTriggerId(operation.id)
   const target = { operation: open ? null : operation.id, group: props.groupId, q: props.query }
   return (
-    <div data-spec-operation>
+    <div data-spec-operation={METHOD_TONE[operation.method]}>
       <a
         id={id}
         data-spec-operation-toggle
@@ -699,7 +734,9 @@ const OperationRow = (
           items={[
             <MethodBadge method={operation.method} t={t} />,
             <Code value={operation.path} />,
-            <Text breakWord>{operationTitle(operation)}</Text>,
+            <Text breakWord fontWeight="semibold">
+              {operationTitle(operation)}
+            </Text>,
             ...(operation.deprecated
               ? [<Badge label={t('spec.operation.deprecated')} tone="warning" />]
               : []),
@@ -724,7 +761,9 @@ const ComponentSchemas = (props: SpecViewProps & { model: SpecModel }) => {
   const schemas = asObject(asObject(model.document['components'])?.['schemas'])
   if (!schemas || Object.keys(schemas).length === 0) return null
   return (
-    <Section
+    <ReferencePanel
+      id="spec-schemas"
+      icon={<Icon name="layers-3" />}
       title={referenceMessage(t.locale, 'spec.reference.schemas')}
       body={
         <Stack
