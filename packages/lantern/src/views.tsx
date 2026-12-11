@@ -16,9 +16,11 @@ import {
   EmptyState,
   Field,
   Icon,
+  IconButton,
   Inline,
   LinkButton,
   LoadingState,
+  Menu,
   ModalSheet,
   Notice,
   SearchField,
@@ -32,9 +34,16 @@ import {
 } from 'faifo-design'
 import type { Tone } from 'faifo-design'
 import type { JSXChild, TemplateResult } from '@faifoapp/ketjs-view'
+import type { ReferenceTheme } from './appearance.ts'
 import { JSON_MEDIA } from './media.ts'
 import { jsonTokens } from './payload.ts'
-import { type MessageKey, referenceMessage, type Translate } from './messages.ts'
+import {
+  type MessageKey,
+  referenceMessage,
+  SPEC_LOCALES,
+  type SpecLocale,
+  type Translate,
+} from './messages.ts'
 import {
   findOperation,
   type HttpMethod,
@@ -308,7 +317,14 @@ export const SpecDialogs = (props: {
 )
 
 /** The complete application. The runtime mounts the regions separately. */
-export const SpecApp = (props: SpecViewProps): TemplateResult => (
+export const SpecApp = (props: SpecViewProps): TemplateResult => ReferenceApp({ ...props, theme: 'system' })
+
+type ReferenceAppProps = SpecViewProps & {
+  theme: ReferenceTheme
+  languageHref?: (locale: SpecLocale) => string
+}
+
+export const ReferenceApp = (props: ReferenceAppProps): TemplateResult => (
   <>
     {/* First in the root, so the dialog runtime finds it and makes the shell beside it inert. */}
     <div data-spec-region="dialog" />
@@ -318,11 +334,36 @@ export const SpecApp = (props: SpecViewProps): TemplateResult => (
 
 export type SourceFeedback = 'sourceLoading' | 'sourceLoaded' | 'sourceAddress' | 'sourceFailed'
 
+const LANGUAGE_NAMES: Record<SpecLocale, string> = {
+  en: 'English',
+  vi: 'Tiếng Việt',
+  ja: '日本語',
+  'zh-CN': '简体中文',
+  es: 'Español',
+}
+
+const LANGUAGE_FLAGS: Record<SpecLocale, string> = {
+  en: '🇬🇧',
+  vi: '🇻🇳',
+  ja: '🇯🇵',
+  'zh-CN': '🇨🇳',
+  es: '🇪🇸',
+}
+
+const LanguageFlag = (props: { locale: SpecLocale }) => (
+  <span data-spec-language-flag aria-hidden="true">
+    {LANGUAGE_FLAGS[props.locale]}
+  </span>
+)
+
 export const ReferenceBar = (
   props: Pick<SpecViewProps, 't' | 'brand'> & {
     interactive?: boolean
     canSignIn?: boolean
     signedIn?: boolean
+    theme: ReferenceTheme
+    systemDark?: boolean
+    languageHref?: (locale: SpecLocale) => string
     address?: string
     feedback?: SourceFeedback | null
   },
@@ -360,6 +401,36 @@ export const ReferenceBar = (
       </div>
     </form>
     <div data-spec-topbar-account>
+      <div data-spec-language-picker>
+        <Menu
+          id="spec-language"
+          label={`${referenceMessage(props.t.locale, 'spec.reference.language')} · ${LANGUAGE_NAMES[props.t.locale]}`}
+          trigger={<LanguageFlag locale={props.t.locale} />}
+          align="end"
+          mobileAlign="end"
+          selectionMode="single"
+          items={SPEC_LOCALES.map((locale) => ({
+            id: locale,
+            label: LANGUAGE_NAMES[locale],
+            leading: <LanguageFlag locale={locale} />,
+            checked: locale === props.t.locale,
+            href: props.languageHref?.(locale),
+            disabled: !props.languageHref,
+          }))}
+        />
+      </div>
+      <IconButton
+        id="spec-theme"
+        icon={<Icon name={isDarkTheme(props.theme, props.systemDark) ? 'moon' : 'sun'} />}
+        label={referenceMessage(
+          props.t.locale,
+          isDarkTheme(props.theme, props.systemDark)
+            ? 'spec.reference.theme.switchLight'
+            : 'spec.reference.theme.switchDark',
+        )}
+        pressed={isDarkTheme(props.theme, props.systemDark)}
+        disabled={!props.interactive}
+      />
       <Button
         id={SIGN_IN_ID}
         label={props.t(props.signedIn ? 'spec.signIn.signedIn' : 'spec.signIn.open')}
@@ -376,7 +447,10 @@ export const ReferenceBar = (
   </div>
 )
 
-const SpecShell = (props: SpecViewProps): TemplateResult => (
+export const isDarkTheme = (theme: ReferenceTheme, systemDark = false): boolean =>
+  theme === 'dark' || (theme === 'system' && systemDark)
+
+const SpecShell = (props: ReferenceAppProps): TemplateResult => (
   <>
     <header data-spec-region="topbar">
       <ReferenceBar {...props} />

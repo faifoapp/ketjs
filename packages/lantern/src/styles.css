@@ -36,8 +36,18 @@
   }
 
   [data-ketspec] [data-spec-topbar-account] {
+    display: flex;
     grid-area: account;
+    align-items: center;
+    gap: var(--faifo-space-2);
     justify-self: end;
+  }
+
+  [data-ketspec] [data-spec-language-flag] {
+    display: inline-block;
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    font-size: var(--faifo-text-lg);
+    line-height: var(--faifo-line-sm);
   }
 
   [data-ketspec] [data-spec-openapi-form] {
@@ -63,11 +73,18 @@
     grid-area: feedback;
   }
 
-  @media (max-width: 48rem) {
+  @media (max-width: 64rem) {
     [data-ketspec] [data-spec-topbar-content] {
       grid-template-columns: minmax(0, 1fr) auto;
       grid-template-areas: "brand account" "source source" "feedback feedback";
       align-items: center;
+    }
+  }
+
+  @media (max-width: 22rem) {
+    [data-ketspec] [data-spec-topbar-content] {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "brand" "account" "source" "feedback";
     }
   }
 

@@ -172,8 +172,12 @@ both packages in one project, since both provide the `ketspec` command.
 The reference is centered in a single column, up to 1400 px wide. On narrow
 screens, wide tables scroll within their own region rather than widening the page.
 The full-width header puts the logo on the left, a joined URL and **Explore**
-control in the center, and **Sign in** on the right. The URL control moves below
-the logo and account action on narrow screens.
+control in the center, and the flag menu and sun/moon theme toggle next to
+**Sign in** on the right. The URL control moves below the account controls on
+narrow screens. Appearance changes update the current page without closing the
+operation or discarding edits. The shareable URL stores only the selected
+preferences as `lanternLang` and `lanternTheme`. Without them, the host or CLI
+defaults apply. A page with no configured theme follows the system by default.
 
 **Explore** loads an OpenAPI 3 JSON URL directly from the browser. It does not
 send the console's credentials or cookies and does not proxy the document

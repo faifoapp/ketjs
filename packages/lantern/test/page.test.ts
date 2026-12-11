@@ -365,6 +365,34 @@ test('ketspec page: the theme can be forced, and JSON for a script element is es
   assert.equal(scriptJson({ a: '</script>\u2028&' }), '{"a":"\\u003c/script\\u003e\\u2028\\u0026"}')
 })
 
+test('Lantern page: header appearance overrides preserve the operation and host defaults', () => {
+  const html = renderSpecPage({
+    document,
+    assets,
+    locale: 'vi',
+    theme: 'dark',
+    url: '/docs?operation=createOrder&keep=yes&lanternLang=es-MX&lanternTheme=system',
+  })
+  assert.match(html, /<html lang="es">/)
+  assert.match(html, /name="color-scheme" content="light dark"/)
+  assert.match(html, /data-spec-base-locale="vi" data-spec-base-theme="dark"/)
+  assert.match(html, /aria-controls="spec-language-panel"[^>]+aria-label="Idioma · Español"/)
+  assert.match(html, /role="menuitemradio" aria-checked="true"[^>]*>.*?Español</)
+  assert.match(html, /id="spec-theme"[^>]*aria-label="Cambiar a tema oscuro"/)
+  assert.match(
+    html,
+    /href="\/docs\?keep=yes&amp;lanternLang=es-MX&amp;lanternTheme=system&amp;operation=listOrders/,
+  )
+  const invalid = renderSpecPage({
+    document,
+    assets,
+    locale: 'ja',
+    theme: 'light',
+    url: '/?lanternLang=invalid&lanternTheme=invalid',
+  })
+  assert.match(invalid, /<html lang="ja" data-theme="light">/)
+})
+
 test('ketspec page: the package stylesheet frames the document and caps the reading width', () => {
   const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8')
   assert.match(css, /@layer faifo\.app/)

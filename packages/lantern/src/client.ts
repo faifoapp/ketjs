@@ -5,7 +5,8 @@
  */
 import { domHost, effect, type HostNode, type Mounted, mount, signal } from '@faifoapp/ketjs-view'
 import { attachClientModalInteractions } from 'faifo-design'
-import { specTranslator } from './messages.ts'
+import { languageHref, LOCALE_QUERY, matchTheme, readAppearance, THEME_QUERY } from './appearance.ts'
+import { matchSpecLocale, specTranslator } from './messages.ts'
 import { findOperation, readSpec, type SpecModel, type SpecOperation } from './model.ts'
 import { jsonTokens } from './payload.ts'
 import {
@@ -22,6 +23,7 @@ import {
   emptyRoute,
   fieldId,
   GENERATE_SUFFIX,
+  isDarkTheme,
   operationTriggerId,
   ReferenceBar,
   routeFrom,
@@ -77,7 +79,28 @@ const isSecretField = (name: string) => name.startsWith('auth.')
 
 export const mountSpec = (options: MountSpecOptions): SpecController => {
   const { root } = options
-  const t = specTranslator(options.locale ?? root.closest('[lang]')?.getAttribute('lang'))
+  const appearanceDefaults = {
+    locale: options.locale ?? root.dataset.specBaseLocale ?? root.closest('[lang]')?.getAttribute('lang'),
+    theme: matchTheme(root.dataset.specBaseTheme ?? root.dataset.theme),
+  }
+  const appearance = signal(readAppearance(new URLSearchParams(location.search), appearanceDefaults))
+  const darkMedia = window.matchMedia('(prefers-color-scheme: dark)')
+  const systemDark = signal(darkMedia.matches)
+  const onSystemTheme = (event: MediaQueryListEvent) => systemDark.set(event.matches)
+  const translator = () => specTranslator(appearance().locale)
+  const applyAppearance = () => {
+    const next = readAppearance(new URLSearchParams(location.search), appearanceDefaults)
+    document.documentElement.lang = next.locale
+    for (const element of [root, document.documentElement]) {
+      if (next.theme === 'system') delete element.dataset.theme
+      else element.dataset.theme = next.theme
+    }
+    document
+      .querySelector('meta[name="color-scheme"]')
+      ?.setAttribute('content', next.theme === 'system' ? 'light dark' : next.theme)
+    appearance.set(next)
+  }
+  applyAppearance()
   const fetcher = options.fetch ?? globalThis.fetch.bind(globalThis)
   const timeoutSeconds = options.timeoutSeconds ?? 30
   const basePath = location.pathname
@@ -134,7 +157,7 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
   const props = () => ({
     state: state(),
     route: route(),
-    t,
+    t: translator(),
     href,
     brand: options.brand,
     tryState,
@@ -168,7 +191,10 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
       const current = model()
       return ReferenceBar({
         brand: options.brand,
-        t,
+        t: translator(),
+        theme: appearance().theme,
+        systemDark: systemDark(),
+        languageHref: (locale) => languageHref(basePath, new URL(location.href), locale),
         interactive: true,
         canSignIn: current !== null && typedSchemes(current).length > 0,
         signedIn: Object.values(credentials()).some((value) => value !== ''),
@@ -177,7 +203,7 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
     }),
     mount(host, node(mainRegion), () => SpecMain(props())),
     mount(host, node(dialogRegion), () =>
-      SpecDialogs({ signInOpen: signInOpen(), model: model(), t, credentials: credentials() }),
+      SpecDialogs({ signInOpen: signInOpen(), model: model(), t: translator(), credentials: credentials() }),
     ),
   ]
 
@@ -187,6 +213,7 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
   }
 
   const syncTitle = () => {
+    const t = translator()
     const current = model()
     const operation = currentOperation()
     const name = current?.title ?? t('spec.brand')
@@ -548,6 +575,17 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
     return url.origin === location.origin && url.pathname === basePath ? url : null
   }
 
+  const changeAppearance = (key: typeof LOCALE_QUERY | typeof THEME_QUERY, value: string) => {
+    const operation = currentOperation()
+    const form = tryForm()
+    if (operation && form) collect(operation, form)
+    const url = new URL(location.href)
+    url.searchParams.set(key, value)
+    history.replaceState(history.state, '', url)
+    applyAppearance()
+    syncTitle()
+  }
+
   const onClick = (event: MouseEvent) => {
     if (event.defaultPrevented || event.button !== 0) return
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -555,6 +593,13 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
     if (!target) return
     if (target.closest('#spec-retry')) {
       void load()
+      return
+    }
+    if (target.closest('#spec-theme')) {
+      changeAppearance(
+        THEME_QUERY,
+        isDarkTheme(appearance.peek().theme, systemDark.peek()) ? 'light' : 'dark',
+      )
       return
     }
     const signIn = target.closest(`#${SIGN_IN_ID}, #${TRY_SIGN_IN_ID}`)
@@ -613,6 +658,17 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
     const anchor = target.closest('a[href]')
     if (!(anchor instanceof HTMLAnchorElement)) return
     const url = sameDocumentLink(anchor)
+    const languagePicker = anchor.closest('[data-spec-language-picker]')
+    if (languagePicker && url) {
+      const locale = matchSpecLocale(url.searchParams.get(LOCALE_QUERY))
+      if (!locale) return
+      event.preventDefault()
+      const menu = anchor.closest('details')
+      if (menu) menu.open = false
+      changeAppearance(LOCALE_QUERY, locale)
+      root.querySelector<HTMLElement>('[data-spec-language-picker] summary')?.focus({ preventScroll: true })
+      return
+    }
     if (!url || (url.search === location.search && url.hash)) return
     event.preventDefault()
     if (anchor.hasAttribute('data-spec-operation-toggle')) {
@@ -664,6 +720,7 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
 
   const onPopState = () => {
     const before = currentOperation()
+    applyAppearance()
     applyRoute(routeFrom(location.search))
     const active = currentOperation() ?? before
     focusLater(active ? operationTriggerId(active.id) : null, 'none')
@@ -682,6 +739,7 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
   root.addEventListener('scroll', onScroll, true)
   window.addEventListener('popstate', onPopState)
   window.addEventListener('online', onOnline)
+  darkMedia.addEventListener('change', onSystemTheme)
 
   // Only an enabled console needs a preview. Preparing it never sends a request.
   const stopPreview = effect(() => {
@@ -718,6 +776,7 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
       root.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('popstate', onPopState)
       window.removeEventListener('online', onOnline)
+      darkMedia.removeEventListener('change', onSystemTheme)
       detachDialog?.()
       detachInteractions?.()
       stopPreview()

@@ -439,6 +439,9 @@ export const referenceTranslations = {
   ],
   'spec.reference.source': ['OpenAPI JSON の URL', 'OpenAPI JSON 网址', 'URL del JSON de OpenAPI'],
   'spec.reference.explore': ['開く', '打开文档', 'Explorar'],
+  'spec.reference.language': ['言語', '语言', 'Idioma'],
+  'spec.reference.theme.switchLight': ['ライトテーマに切り替え', '切换至浅色主题', 'Cambiar a tema claro'],
+  'spec.reference.theme.switchDark': ['ダークテーマに切り替え', '切换至深色主题', 'Cambiar a tema oscuro'],
   'spec.reference.sourceLoading': [
     'OpenAPI ドキュメントを読み込んでいます…',
     '正在加载 OpenAPI 文档…',
