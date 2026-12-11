@@ -152,14 +152,19 @@ Confirm the receipt against the intended run and tarball. Do not repack or modif
 the tarball after signing.
 
 A maintainer with a valid npm session can attach that bundle when publishing.
-The CLI flag `--no-provenance` switches off *automatic generation for this command*
-so that npm uses `--provenance-file` instead. It does not remove the attestation
-or change `publishConfig.provenance` in the package.
+npm 11.21.3 rejects `--no-provenance` together with `--provenance-file`, while
+the tarball's `publishConfig.provenance` otherwise selects automatic signing.
+Use the [Lantern helper](tools/npm-with-provenance-file.mjs) from the source
+checkout. It runs the installed npm CLI and makes the explicit bundle take
+precedence for this invocation. npm still handles authentication and verifies
+the bundle against the tarball. Neither file nor npm's installed files change.
+Do not set a separate npm `provenance` flag or config for this invocation.
 
 ```sh
 # Run from: /path/to/lantern-release-artifact
-npm publish ./faifoapp-lantern-1.0.0-rc.4.tgz \
-  --access public --tag next --no-provenance --provenance-file ./npm-provenance.json
+node /path/to/ketjs/packages/lantern/tools/npm-with-provenance-file.mjs "$(npm root -g)" \
+  publish ./faifoapp-lantern-1.0.0-rc.4.tgz \
+  --access public --tag next --provenance-file ./npm-provenance.json
 ```
 
 This workflow does not create or move Git tags or release any framework packages.
