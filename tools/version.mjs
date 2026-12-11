@@ -4,9 +4,14 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 
 export const ROOT = fileURLToPath(new URL('..', import.meta.url))
-export const producers = ['ketjs-view', 'ketjs-view-tools', 'create-view', 'ketjs', 'ketjs-postgres'].map(
-  (name) => ({ name: `@faifoapp/${name}`, directory: `packages/${name}` }),
-)
+export const producers = [
+  'ketjs-view',
+  'ketjs-view-tools',
+  'create-view',
+  'ketjs',
+  'ketjs-postgres',
+  'ketjs-mysql',
+].map((name) => ({ name: `@faifoapp/${name}`, directory: `packages/${name}` }))
 export const consumers = ['packages/docs', 'packages/docs/tutorials/api', 'packages/docs/tutorials/view']
 export const packageNames = new Set(producers.map(({ name }) => name))
 const scaffolds = ['packages/ketjs/src/scaffold/index.ts', 'packages/create-view/src/index.ts']

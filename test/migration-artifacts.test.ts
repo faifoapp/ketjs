@@ -640,7 +640,7 @@ console.log('worker-ready')`,
   }
 })
 
-test('CLI generates both dialects when native SQLite and PostgreSQL imports are unavailable', () => {
+test('CLI generates all dialects when SQLite, PostgreSQL and MySQL drivers are unavailable', () => {
   const loc = scratch()
   try {
     const workspace = join(loc.directory, 'workspace.mjs')
@@ -655,7 +655,8 @@ export const deployments = [defineDeployment({ name: 'offline', modules: [catalo
       importFence,
       `import { registerHooks } from 'node:module'
 registerHooks({ resolve(specifier, context, next) {
-  if (specifier === 'node:sqlite' || specifier === 'postgres' || specifier.startsWith(${JSON.stringify(postgresPackage)}))
+  if (specifier === 'node:sqlite' || specifier === 'postgres' || specifier.startsWith(${JSON.stringify(postgresPackage)})
+    || specifier.startsWith('mysql2') || specifier.startsWith('@faifoapp/ketjs-mysql'))
     throw Error('database driver unavailable: ' + specifier)
   return next(specifier, context)
 } })`,
@@ -663,6 +664,7 @@ registerHooks({ resolve(specifier, context, next) {
     for (const [dialect, type] of [
       ['sqlite', 'INTEGER'],
       ['postgres', 'BIGINT'],
+      ['mysql', 'BIGINT'],
     ] as const) {
       const directory = join(loc.directory, dialect)
       const result = spawnSync(
@@ -693,7 +695,8 @@ registerHooks({ resolve(specifier, context, next) {
       const [file, ...extra] = readdirSync(directory)
       assert(file)
       assert.equal(extra.length, 0)
-      assert.match(readFileSync(join(directory, file), 'utf8'), new RegExp(`"count" ${type}`))
+      const identifier = dialect === 'mysql' ? '`count`' : '"count"'
+      assert.match(readFileSync(join(directory, file), 'utf8'), new RegExp(`${identifier} ${type}`))
     }
     assert(!existsSync(join(loc.directory, '.ket')))
   } finally {

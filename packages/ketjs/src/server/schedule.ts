@@ -1,3 +1,4 @@
+import { rejectMysql } from '../data/mysql-migrations.ts'
 // Claiming a due tick, which is the one part a queue cannot help with.
 //
 // A schedule does not run anything: it decides that a tick is due and enqueues the
@@ -27,6 +28,7 @@ CREATE TABLE IF NOT EXISTS ket_schedule (
 const prepared = new WeakSet<Adapter>()
 
 async function prepare(adapter: Adapter): Promise<void> {
+  rejectMysql(adapter, 'database scheduling')
   if (prepared.has(adapter)) return
   await adapter.run(DDL, [])
   prepared.add(adapter)

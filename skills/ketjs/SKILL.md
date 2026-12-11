@@ -103,6 +103,8 @@ not use baseline to bypass physical drift in model columns, primary keys, or nam
 call the legacy model migration writer against artifact history or edit markers. Manual backfill
 callbacks pass one statement at a time and leave transaction control to the runner. Read **Committed
 SQL artifacts** in `migrations.md` for baseline and manual backfills, and `deployment.md` for packaging.
+MySQL 8.4 instead uses additive SQL applied externally and a read-only catalog status gate.
+Do not use the transactional migration runner or a legacy writer for MySQL.
 
 ## 1. One helper per need, per consumer
 

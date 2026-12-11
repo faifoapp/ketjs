@@ -1,3 +1,4 @@
+import { rejectMysql } from '../data/mysql-migrations.ts'
 // Document numbers.
 //
 // Every ERP needs them and every module was writing its own: a counter row, a
@@ -22,6 +23,7 @@ CREATE TABLE IF NOT EXISTS ket_sequence (
 const prepared = new WeakSet<Adapter>()
 
 async function prepare(adapter: Adapter): Promise<void> {
+  rejectMysql(adapter, 'database-backed sequences')
   if (prepared.has(adapter)) return
   await adapter.run(DDL, [])
   prepared.add(adapter)

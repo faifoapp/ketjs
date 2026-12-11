@@ -61,7 +61,8 @@ ket migrate apply --deployment erp --workspace dist/ket.workspace.js
 ket migrate apply --deployment erp --workspace dist/ket.workspace.js --all
 ```
 
-Use the first command for a single store or the second for a tenant fleet. New tenants must be migrated
+For SQLite and PostgreSQL, use the first command for a single store or the second for a tenant fleet.
+For MySQL 8.4, apply the reviewed SQL externally and use [MySQL catalog verification](/ketjs/migrations/#mysql-84-external-apply). New tenants must be migrated
 before serving or provisioning. Roll out HTTP and workers only after the target databases reach the
 release tip. Artifact mode never applies model DDL on boot, during lazy tenant preparation, or during
 `ket provision`, regardless of `KET_MIGRATE`. These paths refuse a pending or mismatched model schema

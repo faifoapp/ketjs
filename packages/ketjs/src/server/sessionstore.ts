@@ -1,3 +1,4 @@
+import { prepareMysqlSessions } from '../data/mysql-migrations.ts'
 // Where sessions live.
 //
 // The store is an interface for the same reason the stream store is: a single
@@ -208,6 +209,7 @@ export function dbSessionStore(adapter: Adapter, o: { now?: () => number } = {})
   return {
     name: adapter.name,
     async init() {
+      if (adapter.name === 'mysql') return prepareMysqlSessions(adapter)
       await adapter.exec(DDL)
       const columns = (await adapter.introspect()).ket_session ?? {}
       for (const [name, sql] of [

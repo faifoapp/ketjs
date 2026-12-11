@@ -1,3 +1,4 @@
+import { rejectMysql } from './mysql-migrations.ts'
 // Migrating many databases from one manifest.
 //
 // the domain contract lets each database install a different set of modules, so there is no single
@@ -92,6 +93,7 @@ export class ManualMigrationConfirmationError extends Error {
 }
 
 export async function readApplied(adapter: Adapter, ensureTable: boolean): Promise<Schema | null> {
+  rejectMysql(adapter, 'legacy migration API; use artifacts and read-only MySQL status')
   const pg = adapter.name === 'postgres'
   if (ensureTable) await adapter.exec(pg ? MIGRATION_DDL_PG : MIGRATION_DDL)
   else if (!Object.hasOwn(await adapter.introspect(), 'ket_migration')) return null
@@ -104,6 +106,7 @@ export async function readDeployments(
   adapter: Adapter,
   ensureTable: boolean,
 ): Promise<Record<string, Schema>> {
+  rejectMysql(adapter, 'legacy migration API; use artifacts and read-only MySQL status')
   const pg = adapter.name === 'postgres'
   if (ensureTable) await adapter.exec(pg ? MIGRATION_DEPLOYMENT_DDL_PG : MIGRATION_DEPLOYMENT_DDL)
   else if (!Object.hasOwn(await adapter.introspect(), 'ket_migration_deployment')) return {}
@@ -163,6 +166,7 @@ export async function verifyPhysicalSchema(
   manifest: Manifest,
   o: DeploymentMigrationOptions = {},
 ): Promise<PhysicalSchemaVerification> {
+  rejectMysql(adapter, 'legacy migration API; use artifacts and read-only MySQL status')
   const { target } = await targetFor(adapter, manifest, o, false)
   const applied = await readApplied(adapter, false)
   const markerMatchesManifest = applied !== null && isDeepStrictEqual(applied, target)
@@ -212,6 +216,7 @@ export async function migrateOne(
   manifest: Manifest,
   o: DeploymentMigrationOptions & { allowDestructive?: boolean; dryRun?: boolean; now?: () => string } = {},
 ): Promise<MigrationOp[]> {
+  rejectMysql(adapter, 'legacy migration API; use artifacts and read-only MySQL status')
   if (o.dryRun) {
     await assertLegacyMigrationAllowed(adapter)
     const applied = await readApplied(adapter, false)
@@ -255,6 +260,7 @@ export async function confirmManualMigration(
   manifest: Manifest,
   o: DeploymentMigrationOptions & { now?: () => string } = {},
 ): Promise<MigrationOp[]> {
+  rejectMysql(adapter, 'legacy migration API; use artifacts and read-only MySQL status')
   const confirm = async (tx: Adapter): Promise<MigrationOp[]> => {
     if (tx.name === 'postgres') await tx.all(`SELECT pg_advisory_xact_lock(${SCHEMA_MIGRATION_LOCK})`)
     await assertLegacyMigrationAllowed(tx)

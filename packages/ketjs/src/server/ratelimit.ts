@@ -1,3 +1,4 @@
+import { rejectMysql } from '../data/mysql-migrations.ts'
 // A durable ceiling on how often something may be done.
 //
 // Durable, because the alternative is a Map in one process: two replicas then
@@ -30,6 +31,7 @@ CREATE TABLE IF NOT EXISTS ket_rate (
 const prepared = new WeakSet<Adapter>()
 
 async function prepare(adapter: Adapter): Promise<void> {
+  rejectMysql(adapter, 'database rate limiting')
   if (prepared.has(adapter)) return
   await adapter.run(DDL, [])
   prepared.add(adapter)

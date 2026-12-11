@@ -28,7 +28,8 @@
       "@faifoapp/ketjs/smtp": ["./packages/ketjs/src/smtp/index.ts"],
       "@faifoapp/ketjs/testing": ["./packages/ketjs/src/testing.ts"],
       "@faifoapp/ketjs/service-rpc-connect": ["./packages/ketjs/src/server/service-rpc-connect.ts"],
-      "@faifoapp/ketjs-postgres": ["./packages/ketjs-postgres/src/index.ts"]
+      "@faifoapp/ketjs-postgres": ["./packages/ketjs-postgres/src/index.ts"],
+      "@faifoapp/ketjs-mysql": ["./packages/ketjs-mysql/src/index.ts"]
     },
     "jsx": "react-jsx",
     "jsxImportSource": "@faifoapp/ketjs-view"
