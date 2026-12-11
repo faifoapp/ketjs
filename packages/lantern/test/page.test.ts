@@ -325,7 +325,7 @@ test('Lantern regressions: response examples fall back to explicit schema exampl
   assert.equal(responseExample(html, 203), undefined)
 })
 
-const linkedResponsePage = () => {
+const linkedResponsePage = (firstNamedExample = 'Missing') => {
   const responseRef = (name: string) => ({ $ref: `#/components/responses/${name}` })
   const mediaRef = (name: string) => ({ $ref: `#/components/responses/${name}/content/application~1json` })
   const exampleRef = (name: string) => ({ $ref: `#/components/examples/${name}` })
@@ -370,7 +370,7 @@ const linkedResponsePage = () => {
         MediaSource: response('Media source', {
           schema,
           examples: {
-            broken: exampleRef('Missing'),
+            broken: exampleRef(firstNamedExample),
             linked: exampleRef('AliasOne'),
             later: { value: 'later-example' },
           },
@@ -381,6 +381,7 @@ const linkedResponsePage = () => {
         SchemaOnly: response('Schema source', { schema }),
       },
       examples: {
+        MalformedAlias: exampleRef('Bad%ZZ'),
         AliasOne: exampleRef('AliasTwo'),
         AliasTwo: exampleRef('Value'),
         Value: { value: 'media-linked' },
@@ -407,6 +408,13 @@ test('Lantern linked response examples: media and example aliases retain precede
   assert.match(example, /media-linked/)
   assert.doesNotMatch(example, /schema-fallback|later-example/)
   assert.match(responseExample(html, 226) ?? '', /schema-fallback/)
+})
+
+test('Lantern linked response examples: a malformed alias leaves the next named example available', () => {
+  const html = linkedResponsePage('MalformedAlias')
+  const example = responseExample(html, 202) ?? ''
+  assert.match(example, /media-linked/)
+  assert.doesNotMatch(example, /schema-fallback|later-example/)
 })
 
 test('Lantern linked response examples: cycles, missing targets and external refs do not block fallback', (t) => {

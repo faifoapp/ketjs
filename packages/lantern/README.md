@@ -221,9 +221,9 @@ are available. For the selected response media type, Lantern uses its inline
 `example` or the first named example with a `value` before checking the
 schema's `example` or first `examples` entry. It follows local `$ref` chains
 through responses, media types, and named examples without fetching external
-references or following cycles indefinitely. Lantern does not generate response
-examples. The request and response bodies use Porto Faifo Mono Medium, with
-syntax colors for JSON.
+targets or looping on cycles. It skips undecodable named-example references.
+Lantern does not generate response examples. The request and response bodies
+use Porto Faifo Mono Medium, with syntax colors for JSON.
 
 - **Sign in** in the top bar (and on each console) opens a dialog with one
   field per credential the document declares: bearer token, basic credentials

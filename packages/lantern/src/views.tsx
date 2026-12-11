@@ -910,7 +910,12 @@ const localObjectChain = (document: JsonObject, value: unknown): JsonObject | nu
   while (object && typeof object['$ref'] === 'string') {
     if (seen.has(object)) return null
     seen.add(object)
-    object = localObject(document, object)
+    try {
+      object = localObject(document, object)
+    } catch (error) {
+      if (error instanceof URIError) return null
+      throw error
+    }
   }
   return object
 }
