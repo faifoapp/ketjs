@@ -32,7 +32,6 @@ import {
   Text,
   TextArea,
   TextField,
-  TreeGrid,
   WorkspacePage,
 } from 'faifo-design'
 import type { NavigationItemData, Tone } from 'faifo-design'
@@ -67,7 +66,14 @@ import {
   schemeTakesValue,
   tryParameters,
 } from './request.ts'
-import { exampleOf, MAX_SCHEMA_ROWS, type SchemaRow, schemaRows, typeLabel } from './schema.ts'
+import {
+  exampleOf,
+  MAX_SCHEMA_ROWS,
+  type SchemaRow,
+  schemaRows,
+  schemaTreeRows,
+  typeLabel,
+} from './schema.ts'
 
 export type SpecRoute = { operation: string | null; group: string | null; q: string | null }
 
@@ -1029,17 +1035,38 @@ export const SchemaView = (props: {
               />,
             ]
           : []),
-        <TreeGrid
+        <DataTable
           label={t('spec.schema.label', { name: props.label })}
-          primaryLabel={t('spec.schema.field')}
-          rows={rows.map((row) => ({ row, level: row.level, hasChildren: row.hasChildren, expanded: true }))}
-          id={(row) => row.id}
-          primary={(row) => <Code value={row.name} />}
+          gutter="compact"
+          rows={schemaTreeRows(rows)}
+          id={({ row }) => row.id}
           columns={[
+            {
+              key: 'field',
+              label: t('spec.schema.field'),
+              cell: ({ row, branch, parent }) =>
+                branch ? (
+                  <span style="display: inline-flex; align-items: baseline; gap: var(--faifo-space-1)">
+                    <span
+                      aria-hidden="true"
+                      data-spec-schema-branch
+                      style="font-family: var(--faifo-font-mono); white-space: pre"
+                    >
+                      {branch}
+                    </span>
+                    <Code value={row.name} />
+                    {parent !== undefined && (
+                      <Text visuallyHidden>{t('spec.schema.parent', { name: parent })}</Text>
+                    )}
+                  </span>
+                ) : (
+                  <Code value={row.name} />
+                ),
+            },
             {
               key: 'type',
               label: t('spec.schema.type'),
-              cell: (row) => (
+              cell: ({ row }) => (
                 <Inline
                   gap="tight"
                   wrap
@@ -1063,7 +1090,7 @@ export const SchemaView = (props: {
             {
               key: 'details',
               label: t('spec.schema.details'),
-              cell: (row) => {
+              cell: ({ row }) => {
                 const note = rowNote(row, t)
                 return (
                   <Stack

@@ -208,6 +208,33 @@ export const schemaRows = (
   return { rows, truncated }
 }
 
+/** Decorates the visible, depth-first rows without changing traversal or relying on field paths. */
+export const schemaTreeRows = (rows: readonly SchemaRow[]) => {
+  const laterSibling = new Set<number>()
+  const lineage: number[] = []
+  const paths = rows.map((row, index) => {
+    const sibling = lineage[row.level - 1]
+    if (sibling !== undefined) laterSibling.add(sibling)
+    lineage.length = row.level - 1
+    const ancestors = [...lineage]
+    lineage.push(index)
+    return ancestors
+  })
+  const nested = paths.some((ancestors) => ancestors.length > 0)
+  return rows.map((row, index) => {
+    const ancestors = paths[index] ?? []
+    const parent = ancestors.at(-1)
+    return {
+      row,
+      parent: parent === undefined ? undefined : rows[parent]?.name,
+      branch: nested
+        ? ancestors.map((ancestor) => (laterSibling.has(ancestor) ? '│   ' : '    ')).join('') +
+          (laterSibling.has(index) ? '├──' : '└──')
+        : '',
+    }
+  })
+}
+
 const FORMAT_EXAMPLES: Record<string, string> = {
   date: '2026-01-31',
   'date-time': '2026-01-31T09:30:00Z',

@@ -141,6 +141,9 @@ both packages in one project, since both provide the `ketspec` command.
 
 ## What it shows
 
+The reference is centered in the main column, up to 1400 px wide. At narrow
+widths, wide tables scroll within their own region rather than widening the page.
+
 - **Navigation.** Operations are grouped by their first tag, or by the first
   path segment when a document has no tags. Search matches method, path,
   operation id, summary and capability.
@@ -148,9 +151,10 @@ both packages in one project, since both provide the `ketspec` command.
   extensions; `x-ket-capability` (a key, or `{ key, action }`) reads as a
   Permission fact such as `crm.pipeline · assign`, and `x-ket-idempotent` as the
   idempotency fact, while other `x-` extensions are listed as they are; parameters
-  by location; request and response schemas as a tree grid with types, formats,
-  constraints, enums and `oneOf`/`anyOf` variants. Recursive schemas stop at the
-  repeated reference instead of expanding forever.
+  by location; request and response schema tables with types, formats,
+  constraints, enums and `oneOf`/`anyOf` variants. Nested schemas use directory
+  branches in the Field column. Flat schemas and headers remain plain tables.
+  Recursive schemas stop at the repeated reference instead of expanding forever.
 - **Authentication.** The overview lists the declared schemes and, when there is
   more than one, says whether any one of them is accepted. An operation shows its
   `security` alternatives joined by "or" (`staffBearer or staffCookie or

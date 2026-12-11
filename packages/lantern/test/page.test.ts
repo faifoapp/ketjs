@@ -95,7 +95,7 @@ test('ketspec page: an operation renders its request, responses and a console th
     renderSpecPage({ document, assets, url: '/docs/api?operation=createOrder' }),
     renderSpecPage({ document, assets, url: '/docs/api?operation=createOrder' }),
   )
-  assert.match(html, /data-ui="tree-grid"|data-ui="schema"/)
+  assert.match(html, /<table[^>]*aria-label="Body schema"/)
   assert.match(html, /422/)
   // Credentials are entered once in the Sign in dialog; the console field only shows them.
   assert.match(
@@ -160,8 +160,55 @@ test('ketspec page: form-encoded requests keep their schema and console without 
     properties: { note: { type: 'string', example: 'hello' } },
   })
   assert.doesNotMatch(html, /Example request body/)
-  assert.match(html, /data-ui="tree-grid"/)
+  assert.match(html, /<table[^>]*aria-label="Body schema"/)
   assert.match(html, /name="body"/)
+})
+
+test('Lantern page: only nested schema tables draw branches in the Field column', () => {
+  const fixture = JSON.parse(
+    readFileSync(new URL('./fixtures/schema-tree.openapi.json', import.meta.url), 'utf8'),
+  )
+  const html = renderSpecPage({
+    document: fixture,
+    assets,
+    url: '/docs/api?operation=createProject',
+    locale: 'en',
+  })
+  const tables = [...html.matchAll(/<table\b[^>]*>[\s\S]*?<\/table>/g)].map(([table]) => table)
+  const request = tables.find((table) => table.includes('aria-label="Body schema"'))
+  const response = tables.find((table) => table.includes('aria-label="201 schema"'))
+  const headers = tables.find((table) => table.includes('>Headers</caption>'))
+  assert.ok(request && response && headers)
+
+  const fields = [...request.matchAll(/<td\b[^>]*data-col="field"[^>]*>([\s\S]*?)<\/td>/g)]
+  assert.deepEqual(
+    fields.map(([, cell]) => [
+      cell.match(/<code[^>]*>([^<]*)<\/code>/)?.[1],
+      cell.match(/<span aria-hidden="true" data-spec-schema-branch[^>]*>([^<]*)<\/span>/)?.[1],
+    ]),
+    [
+      ['project', '├──'],
+      ['owner', '│   ├──'],
+      ['email', '│   │   └──'],
+      ['milestones', '│   └──'],
+      ['[item]', '│       └──'],
+      ['title', '│           ├──'],
+      ['dueDate', '│           └──'],
+      ['archived', '├──'],
+      ['settings', '└──'],
+      ['visibility', '    └──'],
+    ],
+  )
+  assert.match(request, /data-visually-hidden="true">Nested under milestones\./)
+  assert.doesNotMatch(request.replaceAll(/<td\b[^>]*data-col="field"[^>]*>[\s\S]*?<\/td>/g, ''), /[├└│]/)
+  assert.match(request, />Type<\/th>/)
+  assert.match(request, />Details<\/th>/)
+  assert.match(request, />required</)
+  assert.match(request, />nullable</)
+  assert.match(request, />format: email</)
+  assert.match(response, />status<\/code>/)
+  assert.match(headers, />Location<\/code>/)
+  assert.doesNotMatch(response + headers, /[├└│]|data-spec-schema-branch|role="treegrid"/)
 })
 
 test('ketspec page: alternative schemes read as "any one" on the overview and "or" on an operation', () => {
@@ -228,12 +275,12 @@ test('ketspec page: the theme can be forced, and JSON for a script element is es
   assert.equal(scriptJson({ a: '</script>\u2028&' }), '{"a":"\\u003c/script\\u003e\\u2028\\u0026"}')
 })
 
-test('ketspec page: the package stylesheet only frames the document, with tokens', () => {
+test('ketspec page: the package stylesheet frames the document and caps the reading width', () => {
   const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8')
   assert.match(css, /@layer faifo\.app/)
   assert.match(css, /background: var\(--faifo-page-bg\)/)
-  assert.match(css, /max-inline-size: var\(--faifo-reading-width\)/)
-  assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgb\(|\d+px/i)
+  assert.match(css, /\[data-spec-region="main"\] \{\s*max-inline-size: 1400px;\s*margin-inline: auto;/)
+  assert.doesNotMatch(css.replace('1400px', ''), /#[0-9a-f]{3,8}\b|rgb\(|\d+px/i)
   for (const name of ['logo-light.svg', 'logo-dark.svg', 'mark.svg']) {
     const svg = readFileSync(new URL(`../src/assets/${name}`, import.meta.url), 'utf8')
     assert.match(svg, /<svg[^>]+xmlns="http:\/\/www.w3.org\/2000\/svg"/)

@@ -22,10 +22,10 @@
     display: contents;
   }
 
-  /* A reference reads as a document: its content stops at the reading width and is
+  /* A reference reads as a document: its content stops at Lantern's reading width and is
      centred in the main column, while the location bar keeps the full column. */
   [data-ketspec] [data-spec-region="main"] {
-    max-inline-size: var(--faifo-reading-width);
+    max-inline-size: 1400px;
     margin-inline: auto;
   }
 

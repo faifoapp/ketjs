@@ -1,0 +1,74 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Project Registry",
+    "version": "1.0.0",
+    "description": "A synthetic reference for nested and flat schema tables."
+  },
+  "servers": [{ "url": "/api", "description": "Local example" }],
+  "paths": {
+    "/projects": {
+      "post": {
+        "operationId": "createProject",
+        "summary": "Create a project",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/ProjectRequest" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Project created",
+            "headers": {
+              "Location": { "description": "URL of the created project", "schema": { "type": "string" } }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "id": { "type": "string" }, "status": { "type": "string" } }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ProjectRequest": {
+        "type": "object",
+        "required": ["project"],
+        "properties": {
+          "project": {
+            "type": "object",
+            "description": "Project information and scheduled milestones.",
+            "properties": {
+              "owner": {
+                "type": "object",
+                "properties": { "email": { "type": ["string", "null"], "format": "email" } }
+              },
+              "milestones": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "title": { "type": "string", "minLength": 1 },
+                    "dueDate": { "type": "string", "format": "date" }
+                  }
+                }
+              }
+            }
+          },
+          "archived": { "type": "boolean", "default": false },
+          "settings": {
+            "type": "object",
+            "properties": { "visibility": { "type": "string", "enum": ["private", "public"] } }
+          }
+        }
+      }
+    }
+  }
+}
