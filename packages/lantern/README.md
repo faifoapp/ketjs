@@ -191,7 +191,37 @@ the page's origin (CORS) for anything but same-origin hosting.
 
 The [provenance record](PROVENANCE.md) identifies the reviewed source and the import boundary.
 
-## Prepare a prerelease with npm provenance
+## Publish a prerelease from master
+
+In `faifoapp/ketjs`, open **Actions → Publish Lantern prerelease → Run workflow**,
+select `master`, and enter the exact prerelease `version` in the
+[Lantern manifest](package.json) on that branch. The
+[manual workflow](../../.github/workflows/lantern-publish.yml) must already be on
+the default branch and on `master`. It will not run its jobs from another branch,
+a tag, or a fork.
+
+Leave **publish** unchecked for the default dry-run. It runs Lantern's standalone
+checks, smoke-tests the exact packed tarball, and reports whether that version
+already exists on npm. It uses no publishing environment or secret, signs nothing,
+and makes no registry writes. A dry-run can succeed for an already published
+version, but an opted-in publish refuses it before signing or sending a publish
+request. Do not try to repair or move a dist-tag by republishing. Prepare a new
+Lantern prerelease version if new package contents need to ship.
+
+Only an authorized maintainer should opt in by checking **publish**. The publish
+job is serialized, checks the tarball against the build's SHA-512 integrity, and
+signs npm provenance for the exact dispatch commit on GitHub-hosted Actions. Its
+only npm credential is `NPM_PUBLISH_TOKEN` from the Actions environment `npm`,
+passed to npm as `NODE_AUTH_TOKEN` only for publication to the public registry.
+It uploads that same tarball with the signed bundle and verifies the registry's
+version, integrity, signed provenance, and `next` tag afterward. The manifest
+cannot override `next`. Verification retries only read requests while cached
+registry metadata catches up. It checks that `latest` stayed unchanged and does
+not create Git tags, change coordinated version files, or publish framework
+packages. If verification still fails, inspect the exact version and its
+provenance on npm before taking any further action. Do not publish it again.
+
+## Prepare a prerelease artifact with npm provenance
 
 The [Lantern release candidate workflow](../../.github/workflows/lantern-provenance.yml)
 runs on pushes to matching `fix/lantern-*` branches. Once the workflow is on the
