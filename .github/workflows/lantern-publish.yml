@@ -73,7 +73,7 @@ jobs:
     if: github.repository == 'faifoapp/ketjs' && github.ref == 'refs/heads/master' && inputs.publish == true
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     environment: npm
     concurrency:
       group: npm-publish-lantern

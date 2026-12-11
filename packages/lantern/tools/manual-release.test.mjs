@@ -6,6 +6,7 @@ import {
   checkManifest,
   checkPublished,
   checkStatement,
+  readPublishedBundle,
 } from './manual-release.mjs'
 
 const name = '@faifoapp/lantern'
@@ -90,6 +91,11 @@ test('an existing version is reportable in a dry-run but rejected before an opte
   assert.throws(() => checkAvailability({ name }, version, true), /incomplete/)
 })
 
+test('the source and packed manifests cannot override the fixed next tag', () => {
+  checkManifest({ ...manifest, tag: 'next' }, version)
+  assert.throws(() => checkManifest({ ...manifest, tag: 'latest' }, version), /must not override npm next/)
+})
+
 test('post-publish verification requires the checked version, integrity, next, unchanged latest and npm provenance', () => {
   const metadata = packument(published)
   assert.equal(checkPublished(metadata, version, integrity, '1.0.0').href, published.dist.attestations.url)
@@ -104,6 +110,61 @@ test('post-publish verification requires the checked version, integrity, next, u
   assert.throws(() => checkPublished(packument(altered), version, integrity, '1.0.0'))
   delete altered.dist.attestations
   assert.throws(() => checkPublished(packument(altered), version, integrity, '1.0.0'))
+})
+
+test('post-publish reads retry stale package metadata and a delayed provenance bundle', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const bundle = { dsseEnvelope: { payload: 'signed-fixture' } }
+  const responses = [
+    packument(),
+    packument(published),
+    { attestations: [] },
+    packument(published),
+    { attestations: [{ predicateType, bundle }] },
+  ]
+  const reads = []
+  const delays = []
+  const observed = await readPublishedBundle(version, integrity, '1.0.0', {
+    read: async (url) => {
+      reads.push(url.href)
+      return responses.shift()
+    },
+    wait: async (delay) => delays.push(delay),
+  })
+  const packageUrl = `https://registry.npmjs.org/${encodeURIComponent(name)}`
+  const attestationUrl = published.dist.attestations.url
+  assert.deepEqual(reads, [packageUrl, packageUrl, attestationUrl, packageUrl, attestationUrl])
+  assert.deepEqual(delays, [5_000, 10_000])
+  assert.equal(observed, bundle)
+})
+
+test('a persistent next mismatch fails after a bounded verification window', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const metadata = packument(published)
+  metadata['dist-tags'].next = '1.9.0-rc.1'
+  const reads = []
+  const delays = []
+  await assert.rejects(
+    readPublishedBundle(version, integrity, '1.0.0', {
+      read: async (url) => {
+        reads.push(url.href)
+        return metadata
+      },
+      wait: async (delay) => delays.push(delay),
+    }),
+    (error) => {
+      assert.match(error.message, /after 7 read attempts/)
+      assert.equal(error.cause.actual, '1.9.0-rc.1')
+      assert.equal(error.cause.expected, version)
+      return true
+    },
+  )
+  assert.equal(reads.length, 7)
+  assert.ok(reads.every((url) => url === `https://registry.npmjs.org/${encodeURIComponent(name)}`))
+  assert.equal(
+    delays.reduce((total, delay) => total + delay, 0),
+    315_000,
+  )
 })
 
 test('provenance claims must identify this workflow run, exact commit and checked tarball', () => {

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
 const name = '@faifoapp/lantern'
@@ -12,6 +13,7 @@ const source = `https://github.com/${repo}`
 const ref = 'refs/heads/master'
 const workflow = '.github/workflows/lantern-publish.yml'
 const registry = 'https://registry.npmjs.org/'
+const packumentUrl = new URL(encodeURIComponent(name), registry)
 const provenanceType = 'https://slsa.dev/provenance/v1'
 const root = fileURLToPath(new URL('../', import.meta.url))
 
@@ -27,6 +29,8 @@ export function checkManifest(manifest, version) {
   assert.equal(manifest.version, version, 'dispatch version must match the Lantern manifest')
   assert.ok(!manifest.private, 'Lantern must be public')
   assert.equal(manifest.repository?.url, `git+${source}.git`)
+  // npm can prefer the manifest's top-level tag over the CLI's --tag next.
+  assert.ok(manifest.tag === undefined || manifest.tag === 'next', 'manifest tag must not override npm next')
   assert.deepEqual(manifest.publishConfig, { access: 'public', provenance: true, registry })
 }
 
@@ -89,12 +93,33 @@ export function checkStatement(bundle, subject, env) {
 async function getJson(url) {
   // Only unauthenticated, non-redirecting reads of the public registry are made by this helper.
   const response = await fetch(url, {
+    method: 'GET',
     cache: 'no-store',
     redirect: 'error',
     signal: AbortSignal.timeout(20_000),
   })
   assert.ok(response.ok, `npm registry read failed with HTTP ${response.status}`)
   return response.json()
+}
+
+export async function readPublishedBundle(version, integrity, latest, { read = getJson, wait = sleep } = {}) {
+  // Allow just over five minutes for cached registry metadata to catch up.
+  const delays = [0, 5_000, 10_000, 20_000, 40_000, 80_000, 160_000]
+  for (const [attempt, delay] of delays.entries()) {
+    if (delay) await wait(delay)
+    try {
+      const url = checkPublished(await read(packumentUrl), version, integrity, latest)
+      const { attestations } = await read(url)
+      const provenance = attestations.find(({ predicateType }) => predicateType === provenanceType)
+      assert.ok(provenance?.bundle, 'no npm provenance bundle found')
+      return provenance.bundle
+    } catch (cause) {
+      if (attempt === delays.length - 1) {
+        throw new Error(`npm metadata was not verified after ${delays.length} read attempts`, { cause })
+      }
+      console.warn(`npm metadata not verified on read ${attempt + 1}; retrying without publishing again.`)
+    }
+  }
 }
 
 async function main(env, [command, npmRoot]) {
@@ -121,7 +146,7 @@ async function main(env, [command, npmRoot]) {
     const publish = command === 'preflight'
     assert.equal(env.LANTERN_PUBLISH, String(publish), 'command does not match the dispatch mode')
     if (publish) assert.equal(integrity, env.LANTERN_INTEGRITY, 'tarball differs from the checked build')
-    const packument = await getJson(new URL(encodeURIComponent(name), registry))
+    const packument = await getJson(packumentUrl)
     const { exists, latest } = checkAvailability(packument, version, publish)
     if (publish) appendFileSync(env.GITHUB_OUTPUT, `latest=${JSON.stringify(latest)}\n`)
     else {
@@ -156,12 +181,8 @@ async function main(env, [command, npmRoot]) {
     return
   }
 
-  const packument = await getJson(new URL(encodeURIComponent(name), registry))
-  const url = checkPublished(packument, version, integrity, JSON.parse(env.LANTERN_LATEST_BEFORE))
-  const { attestations } = await getJson(url)
-  const provenance = attestations.find(({ predicateType }) => predicateType === provenanceType)
-  assert.ok(provenance?.bundle, 'no npm provenance bundle found')
-  await verifyBundle(provenance.bundle)
+  const bundle = await readPublishedBundle(version, integrity, JSON.parse(env.LANTERN_LATEST_BEFORE))
+  await verifyBundle(bundle)
   console.log(
     `Verified ${name}@${version} on next with ${integrity} and signed provenance for ${env.GITHUB_SHA}.`,
   )

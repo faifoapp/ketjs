@@ -214,10 +214,12 @@ signs npm provenance for the exact dispatch commit on GitHub-hosted Actions. Its
 only npm credential is `NPM_PUBLISH_TOKEN` from the Actions environment `npm`,
 passed to npm as `NODE_AUTH_TOKEN` only for publication to the public registry.
 It uploads that same tarball with the signed bundle and verifies the registry's
-version, integrity, signed provenance, and `next` tag afterward. It checks that
-`latest` stayed unchanged and does not create Git tags, change coordinated version
-files, or publish framework packages. If a post-publish check fails, inspect the
-exact version and its provenance on npm before taking any further action.
+version, integrity, signed provenance, and `next` tag afterward. The manifest
+cannot override `next`. Verification retries only read requests while cached
+registry metadata catches up. It checks that `latest` stayed unchanged and does
+not create Git tags, change coordinated version files, or publish framework
+packages. If verification still fails, inspect the exact version and its
+provenance on npm before taking any further action. Do not publish it again.
 
 ## Prepare a prerelease artifact with npm provenance
 
