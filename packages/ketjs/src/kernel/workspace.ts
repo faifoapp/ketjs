@@ -12,6 +12,8 @@
 
 import { compose } from './compose.ts'
 import { Diagnostics } from './errors.ts'
+import { checkServiceRpc } from './service-rpc.ts'
+import type { ServiceRpcSpec } from './service-rpc.ts'
 import { schemaFromManifest, scopeSignature } from '../data/migrate.ts'
 import type { Column, Index, Schema } from '../data/migrate.ts'
 import type { MigrationArtifactLocation } from '../data/migration-artifacts.ts'
@@ -117,6 +119,8 @@ export type DeploymentSpec = {
   }
   /** How the deployment runs: pages, routes, assets, datastore. Absent means it is never served. */
   serve?: ServeSpec
+  /** @experimental Explicitly enable service-to-service unary RPC for this deployment. */
+  serviceRpc?: ServiceRpcSpec
   /** Same deployment and manifest, a separate production process role. */
   worker?: WorkerSpec
   /** What this deployment's navigation means, over and above what its modules contain. */
@@ -247,6 +251,7 @@ export function composeWorkspace(deployments: DeploymentSpec[]): Workspace {
       })
       continue
     }
+    checkServiceRpc(deployment.serviceRpc, manifests[deployment.name]!, deployment.name, diag)
     const configured = deployment.worker?.queues ?? {}
     for (const [job, meta] of Object.entries(manifests[deployment.name]!.jobs)) {
       if (configured[meta.queue]) continue

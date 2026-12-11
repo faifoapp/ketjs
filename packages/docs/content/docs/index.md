@@ -61,6 +61,7 @@ Follow a request through its context, server functions and HTTP boundary. Valida
 4. [Form validation](/docs/form-validation/)
 5. [Transactional form actions](/docs/form-actions/)
 6. [HTTP contracts and OpenAPI](/docs/openapi/)
+7. [Service RPC (Experiment)](/docs/service-rpc/)
 
 </section>
 

@@ -1,21 +1,14 @@
 /**
  * The browser runtime. It owns everything the views may not touch: the
- * address, focus, the network and the try-it drafts. Three regions render
- * from one store: the topbar, the navigation and the main page. Links and
- * the search form stay native, so every view also works as a plain page.
+ * address, focus, the network and the try-it drafts. Reference links and
+ * the search form remain native when the runtime is unavailable.
  */
-import {
-  domHost,
-  effect,
-  type HostNode,
-  type Mounted,
-  mount,
-  renderToStaticString,
-  signal,
-} from '@faifoapp/ketjs-view'
+import { domHost, effect, type HostNode, type Mounted, mount, signal } from '@faifoapp/ketjs-view'
 import { attachClientModalInteractions } from 'faifo-design'
-import { specTranslator } from './messages.ts'
+import { languageHref, LOCALE_QUERY, matchTheme, readAppearance, THEME_QUERY } from './appearance.ts'
+import { matchSpecLocale, specTranslator } from './messages.ts'
 import { findOperation, readSpec, type SpecModel, type SpecOperation } from './model.ts'
+import { jsonTokens } from './payload.ts'
 import {
   type BuiltRequest,
   buildRequest,
@@ -30,25 +23,29 @@ import {
   emptyRoute,
   fieldId,
   GENERATE_SUFFIX,
+  isDarkTheme,
+  operationTriggerId,
+  ReferenceBar,
   routeFrom,
   routeSearch,
   SIGN_IN_CANCEL_ID,
   SIGN_IN_FORM_ID,
   SIGN_IN_ID,
   SIGN_OUT_ID,
+  type SourceFeedback,
   SpecDialogs,
   type SpecBrand,
   SpecMain,
-  SpecNavigation,
   type SpecRoute,
   type SpecState,
-  SpecTopbar,
-  type SpecViewProps,
   TRY_CANCEL_ID,
+  TRY_ENABLE_ID,
+  TRY_EXIT_ID,
   TRY_FORM_ID,
   TRY_RESET_ID,
   TRY_SIGN_IN_ID,
   type TryState,
+  typedSchemes,
 } from './views.tsx'
 
 export type MountSpecOptions = {
@@ -82,13 +79,43 @@ const isSecretField = (name: string) => name.startsWith('auth.')
 
 export const mountSpec = (options: MountSpecOptions): SpecController => {
   const { root } = options
-  const t = specTranslator(options.locale ?? root.closest('[lang]')?.getAttribute('lang'))
+  const appearanceDefaults = {
+    locale: options.locale ?? root.dataset.specBaseLocale ?? root.closest('[lang]')?.getAttribute('lang'),
+    theme: matchTheme(root.dataset.specBaseTheme ?? root.dataset.theme),
+  }
+  const appearance = signal(readAppearance(new URLSearchParams(location.search), appearanceDefaults))
+  const currentUrl = signal(location.href)
+  const darkMedia = window.matchMedia('(prefers-color-scheme: dark)')
+  const systemDark = signal(darkMedia.matches)
+  const onSystemTheme = (event: MediaQueryListEvent) => systemDark.set(event.matches)
+  const translator = () => specTranslator(appearance().locale)
+  const applyAppearance = () => {
+    currentUrl.set(location.href)
+    const next = readAppearance(new URLSearchParams(location.search), appearanceDefaults)
+    document.documentElement.lang = next.locale
+    for (const element of [root, document.documentElement]) {
+      if (next.theme === 'system') delete element.dataset.theme
+      else element.dataset.theme = next.theme
+    }
+    document
+      .querySelector('meta[name="color-scheme"]')
+      ?.setAttribute('content', next.theme === 'system' ? 'light dark' : next.theme)
+    appearance.set(next)
+  }
+  applyAppearance()
   const fetcher = options.fetch ?? globalThis.fetch.bind(globalThis)
   const timeoutSeconds = options.timeoutSeconds ?? 30
   const basePath = location.pathname
 
   const state = signal<SpecState>({ kind: 'loading' })
+  const source = signal<{ address: string; feedback: SourceFeedback | null }>({
+    address: options.document === undefined ? (options.specUrl ?? '') : '',
+    feedback: null,
+  })
+  let sourceRequest: AbortController | null = null
+  let replacedSource = false
   const route = signal<SpecRoute>(routeFrom(location.search))
+  const tryOperation = signal<string | null>(null)
   /** Settled try-it states by operation id. Drafts live outside the store so typing never re-renders. */
   const tries = signal<ReadonlyMap<string, TryState>>(new Map())
   const drafts = new Map<string, Record<string, string>>()
@@ -129,14 +156,16 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
 
   const href = (target: SpecRoute) => `${basePath}${routeSearch(target, location.search)}`
 
-  const props = (): SpecViewProps => ({
+  const props = () => ({
     state: state(),
     route: route(),
-    t,
+    t: translator(),
     href,
     brand: options.brand,
     tryState,
     timeoutSeconds,
+    interactive: true,
+    tryOperation: tryOperation(),
   })
 
   const region = (name: string): HTMLElement => {
@@ -153,34 +182,31 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
   const host = domHost(document)
   // The DOM host's nodes are the document's own elements.
   const node = (element: HTMLElement) => element as unknown as HostNode
-  // The topbar goes through the HTML parser rather than the view runtime: its search dialog keeps
-  // the modal layer in a <template>, whose children only the parser places in `template.content`,
-  // and the design-system runtime moves those nodes. So it re-renders whole, and only when the
-  // description settles, never on navigation; its events are delegated to the root.
-  const topbar = region('topbar')
   let detachInteractions: (() => void) | null = null
   const attachOnce = () => {
-    if (detachInteractions || !options.attachInteractions) return
-    detachInteractions = options.attachInteractions(root)
+    if (!detachInteractions && options.attachInteractions)
+      detachInteractions = options.attachInteractions(root)
   }
-  const signedIn = () => Object.values(credentials()).some((value) => value !== '')
-  const stopTopbar = effect(() => {
-    const current = state()
-    topbar.innerHTML = renderToStaticString(
-      SpecTopbar({ state: current, t, href, query: route.peek().q, signedIn: signedIn() }),
-    )
-    // A re-rendered topbar has new search controls; the runtime must bind to them, not the replaced ones.
-    if (current.kind === 'loading') return
-    detachInteractions?.()
-    detachInteractions = null
-    attachOnce()
-  })
   const dialogRegion = region('dialog')
   const mounted: Mounted[] = [
-    mount(host, node(region('navigation')), () => SpecNavigation(props())),
+    mount(host, node(region('topbar')), () => {
+      const current = model()
+      const url = new URL(currentUrl())
+      return ReferenceBar({
+        brand: options.brand,
+        t: translator(),
+        theme: appearance().theme,
+        systemDark: systemDark(),
+        languageHref: (locale) => languageHref(basePath, url, locale),
+        interactive: true,
+        canSignIn: current !== null && typedSchemes(current).length > 0,
+        signedIn: Object.values(credentials()).some((value) => value !== ''),
+        ...source(),
+      })
+    }),
     mount(host, node(mainRegion), () => SpecMain(props())),
     mount(host, node(dialogRegion), () =>
-      SpecDialogs({ signInOpen: signInOpen(), model: model(), t, credentials: credentials() }),
+      SpecDialogs({ signInOpen: signInOpen(), model: model(), t: translator(), credentials: credentials() }),
     ),
   ]
 
@@ -190,6 +216,7 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
   }
 
   const syncTitle = () => {
+    const t = translator()
     const current = model()
     const operation = currentOperation()
     const name = current?.title ?? t('spec.brand')
@@ -198,14 +225,40 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
       : `${name} · ${t('spec.brand')}`
   }
 
+  const applyRoute = (target: SpecRoute) => {
+    const active = tryOperation.peek()
+    const current = model()
+    if (active && (!current || findOperation(current, target.operation)?.id !== active)) {
+      if (inflight?.operation === active) {
+        inflight.reason = 'cancel'
+        inflight.controller.abort()
+      }
+      tryOperation.set(null)
+    }
+    route.set(target)
+    currentUrl.set(location.href)
+    syncTitle()
+  }
+
+  const focusLater = (id: string | null, scroll: 'nearest' | 'top' | 'none') => {
+    requestAnimationFrame(() => {
+      if (!root.isConnected) return
+      const element = (id ? document.getElementById(id) : null) ?? mainRegion
+      if (!root.contains(element)) return
+      if (scroll === 'top') window.scrollTo({ top: 0 })
+      else if (scroll === 'nearest') element.scrollIntoView({ block: 'nearest' })
+      element.focus({ preventScroll: true })
+    })
+  }
+
   const navigate = (target: SpecRoute, mode: 'push' | 'replace' = 'push') => {
     const url = href(target)
     if (mode === 'push') history.pushState(null, '', url)
     else history.replaceState(null, '', url)
-    route.set(target)
-    syncTitle()
-    window.scrollTo({ top: 0 })
-    mainRegion.focus({ preventScroll: true })
+    const current = model()
+    const id = current ? findOperation(current, target.operation)?.id : null
+    applyRoute(target)
+    focusLater(id ? operationTriggerId(id) : null, id ? 'nearest' : 'top')
   }
 
   // -------------------------------------------------------------------------
@@ -216,9 +269,70 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
     syncTitle()
     // Hosts and tests can wait on this instead of guessing when the page is usable.
     root.dataset['specState'] = next.kind
+    if (next.kind !== 'loading') attachOnce()
+  }
+
+  const explore = async (input: string) => {
+    const address = input.trim()
+    sourceRequest?.abort()
+    sourceRequest = null
+    let url: URL
+    try {
+      if (!address || address.length > 2048) throw new TypeError('Missing or oversized URL')
+      url = new URL(address, document.baseURI)
+      if (!/^https?:$/.test(url.protocol) || url.username || url.password)
+        throw new TypeError('Unsupported URL')
+    } catch {
+      source.set({ address, feedback: 'sourceAddress' })
+      return
+    }
+    const controller = new AbortController()
+    sourceRequest = controller
+    source.set({ address, feedback: 'sourceLoading' })
+    try {
+      const response = await fetcher(url.href, {
+        headers: { Accept: 'application/json' },
+        signal: controller.signal,
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        cache: 'no-store',
+      })
+      if (!response.ok) throw new TypeError('OpenAPI request failed')
+      const result = readSpec(await response.json())
+      if (sourceRequest !== controller) return
+      if (!result.ok) throw new TypeError('Not an OpenAPI document')
+      const base = response.url || url.href
+      const declared = result.model.servers.length ? result.model.servers : [{ url: '/', description: null }]
+      const servers = declared.map((option) => {
+        try {
+          return { ...option, url: new URL(option.url, base).href }
+        } catch {
+          return option
+        }
+      })
+
+      // A new document may reuse operation IDs or scheme names. Never carry its predecessor's state over.
+      replacedSource = true
+      const previous = inflight
+      inflight = null
+      previous?.controller.abort()
+      closeSignIn()
+      tryOperation.set(null)
+      drafts.clear()
+      tries.set(new Map())
+      credentials.set({})
+      navigate(emptyRoute, 'replace')
+      settle({ kind: 'ready', result: { ok: true, model: { ...result.model, servers } } })
+      source.set({ address, feedback: 'sourceLoaded' })
+    } catch {
+      if (sourceRequest === controller) source.set({ address, feedback: 'sourceFailed' })
+    } finally {
+      if (sourceRequest === controller) sourceRequest = null
+    }
   }
 
   const load = async () => {
+    if (replacedSource) return
     if (options.document !== undefined) {
       settle({ kind: 'ready', result: readSpec(options.document) })
       return
@@ -230,11 +344,13 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
     }
     try {
       const response = await fetcher(options.specUrl, { headers: { Accept: 'application/json' } })
+      if (replacedSource) return
       if (!response.ok) {
         settle({ kind: 'failed', failure: { reason: 'fetch', status: response.status } })
         return
       }
       const text = await response.text()
+      if (replacedSource) return
       let parsed: unknown
       try {
         parsed = JSON.parse(text)
@@ -244,7 +360,7 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
       }
       settle({ kind: 'ready', result: readSpec(parsed) })
     } catch {
-      settle({ kind: 'failed', failure: { reason: 'network' } })
+      if (!replacedSource) settle({ kind: 'failed', failure: { reason: 'network' } })
     }
   }
 
@@ -254,6 +370,32 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
   const tryForm = (): HTMLFormElement | null => {
     const element = document.getElementById(TRY_FORM_ID)
     return element instanceof HTMLFormElement && root.contains(element) ? element : null
+  }
+
+  const syncPayload = (editor: HTMLTextAreaElement, paint: boolean) => {
+    const overlay = editor.parentElement?.querySelector<HTMLElement>('[data-spec-payload-overlay]')
+    if (!overlay) return
+    if (paint) {
+      const fragment = document.createDocumentFragment()
+      for (const { text, kind } of jsonTokens(editor.value)) {
+        if (!kind) fragment.append(text)
+        else {
+          const span = document.createElement('span')
+          span.dataset['specPayloadToken'] = kind
+          span.textContent = text
+          fragment.append(span)
+        }
+      }
+      fragment.append('\n')
+      overlay.replaceChildren(fragment)
+      editor.dataset['specPayloadReady'] = 'true'
+    }
+    overlay.scrollTop = editor.scrollTop
+    overlay.scrollLeft = editor.scrollLeft
+  }
+
+  const onScroll = (event: Event) => {
+    if (event.target instanceof HTMLTextAreaElement) syncPayload(event.target, false)
   }
 
   /** Copies what the reader typed into the drafts. Credentials are shown read-only; Sign in owns them. */
@@ -330,7 +472,14 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
   /** Writes into a control the reader may already have edited, where a re-rendered attribute would not show. */
   const setControl = (operation: SpecOperation, name: string, value: string) => {
     const control = document.getElementById(fieldId(operation, name))
-    if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) control.value = value
+    if (
+      control instanceof HTMLInputElement ||
+      control instanceof HTMLTextAreaElement ||
+      control instanceof HTMLSelectElement
+    ) {
+      control.value = value
+      if (control instanceof HTMLTextAreaElement) syncPayload(control, true)
+    }
   }
 
   const focusFirstProblem = (operation: SpecOperation, problems: Readonly<Record<string, string>>) => {
@@ -374,6 +523,7 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
         signal: controller.signal,
       })
       const text = await response.text()
+      if (inflight !== call) return
       setTry(operation, {
         phase: 'done',
         response: readResponse({
@@ -385,6 +535,7 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
         }),
       })
     } catch {
+      if (inflight !== call) return
       setTry(operation, {
         phase:
           call.reason === 'timeout'
@@ -428,6 +579,17 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
     return url.origin === location.origin && url.pathname === basePath ? url : null
   }
 
+  const changeAppearance = (key: typeof LOCALE_QUERY | typeof THEME_QUERY, value: string) => {
+    const operation = currentOperation()
+    const form = tryForm()
+    if (operation && form) collect(operation, form)
+    const url = new URL(location.href)
+    url.searchParams.set(key, value)
+    history.replaceState(history.state, '', url)
+    applyAppearance()
+    syncTitle()
+  }
+
   const onClick = (event: MouseEvent) => {
     if (event.defaultPrevented || event.button !== 0) return
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -435,6 +597,13 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
     if (!target) return
     if (target.closest('#spec-retry')) {
       void load()
+      return
+    }
+    if (target.closest('#spec-theme')) {
+      changeAppearance(
+        THEME_QUERY,
+        isDarkTheme(appearance.peek().theme, systemDark.peek()) ? 'light' : 'dark',
+      )
       return
     }
     const signIn = target.closest(`#${SIGN_IN_ID}, #${TRY_SIGN_IN_ID}`)
@@ -451,6 +620,16 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
       return
     }
     const operation = currentOperation()
+    if (operation && target.closest(`#${TRY_ENABLE_ID}`)) {
+      tryOperation.set(operation.id)
+      focusLater(TRY_FORM_ID, 'nearest')
+      return
+    }
+    if (operation && target.closest(`#${TRY_EXIT_ID}`) && inflight?.operation !== operation.id) {
+      tryOperation.set(null)
+      focusLater(TRY_ENABLE_ID, 'nearest')
+      return
+    }
     if (operation && target.closest(`#${TRY_CANCEL_ID}`)) {
       if (inflight?.operation === operation.id) {
         inflight.reason = 'cancel'
@@ -483,20 +662,42 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
     const anchor = target.closest('a[href]')
     if (!(anchor instanceof HTMLAnchorElement)) return
     const url = sameDocumentLink(anchor)
-    // Let the browser scroll and focus the console fragment. It is not an operation change.
+    const languagePicker = anchor.closest('[data-spec-language-picker]')
+    if (languagePicker && url) {
+      const locale = matchSpecLocale(url.searchParams.get(LOCALE_QUERY))
+      if (!locale) return
+      event.preventDefault()
+      const menu = anchor.closest('details')
+      if (menu) menu.open = false
+      changeAppearance(LOCALE_QUERY, locale)
+      root.querySelector<HTMLElement>('[data-spec-language-picker] summary')?.focus({ preventScroll: true })
+      return
+    }
     if (!url || (url.search === location.search && url.hash)) return
     event.preventDefault()
+    if (anchor.hasAttribute('data-spec-operation-toggle')) {
+      history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`)
+      applyRoute(routeFrom(url.search))
+      focusLater(anchor.id, 'nearest')
+      return
+    }
     navigate(routeFrom(url.search))
   }
 
   const onSubmit = (event: SubmitEvent) => {
     const element = event.target
     if (!(element instanceof HTMLFormElement)) return
-    if (element.matches('[data-ui="global-search"]')) {
+    if (element.matches('[data-spec-openapi-form]')) {
       event.preventDefault()
-      const query = String(new FormData(element).get('q') ?? '').trim()
-      element.closest('dialog')?.close()
-      navigate({ ...emptyRoute, q: query || null })
+      void explore(String(new FormData(element).get('source') ?? ''))
+      return
+    }
+    if (element.matches('[data-spec-search]')) {
+      event.preventDefault()
+      const data = new FormData(element)
+      const query = String(data.get('q') ?? '').trim()
+      const group = String(data.get('group') ?? '').trim()
+      navigate({ ...emptyRoute, q: query || null, group: group || null })
       return
     }
     if (element.id === SIGN_IN_FORM_ID) {
@@ -507,10 +708,13 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
     if (element.id !== TRY_FORM_ID) return
     event.preventDefault()
     const operation = currentOperation()
-    if (operation && element.dataset['specTry'] === operation.id) submit(operation, element)
+    if (operation && tryOperation.peek() === operation.id && element.dataset['specTry'] === operation.id)
+      submit(operation, element)
   }
 
   const onInput = (event: Event) => {
+    const target = event.target
+    if (target instanceof HTMLTextAreaElement) syncPayload(target, true)
     const element = tryForm()
     const operation = currentOperation()
     if (!element || !operation || !(event.target instanceof Node) || !element.contains(event.target)) return
@@ -519,8 +723,11 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
   }
 
   const onPopState = () => {
-    route.set(routeFrom(location.search))
-    syncTitle()
+    const before = currentOperation()
+    applyAppearance()
+    applyRoute(routeFrom(location.search))
+    const active = currentOperation() ?? before
+    focusLater(active ? operationTriggerId(active.id) : null, 'none')
   }
 
   const onOnline = () => {
@@ -533,14 +740,26 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
   root.addEventListener('submit', onSubmit)
   root.addEventListener('input', onInput)
   root.addEventListener('change', onInput)
+  root.addEventListener('scroll', onScroll, true)
   window.addEventListener('popstate', onPopState)
   window.addEventListener('online', onOnline)
+  darkMedia.addEventListener('change', onSystemTheme)
 
-  // Each opened operation gets its curl preview once; later edits refresh it after a pause.
+  // Only an enabled console needs a preview. Preparing it never sends a request.
   const stopPreview = effect(() => {
     const operation = currentOperation()
-    if (operation && !tries.peek().get(operation.id)?.preview)
-      queueMicrotask(() => setTry(operation, { preview: previewOf(operation) }))
+    if (operation && tryOperation() === operation.id)
+      queueMicrotask(() => {
+        if (tryOperation.peek() === operation.id) setTry(operation, { preview: previewOf(operation) })
+      })
+  })
+  const stopPayload = effect(() => {
+    tries()
+    if (!tryOperation()) return
+    queueMicrotask(() => {
+      const editor = tryForm()?.querySelector<HTMLTextAreaElement>('[data-spec-payload-json]')
+      if (editor) syncPayload(editor, true)
+    })
   })
 
   void load()
@@ -548,18 +767,24 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
   return {
     navigate,
     dispose: () => {
+      const pendingSource = sourceRequest
+      sourceRequest = null
+      pendingSource?.abort()
+      replacedSource = true
       inflight?.controller.abort()
       if (previewTimer) clearTimeout(previewTimer)
       root.removeEventListener('click', onClick)
       root.removeEventListener('submit', onSubmit)
       root.removeEventListener('input', onInput)
       root.removeEventListener('change', onInput)
+      root.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('popstate', onPopState)
       window.removeEventListener('online', onOnline)
+      darkMedia.removeEventListener('change', onSystemTheme)
       detachDialog?.()
       detachInteractions?.()
       stopPreview()
-      stopTopbar()
+      stopPayload()
       for (const entry of mounted) entry.dispose()
       credentials.set({})
     },

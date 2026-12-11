@@ -62,6 +62,7 @@ export function createContext(o: {
   manifest: Manifest
   fnKey: string
   dryRun?: boolean
+  readOnly?: boolean
   /** IANA timezone a `datetime` written without an offset is read in. Defaults to UTC. */
   timezone?: string
   actor?: string | null
@@ -149,7 +150,17 @@ export function createContext(o: {
     })
   }
 
+  const requireWritable = (action: string): void => {
+    if (o.readOnly)
+      throw new KetError({
+        code: 'E_EFFECT_NOT_DECLARED',
+        module: operation.by,
+        message: `"${fnKey}" attempted to ${action} in a read-only call`,
+      })
+  }
+
   const need = (effect: 'read' | 'write' | 'enqueue', target: string): void => {
+    if (effect !== 'read') requireWritable(`${effect} ${target}`)
     if (effects.has(`${effect}:${target}`)) return
     throw new KetError({
       code: 'E_EFFECT_NOT_DECLARED',
@@ -882,6 +893,7 @@ export function createContext(o: {
       return value
     },
     notify: async (channel: string, payload: string): Promise<void> => {
+      requireWritable('publish a notification')
       checkNotification(channel, payload)
       if (dryRun) return
       const hub = notificationHub(root)
@@ -897,11 +909,15 @@ export function createContext(o: {
     },
     streams: {
       // A dry run says what would happen; it does not tell anyone it happened.
-      open: async (topic: string) =>
-        dryRun ? discardingWriter(topic) : (await streamsOf(adapter)).open(topic),
+      open: async (topic: string) => {
+        requireWritable('open a stream writer')
+        return dryRun ? discardingWriter(topic) : (await streamsOf(adapter)).open(topic)
+      },
     },
-    sequence: (name: string, options = {}) =>
-      nextSequenceNumber(adapter, name, { ...options, scope, dryRun }),
+    sequence: async (name: string, options = {}) => {
+      requireWritable('advance a sequence')
+      return nextSequenceNumber(adapter, name, { ...options, scope, dryRun })
+    },
     table: (model: string) => table(manifest, model),
     change: (model: string, params: Row, base: Row | null = null): Changeset =>
       changeset(manifest, model, params, base, { timezone }),

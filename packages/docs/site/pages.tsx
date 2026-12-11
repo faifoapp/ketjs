@@ -49,7 +49,7 @@ const Footer = () => (
   </footer>
 )
 
-function FeatureVisual({ kind }: { kind: string }) {
+function featureVisual(kind: string) {
   if (kind === 'islands')
     return (
       <div class="feature-visual islands-visual" aria-hidden="true">
@@ -57,45 +57,42 @@ function FeatureVisual({ kind }: { kind: string }) {
           <span />
           <span />
           <span class="interactive">
-            interactive island <b>+ 1</b>
+            Filter tasks <b>⌄</b>
           </span>
           <span />
         </div>
-        <span class="visual-caption">HTML everywhere. JS where it matters.</span>
+        <span class="visual-caption">Server-rendered page with an interactive filter</span>
       </div>
     )
-  if (kind === 'modules')
+  if (kind === 'database')
     return (
       <div class="feature-visual module-visual" aria-hidden="true">
-        <span>catalog</span>
-        <span class="join-symbol">+</span>
-        <span>inventory</span>
-        <span class="join-symbol">+</span>
-        <span class="selected-module">your module</span>
+        <span>SQLite</span>
+        <span class="join-symbol">or</span>
+        <span>PostgreSQL</span>
       </div>
     )
-  if (kind === 'manifest')
+  if (kind === 'api')
     return (
       <div class="feature-visual manifest-visual" aria-hidden="true">
         <span class="manifest-core">
           <BrandMark />
-          manifest
+          HTTP routes
         </span>
         <div>
-          <span>schema</span>
-          <span>routes</span>
-          <span>permissions</span>
-          <span>jobs</span>
+          <span>JSON</span>
+          <span>OpenAPI</span>
+          <span>WebSockets</span>
         </div>
       </div>
     )
-  if (kind === 'effects')
+  if (kind === 'forms')
     return (
       <div class="feature-visual code-visual" aria-hidden="true">
         <pre>
           <code>
-            <span class="code-key">effects</span>
-            {": [\n  'read:catalog.Product',\n  'write:inventory.Stock'\n]"}
+            POST /tasks{'\n'}
+            <span class="code-key">↳ Enter a task title</span>
           </code>
         </pre>
       </div>
@@ -103,23 +100,24 @@ function FeatureVisual({ kind }: { kind: string }) {
   if (kind === 'jobs')
     return (
       <div class="feature-visual jobs-visual" aria-hidden="true">
-        <span>transaction</span>
+        <span>Save</span>
         <span>→</span>
-        <span>queue</span>
+        <span>Queue</span>
         <span>→</span>
-        <span class="done-job">worker ✓</span>
+        <span class="done-job">Run</span>
       </div>
     )
-  return (
-    <div class="feature-visual agents-visual" aria-hidden="true">
-      <code>agent.call('inventory.reserve')</code>
-      <div>
-        <span>permissions ✓</span>
-        <span>effects ✓</span>
-        <span>idempotency ✓</span>
+  if (kind === 'static')
+    return (
+      <div class="feature-visual module-visual" aria-hidden="true">
+        <span>HTML</span>
+        <span class="join-symbol">+</span>
+        <span>CSS</span>
+        <span class="join-symbol">+</span>
+        <span>JavaScript</span>
       </div>
-    </div>
-  )
+    )
+  return null
 }
 
 function Home({ page, content }: { page: ContentPage; content: ContentPage[] }) {
@@ -163,23 +161,15 @@ function Home({ page, content }: { page: ContentPage; content: ContentPage[] }) 
           <p class="metadata">APIs may change before 1.0.</p>
         </div>
         <div class="hero-foundation">
-          <span>One deployment</span>
-          <span>One checked manifest</span>
-          <span>One application</span>
+          <span>APIs and data</span>
+          <span>Web interfaces</span>
+          <span>Background jobs</span>
         </div>
       </section>
       <section class="marketing-section">
         <div class="section-intro">
-          <p class="eyebrow">THE PIECES, ALREADY CONNECTED</p>
-          <h2>
-            More application.
-            <br />
-            Less assembly.
-          </h2>
-          <p>
-            Spend less time connecting schemas, permissions, routes and workers. Each module declares the
-            contracts they share.
-          </p>
+          <p class="eyebrow">WHAT YOU CAN BUILD</p>
+          <h2>From database to browser.</h2>
         </div>
         <div class="feature-grid">
           {data.features.map((feature) => (
@@ -187,42 +177,40 @@ function Home({ page, content }: { page: ContentPage; content: ContentPage[] }) 
               title={feature.title}
               summary={feature.description}
               href={feature.href}
-              media={<FeatureVisual kind={feature.visual} />}
+              media={featureVisual(feature.visual)}
             />
           ))}
         </div>
       </section>
       <section class="architecture-section marketing-section">
         <div class="section-intro">
-          <p class="eyebrow">DECLARE IT ONCE</p>
-          <h2>
-            Your modules.
-            <br />A complete application.
-          </h2>
-          <p>A deployment selects the modules. ketjs checks their contracts and composes the runtime.</p>
+          <p class="eyebrow">FRONTEND AND BACKEND TOGETHER</p>
+          <h2>From a task form to a saved record.</h2>
+          <p>
+            A user submits a task from the browser. The server checks permissions, validates the form, and
+            saves the task. The page shows the updated list or tells the user which fields to fix.
+          </p>
+          <a class="back-link" href="/learn/capstone/">
+            Explore the task app project →
+          </a>
         </div>
         <div
           class="architecture-map"
           role="img"
-          aria-label="Modules compose into one manifest, which defines models, functions, routes, jobs, and agent capabilities"
+          aria-label="The browser submits a task form. ketjs checks permissions and validates input, then returns field errors or saves the task and shows the updated list."
         >
           <div class="map-inputs">
-            <span>catalog</span>
-            <span>inventory</span>
-            <span>your module</span>
+            <span>Submit a task form</span>
           </div>
           <div class="map-connector" />
           <div class="map-core">
             <BrandMark />
-            <strong>Checked manifest</strong>
+            <strong>Check permissions and validate</strong>
           </div>
           <div class="map-connector" />
           <div class="map-outputs">
-            <span>Models</span>
-            <span>Functions</span>
-            <span>Routes</span>
-            <span>Jobs</span>
-            <span>Agents</span>
+            <span>Show field errors</span>
+            <span>Save task and update list</span>
           </div>
         </div>
       </section>
@@ -259,12 +247,8 @@ function Home({ page, content }: { page: ContentPage; content: ContentPage[] }) 
       <section class="marketing-section starter-section">
         <div class="section-intro">
           <p class="eyebrow">START WITH SOMETHING REAL</p>
-          <h2>
-            Small beginnings.
-            <br />
-            Room to compose.
-          </h2>
-          <p>A fullstack application or a static site. Both start with the public ketjs contracts.</p>
+          <h2>Run an example locally.</h2>
+          <p>Start with a SQLite-backed notes app or a static site with interactive islands.</p>
         </div>
         <div class="starter-grid">
           {content
@@ -282,8 +266,8 @@ function Home({ page, content }: { page: ContentPage; content: ContentPage[] }) 
       </section>
       <section class="closing-section">
         <p class="eyebrow">BUILD YOUR NEXT APPLICATION</p>
-        <h2>Make the pieces work together.</h2>
-        <p>Start with SQLite. Ship the modules you need. Keep the boundaries explicit.</p>
+        <h2>Start your first ketjs app.</h2>
+        <p>Scaffold a project with SQLite, then add the pages, APIs, and jobs your app needs.</p>
         <LinkButton
           href="/docs/quick-start/"
           label="Build with ketjs"

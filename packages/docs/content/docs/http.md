@@ -8,6 +8,9 @@ order: 3
 ketjs provides a Node HTTP runtime around the composed application. The framework mounts function,
 asset, island, and agent endpoints; modules and the app may add routes through declared factories.
 
+[Service RPC (Experiment)](/docs/service-rpc/) is a separate, opt-in service-to-service surface.
+It does not use browser sessions or change the generic function endpoint.
+
 ## Module-owned routes
 
 Declare reusable routes on the module that owns them:

@@ -13,7 +13,11 @@
 
 import { withoutVersion } from './assets.ts'
 import { translator } from '../kernel/i18n.ts'
-import { KetError } from '../kernel/errors.ts'
+import { Diagnostics, KetError } from '../kernel/errors.ts'
+import { checkServiceRpc, serviceRpcLimits } from '../kernel/service-rpc.ts'
+import { createServiceRpcHttp } from './service-rpc-http.ts'
+import { startServiceRpc } from './service-rpc.ts'
+import type { ServiceRpcDispatcher } from './service-rpc.ts'
 import { createTheme } from '../theme/render.ts'
 import { checkLayerOrder, LAYER_ORDER } from '../theme/tokens.ts'
 import { agentDescriptor } from '../agent/capabilities.ts'
@@ -453,6 +457,8 @@ export type BootedDeployment = {
   /** Per-tenant access, and the only form that works in both modes. */
   tenants: Tenants
   config: RuntimeConfig
+  /** @experimental The authenticated Service RPC dispatch seam, only when opted in. */
+  serviceRpc?: ServiceRpcDispatcher
   /** Writers for the same store served by the authorized stream endpoint. */
   streams: Streams
   /**
@@ -502,6 +508,12 @@ export async function bootDeploymentFromSpec(
   // `logSink` is the deployment's operational sink. Different things, and the
   // older name is public API, so the new one is the one that gets qualified.
   const { config, modules, manifest, log: logSink, logger } = await bootRuntimeFromSpec(spec, o, composed)
+  const rpcDiagnostics = new Diagnostics()
+  const rpcBindings = checkServiceRpc(spec.serviceRpc, manifest, spec.name, rpcDiagnostics)
+  if (!rpcDiagnostics.ok) {
+    await logSink.close?.()
+    rpcDiagnostics.throwIfAny()
+  }
   // Off: one global scope. No request, session or development header carries a company.
   const byCompany = scopesByCompany(manifest)
   const baseStorage = await (serve.openStorage ?? storageFromConfig)(config)
@@ -936,6 +948,22 @@ export async function bootDeploymentFromSpec(
       actor: traceOf(actor, config.secret),
       company: scope.company,
     })
+
+  const serviceRpc =
+    spec.serviceRpc && rpcBindings
+      ? startServiceRpc({
+          deployment: spec.name,
+          spec: spec.serviceRpc,
+          bindings: rpcBindings,
+          tenants,
+          fleet: Boolean(serve.tenants),
+          byCompany,
+          queueNotify: config.queueNotify,
+          timezone: config.defaultTimezone,
+          callLog,
+          logger,
+        })
+      : null
 
   const ctx: ServeContext = {
     resolveSectionData: (layout, siteId, url, req) => resolveSectionData(layout, siteId, url, req),
@@ -1653,6 +1681,9 @@ export async function bootDeploymentFromSpec(
   }
   const server = await createHttpServer(serverOptions, {
     development: config.developmentIdentity,
+    ...(serviceRpc && spec.serviceRpc
+      ? { serviceRpcHttp: createServiceRpcHttp(serviceRpc.dispatcher, serviceRpcLimits(spec.serviceRpc)) }
+      : {}),
     ...(pages?.previewResolve ? { previewPath } : {}),
   })
 
@@ -1718,7 +1749,7 @@ export async function bootDeploymentFromSpec(
   }
 
   const close = async () => {
-    await server.close()
+    await Promise.all([serviceRpc?.close(), server.close()])
     if (adapter) await adapter.close()
     await tenants.close()
     // Last, and after everything that might still have something to say. A buffered
@@ -1733,6 +1764,7 @@ export async function bootDeploymentFromSpec(
     adapter,
     tenants,
     config,
+    ...(serviceRpc ? { serviceRpc: serviceRpc.dispatcher } : {}),
     streams: server.streams,
     logger,
     port,

@@ -1,3 +1,4 @@
+import { referenceMessage, type SpecLocale } from './messages.ts'
 import { type JsonObject, resolvePointer } from './model.ts'
 
 /** One row of a schema tree. `level` starts at 1 for the top-level properties. */
@@ -70,16 +71,18 @@ const variants = (
 
 const literal = (value: unknown): string => (typeof value === 'string' ? `"${value}"` : JSON.stringify(value))
 
-/** A short type label: `string`, `array<object>`, `Order`, `string | null`, `one of`. */
-export const typeLabel = (document: JsonObject, raw: unknown): string => {
+const labelType = (document: JsonObject, raw: unknown, trail: readonly string[], depth: number): string => {
   if (raw === true || raw === undefined) return 'any'
   if (raw === false) return 'never'
   if (!isObject(raw)) return 'any'
-  const { schema, refs, unresolved } = resolve(document, raw, [])
-  if (unresolved === 'external' && typeof schema['$ref'] === 'string') return refName(schema['$ref'])
+  const { schema, refs, unresolved } = resolve(document, raw, trail)
+  if (unresolved && typeof schema['$ref'] === 'string') return refName(schema['$ref'])
   const own = types(schema).filter((type) => type !== 'null')
   const named = refs.length > 0 ? refName(refs[refs.length - 1] as string) : null
-  if (own.length === 1 && own[0] === 'array') return `array<${typeLabel(document, schema['items'])}>`
+  if (own.length === 1 && own[0] === 'array')
+    return depth < MAX_SCHEMA_DEPTH
+      ? `array<${labelType(document, schema['items'], [...trail, ...refs], depth + 1)}>`
+      : 'array'
   if (named && (own.length === 0 || own[0] === 'object')) return named
   if (own.length > 0) return own.join(' | ')
   const composed = variants(schema)
@@ -89,11 +92,19 @@ export const typeLabel = (document: JsonObject, raw: unknown): string => {
   return 'any'
 }
 
-const constraints = (schema: JsonObject): string[] => {
+/** A short type label: `string`, `array<object>`, `Order`, `string | null`, `one of`. */
+export const typeLabel = (document: JsonObject, raw: unknown): string => labelType(document, raw, [], 0)
+
+const constraints = (schema: JsonObject, locale: SpecLocale): string[] => {
   const out: string[] = []
-  if (typeof schema['format'] === 'string') out.push(`format: ${schema['format']}`)
-  if (Array.isArray(schema['enum'])) out.push(`enum: ${schema['enum'].map(literal).join(', ')}`)
-  if (schema['const'] !== undefined) out.push(`const: ${literal(schema['const'])}`)
+  if (typeof schema['format'] === 'string')
+    out.push(referenceMessage(locale, 'spec.reference.constraintFormat', schema['format']))
+  if (Array.isArray(schema['enum']))
+    out.push(
+      referenceMessage(locale, 'spec.reference.constraintEnum', schema['enum'].map(literal).join(', ')),
+    )
+  if (schema['const'] !== undefined)
+    out.push(referenceMessage(locale, 'spec.reference.constraintConst', literal(schema['const'])))
   const range = (low: string, high: string, unit: string) => {
     const min = schema[low]
     const max = schema[high]
@@ -101,17 +112,31 @@ const constraints = (schema: JsonObject): string[] => {
     else if (typeof min === 'number') out.push(`${unit} ≥ ${min}`)
     else if (typeof max === 'number') out.push(`${unit} ≤ ${max}`)
   }
-  range('minLength', 'maxLength', 'length')
-  range('minItems', 'maxItems', 'items')
-  range('minimum', 'maximum', 'value')
-  if (typeof schema['exclusiveMinimum'] === 'number') out.push(`value > ${schema['exclusiveMinimum']}`)
-  if (typeof schema['exclusiveMaximum'] === 'number') out.push(`value < ${schema['exclusiveMaximum']}`)
-  if (typeof schema['multipleOf'] === 'number') out.push(`multiple of ${schema['multipleOf']}`)
-  if (typeof schema['pattern'] === 'string') out.push(`pattern: ${schema['pattern']}`)
-  if (schema['uniqueItems'] === true) out.push('unique items')
-  if (schema['additionalProperties'] === false) out.push('no other properties')
-  if (schema['default'] !== undefined) out.push(`default: ${literal(schema['default'])}`)
+  const value = referenceMessage(locale, 'spec.reference.constraintValue')
+  range('minLength', 'maxLength', referenceMessage(locale, 'spec.reference.constraintLength'))
+  range('minItems', 'maxItems', referenceMessage(locale, 'spec.reference.constraintItems'))
+  range('minimum', 'maximum', value)
+  if (typeof schema['exclusiveMinimum'] === 'number') out.push(`${value} > ${schema['exclusiveMinimum']}`)
+  if (typeof schema['exclusiveMaximum'] === 'number') out.push(`${value} < ${schema['exclusiveMaximum']}`)
+  if (typeof schema['multipleOf'] === 'number')
+    out.push(referenceMessage(locale, 'spec.reference.constraintMultiple', String(schema['multipleOf'])))
+  if (typeof schema['pattern'] === 'string')
+    out.push(referenceMessage(locale, 'spec.reference.constraintPattern', schema['pattern']))
+  if (schema['uniqueItems'] === true) out.push(referenceMessage(locale, 'spec.reference.constraintUnique'))
+  if (schema['additionalProperties'] === false)
+    out.push(referenceMessage(locale, 'spec.reference.constraintAdditional'))
+  if (schema['default'] !== undefined)
+    out.push(referenceMessage(locale, 'spec.reference.constraintDefault', literal(schema['default'])))
   return out
+}
+
+type RowLabels = { item: string; value: string; additional: string; variant: (index: number) => string }
+
+const defaultLabels: RowLabels = {
+  item: '[item]',
+  value: '(value)',
+  additional: '[other properties]',
+  variant: (index) => `variant ${index}`,
 }
 
 /**
@@ -122,12 +147,14 @@ const constraints = (schema: JsonObject): string[] => {
 export const schemaRows = (
   document: JsonObject,
   root: JsonObject | null,
-  labels: { item: string; value: string; additional: string; variant: (index: number) => string } = {
-    item: '[item]',
-    value: '(value)',
-    additional: '[other properties]',
-    variant: (index) => `variant ${index}`,
-  },
+  labels: RowLabels = defaultLabels,
+): { rows: SchemaRow[]; truncated: boolean } => schemaRowsForView(document, root, 'en', labels)
+
+export const schemaRowsForView = (
+  document: JsonObject,
+  root: JsonObject | null,
+  locale: SpecLocale,
+  labels: RowLabels = defaultLabels,
 ): { rows: SchemaRow[]; truncated: boolean } => {
   const rows: SchemaRow[] = []
   let truncated = false
@@ -139,6 +166,7 @@ export const schemaRows = (
     level: number,
     required: boolean,
     trail: readonly string[],
+    atCompositionLimit = false,
   ): void => {
     if (rows.length >= MAX_SCHEMA_ROWS) {
       truncated = true
@@ -152,15 +180,15 @@ export const schemaRows = (
       name,
       level,
       hasChildren: false,
-      type: typeLabel(document, source),
+      type: labelType(document, source, trail, 0),
       required,
       nullable: types(schema).includes('null') || schema['nullable'] === true,
       deprecated: schema['deprecated'] === true,
       readOnly: schema['readOnly'] === true,
       writeOnly: schema['writeOnly'] === true,
-      constraints: unresolved ? [] : constraints(schema),
+      constraints: unresolved ? [] : constraints(schema, locale),
       description: typeof schema['description'] === 'string' ? schema['description'] : null,
-      unresolved: unresolved ?? (level > MAX_SCHEMA_DEPTH ? 'depth' : null),
+      unresolved: unresolved ?? (atCompositionLimit || level > MAX_SCHEMA_DEPTH ? 'depth' : null),
     }
     rows.push(row)
     if (row.unresolved) return
@@ -169,7 +197,13 @@ export const schemaRows = (
     row.hasChildren = rows.length > before
   }
 
-  const children = (schema: JsonObject, id: string, level: number, trail: readonly string[]): void => {
+  const children = (
+    schema: JsonObject,
+    id: string,
+    level: number,
+    trail: readonly string[],
+    compositionDepth = 0,
+  ): void => {
     const properties = isObject(schema['properties']) ? schema['properties'] : null
     const requiredList = Array.isArray(schema['required']) ? schema['required'] : []
     if (properties)
@@ -191,9 +225,17 @@ export const schemaRows = (
     if (composed)
       composed.items.forEach((variant, index) => {
         // allOf merges into the parent; its members read best as plain property lists.
-        if (composed.keyword === 'allOf') children(resolve(document, variant, trail).schema, id, level, trail)
-        else
-          visit(variant, labels.variant(index + 1), `${id}/${composed.keyword}/${index}`, level, false, trail)
+        const partId = `${id}/${composed.keyword}/${index}`
+        if (composed.keyword === 'allOf') {
+          const part = resolve(document, variant, trail)
+          if (!part.unresolved) {
+            if (compositionDepth >= MAX_SCHEMA_DEPTH)
+              visit(variant, labels.variant(index + 1), partId, level, false, trail, true)
+            else children(part.schema, id, level, [...trail, ...part.refs], compositionDepth + 1)
+            return
+          }
+        }
+        visit(variant, labels.variant(index + 1), partId, level, false, trail)
       })
   }
 
@@ -206,6 +248,19 @@ export const schemaRows = (
   else if (rootTypes.includes('array')) visit(root, labels.value, '#', 1, true, [])
   else children(resolved.schema, '#', 1, resolved.refs)
   return { rows, truncated }
+}
+
+const declaredExample = (schema: JsonObject): unknown => {
+  if (schema['example'] !== undefined) return schema['example']
+  if (Array.isArray(schema['examples'])) return schema['examples'][0]
+  return undefined
+}
+
+/** A response sample must be explicitly declared, not synthesized from constraints or types. */
+export const schemaExample = (document: JsonObject, raw: JsonObject | null): unknown => {
+  if (raw === null) return undefined
+  const { schema, unresolved } = resolve(document, raw, [])
+  return unresolved ? undefined : declaredExample(schema)
 }
 
 const FORMAT_EXAMPLES: Record<string, string> = {
@@ -237,8 +292,8 @@ export const exampleOf = (
   const { schema, refs, unresolved } = resolve(document, raw, trail)
   if (unresolved) return null
   const nextTrail = [...trail, ...refs]
-  if (schema['example'] !== undefined) return schema['example']
-  if (Array.isArray(schema['examples']) && schema['examples'].length > 0) return schema['examples'][0]
+  const explicit = declaredExample(schema)
+  if (explicit !== undefined) return explicit
   if (schema['default'] !== undefined) return schema['default']
   if (schema['const'] !== undefined) return schema['const']
   if (Array.isArray(schema['enum']) && schema['enum'].length > 0) return schema['enum'][0]
