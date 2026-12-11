@@ -251,6 +251,8 @@ test('Lantern page: only nested schema tables draw branches in the Field column'
 test('Lantern public API: the schema view does not require private message keys from a host', () => {
   assert.equal('schemaTreeRows' in lantern, false)
   assert.equal('referenceMessage' in lantern, false)
+  assert.equal('schemaExample' in lantern, false)
+  assert.equal('schemaRowsForView' in lantern, false)
   assert.equal('spec.schema.parent' in lantern.SPEC_MESSAGES.en, false)
   const catalog = lantern.SPEC_MESSAGES.en
   const t: lantern.Translate = Object.assign(
@@ -263,6 +265,107 @@ test('Lantern public API: the schema view does not require private message keys 
   const schema = { properties: { sample: { properties: { child: { type: 'string' } } } } }
   const html = renderToStaticString(lantern.SchemaView({ document, schema, t, label: 'Sample' }))
   assert.match(html, /Nested under sample\./)
+})
+
+const referenceRegressions = () =>
+  JSON.parse(readFileSync(new URL('./fixtures/reference-regressions.openapi.json', import.meta.url), 'utf8'))
+
+const operationRegressions = () => {
+  const fixture = referenceRegressions()
+  delete fixture.components.schemas.RecursiveList
+  return fixture
+}
+
+test('Lantern regressions: recursive array components do not block the overview or an unrelated operation', () => {
+  const document = referenceRegressions()
+  const schema = document.components.schemas.RecursiveList
+  assert.equal(lantern.typeLabel(document, schema), 'array<array<RecursiveList>>')
+  for (const url of ['/docs', '/docs?operation=orders-details']) {
+    const html = renderSpecPage({ document, assets, url })
+    assert.match(html, /List order details/)
+    const table = html.match(/<table[^>]+aria-label="RecursiveList schema"[^>]*>.*?<\/table>/s)?.[0]
+    assert.ok(table)
+    assert.equal(table.match(/<tbody>.*?<\/tbody>/s)?.[0].match(/<tr\b/g)?.length, 3)
+    assert.match(table, /Refers back to an enclosing type/)
+  }
+  let nested: object = { type: 'string' }
+  for (let depth = 0; depth < 200; depth++) nested = { type: 'array', items: nested }
+  assert.equal(lantern.typeLabel(document, nested).match(/array</g)?.length, lantern.MAX_SCHEMA_DEPTH)
+
+  const composed = { allOf: [{ $ref: '#/components/schemas/Composed' }] }
+  const cycle = { components: { schemas: { Composed: composed } } }
+  assert.deepEqual(
+    lantern.schemaRows(cycle, composed).rows.map((row) => row.unresolved),
+    ['circular'],
+  )
+})
+
+test('Lantern regressions: operation triggers and their controlled panels never share DOM IDs', () => {
+  const html = renderSpecPage({ document: operationRegressions(), assets, url: '/docs?operation=orders' })
+  const triggers = [
+    ...html.matchAll(/<a id="([^"\n]+)" data-spec-operation-toggle[^>]+aria-controls="([^"]+)"/g),
+  ]
+  assert.equal(triggers.length, 2)
+  const ids = triggers.flatMap(([, trigger, panel]) => [trigger, panel])
+  assert.equal(new Set(ids).size, 4)
+  for (const [, , panel] of triggers)
+    assert.ok(html.includes(`<div id="${panel}" data-spec-operation-details`))
+})
+
+test('Lantern regressions: response examples fall back to explicit schema examples only', () => {
+  const html = renderSpecPage({ document: operationRegressions(), assets, url: '/docs?operation=orders' })
+  const responseExample = (status: number) =>
+    html.match(new RegExp(`<pre[^>]*aria-label="${status} Example"[^>]*>(.*?)</pre>`, 's'))?.[1]
+  assert.match(responseExample(200) ?? '', /schema-only/)
+  assert.match(responseExample(201) ?? '', />null</)
+  const chosen = responseExample(202) ?? ''
+  assert.match(chosen, /media-wins/)
+  assert.doesNotMatch(chosen, /schema-loses/)
+  assert.equal(responseExample(203), undefined)
+})
+
+test('Lantern regressions: schema and parameter constraints are translated in the reference and console', () => {
+  const result = lantern.readSpec(operationRegressions())
+  assert.ok(result.ok)
+  for (const [locale, length, multiple] of [
+    ['ja', '長さ', '5 の倍数'],
+    ['zh-CN', '长度', '5 的倍数'],
+    ['es', 'longitud', 'múltiplo de 5'],
+  ] as const) {
+    const html = renderToStaticString(
+      SpecMain({
+        state: { kind: 'ready', result },
+        route: { ...lantern.emptyRoute, operation: 'orders' },
+        t: lantern.specTranslator(locale),
+        href: lantern.routeSearch,
+        brand: { href: '?', image: '', darkImage: '' },
+        tryState: (operation) => ({
+          values: lantern.initialValues(result.model, operation, () => ''),
+          problems: {},
+          phase: 'idle',
+          response: null,
+          preview: null,
+        }),
+        timeoutSeconds: 30,
+        interactive: true,
+        tryOperation: 'orders',
+      }),
+    )
+    const table =
+      [...html.matchAll(/<table\b[^>]*>.*?<\/table>/gs)].find(([table]) =>
+        table.includes('data-row="query:code"'),
+      )?.[0] ?? ''
+    const console = html.match(/<form id="spec-try"[^>]*>.*?<\/form>/s)?.[0] ?? ''
+    const hint = new RegExp(`${length} ≥ 1[^<]*\\^Order\\$`)
+    assert.match(table, hint, locale)
+    assert.match(console, hint, locale)
+    assert.match(html, new RegExp(multiple), locale)
+    assert.match(html, /HostState/)
+    assert.match(html, /Host parameter description/)
+    assert.doesNotMatch(html, /length ≥ 1|multiple of 5/)
+  }
+  const raw = { type: 'string', minLength: 1, pattern: '^Order$' }
+  assert.deepEqual(lantern.schemaRows({}, raw).rows[0]?.constraints, ['length ≥ 1', 'pattern: ^Order$'])
 })
 
 test('Lantern page: group and search filters keep the layout and host query values', () => {

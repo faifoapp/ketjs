@@ -73,7 +73,14 @@ import {
   schemeTakesValue,
   tryParameters,
 } from './request.ts'
-import { exampleOf, MAX_SCHEMA_ROWS, type SchemaRow, schemaRows, typeLabel } from './schema.ts'
+import {
+  exampleOf,
+  MAX_SCHEMA_ROWS,
+  type SchemaRow,
+  schemaExample,
+  schemaRowsForView,
+  typeLabel,
+} from './schema.ts'
 
 export type SpecRoute = { operation: string | null; group: string | null; q: string | null }
 
@@ -790,6 +797,7 @@ const OperationRow = (
 ) => {
   const { operation, open, t } = props
   const id = operationTriggerId(operation.id)
+  const panelId = `spec-details-operation-${encodeURIComponent(operation.id)}`
   const target = { operation: open ? null : operation.id, group: props.groupId, q: props.query }
   return (
     <div data-spec-operation={METHOD_TONE[operation.method]}>
@@ -798,7 +806,7 @@ const OperationRow = (
         data-spec-operation-toggle
         href={`${props.href(target)}#${encodeURIComponent(id)}`}
         aria-expanded={open ? 'true' : 'false'}
-        aria-controls={`${id}-details`}
+        aria-controls={panelId}
         aria-current={open ? 'page' : undefined}
       >
         <Inline
@@ -820,7 +828,7 @@ const OperationRow = (
           <Icon name="chevron-down" size="small" />
         </span>
       </a>
-      <div id={`${id}-details`} data-spec-operation-details hidden={!open}>
+      <div id={panelId} data-spec-operation-details hidden={!open}>
         {open ? <OperationDetails {...props} /> : null}
       </div>
     </div>
@@ -1050,7 +1058,7 @@ const ParameterTable = (props: {
         key: 'details',
         label: props.t('spec.parameter.details'),
         cell: (parameter) => {
-          const rows = parameter.schema ? schemaRows(props.document, parameter.schema).rows : []
+          const { rows } = schemaRowsForView(props.document, parameter.schema, props.t.locale)
           const constraints = rows[0]?.constraints ?? []
           return (
             <Stack
@@ -1100,13 +1108,6 @@ const schemaTreeRows = (rows: readonly SchemaRow[]) => {
   })
 }
 
-const constraintText = (constraint: string, t: Translate): string => {
-  if (constraint === 'unique items') return referenceMessage(t.locale, 'spec.reference.constraintUnique')
-  if (constraint === 'no other properties')
-    return referenceMessage(t.locale, 'spec.reference.constraintAdditional')
-  return constraint
-}
-
 const rowNote = (row: SchemaRow, t: Translate): string | null => {
   if (row.unresolved === 'circular') return t('spec.schema.circular')
   if (row.unresolved === 'external') return t('spec.schema.external')
@@ -1121,7 +1122,7 @@ export const SchemaView = (props: {
   label: string
 }) => {
   const { t } = props
-  const { rows, truncated } = schemaRows(props.document, props.schema, {
+  const { rows, truncated } = schemaRowsForView(props.document, props.schema, t.locale, {
     item: t('spec.schema.item'),
     value: t('spec.schema.value'),
     additional: t('spec.schema.additional'),
@@ -1207,7 +1208,7 @@ export const SchemaView = (props: {
                       ...(row.constraints.length
                         ? [
                             <Text tone="muted" breakWord>
-                              {row.constraints.map((constraint) => constraintText(constraint, t)).join(' · ')}
+                              {row.constraints.join(' · ')}
                             </Text>,
                           ]
                         : []),
@@ -1289,8 +1290,13 @@ const ResponseBody = (props: {
 }) => {
   const { response, model, operation, t } = props
   const raw = asObject(rawOperation(model, operation)?.['responses'])?.[response.status]
-  const example = response.mediaType
-    ? presentExample(response.mediaType, mediaExample(model.document, raw, response.mediaType))
+  const media = response.mediaType
+  const explicit = media ? mediaExample(model.document, raw, media) : undefined
+  const example = media
+    ? presentExample(
+        media,
+        explicit === undefined ? schemaExample(model.document, response.schema) : explicit,
+      )
     : null
   return (
     <Stack
@@ -1488,10 +1494,10 @@ const TryFields = (
         )
         continue
       }
-      const rows = parameter.schema ? schemaRows(model.document, parameter.schema).rows : []
+      const { rows } = schemaRowsForView(model.document, parameter.schema, t.locale)
       const hint = [
         typeLabel(model.document, parameter.schema ?? undefined),
-        ...(rows[0]?.constraints ?? []).map((constraint) => constraintText(constraint, t)),
+        ...(rows[0]?.constraints ?? []),
       ].join(' · ')
       fields.push(
         <TextField

@@ -84,11 +84,13 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
     theme: matchTheme(root.dataset.specBaseTheme ?? root.dataset.theme),
   }
   const appearance = signal(readAppearance(new URLSearchParams(location.search), appearanceDefaults))
+  const currentUrl = signal(location.href)
   const darkMedia = window.matchMedia('(prefers-color-scheme: dark)')
   const systemDark = signal(darkMedia.matches)
   const onSystemTheme = (event: MediaQueryListEvent) => systemDark.set(event.matches)
   const translator = () => specTranslator(appearance().locale)
   const applyAppearance = () => {
+    currentUrl.set(location.href)
     const next = readAppearance(new URLSearchParams(location.search), appearanceDefaults)
     document.documentElement.lang = next.locale
     for (const element of [root, document.documentElement]) {
@@ -189,12 +191,13 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
   const mounted: Mounted[] = [
     mount(host, node(region('topbar')), () => {
       const current = model()
+      const url = new URL(currentUrl())
       return ReferenceBar({
         brand: options.brand,
         t: translator(),
         theme: appearance().theme,
         systemDark: systemDark(),
-        languageHref: (locale) => languageHref(basePath, new URL(location.href), locale),
+        languageHref: (locale) => languageHref(basePath, url, locale),
         interactive: true,
         canSignIn: current !== null && typedSchemes(current).length > 0,
         signedIn: Object.values(credentials()).some((value) => value !== ''),
@@ -233,6 +236,7 @@ export const mountSpec = (options: MountSpecOptions): SpecController => {
       tryOperation.set(null)
     }
     route.set(target)
+    currentUrl.set(location.href)
     syncTitle()
   }
 

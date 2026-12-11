@@ -188,7 +188,9 @@ not saved in the page URL, and refreshing opens the host's original document.
 - **Navigation.** Operations are grouped by their first tag, or by the first
   path segment when a document has no tags. Search matches method, path,
   operation id, summary and capability. Open an endpoint to see its details
-  inline. Authentication, Operations, and Schemas have separate panels, with
+  inline. Each language link preserves the current operation, group, search,
+  and host query parameters, including when opened in a separate tab.
+  Authentication, Operations, and Schemas have separate panels, with
   a method-colored edge alongside each endpoint label. The **Schemas** panel
   lists named component schemas when the description defines them.
 - **Operations.** Method, path, authentication, idempotency and the KetJS
@@ -198,7 +200,10 @@ not saved in the page URL, and refreshing opens the host's original document.
   by location; request and response schema tables with types, formats,
   constraints, enums and `oneOf`/`anyOf` variants. Nested schemas use directory
   branches in the Field column. Flat schemas and headers remain plain tables.
-  Recursive schemas stop at the repeated reference instead of expanding forever.
+  Recursive schemas, including array type labels, stop at the repeated
+  reference instead of expanding forever. Generated constraint help follows the
+  selected locale. Names, descriptions, patterns and values from the document
+  remain as written.
 - **Authentication.** The overview lists the declared schemes and, when there is
   more than one, says whether any one of them is accepted. An operation shows its
   `security` alternatives joined by "or" (`staffBearer or staffCookie or
@@ -212,7 +217,9 @@ not saved in the page URL, and refreshing opens the host's original document.
 Choose **Try it out** inside an expanded operation to edit its destination
 server, credentials, parameters, and request body. The console keeps a live
 `curl` preview. The reference separates examples from schemas where examples
-are available. The request and response bodies use Porto Faifo Mono Medium,
+are available. Response examples use the selected media type's example first,
+then an explicit `example` or the first `examples` entry on its schema. Lantern
+does not generate response examples. The request and response bodies use Porto Faifo Mono Medium,
 with syntax colors for JSON.
 
 - **Sign in** in the top bar (and on each console) opens a dialog with one

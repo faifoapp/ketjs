@@ -15,7 +15,14 @@ export {
 export * from './model.ts'
 export * from './page.ts'
 export * from './request.ts'
-export * from './schema.ts'
+export {
+  exampleOf,
+  MAX_SCHEMA_DEPTH,
+  MAX_SCHEMA_ROWS,
+  type SchemaRow,
+  schemaRows,
+  typeLabel,
+} from './schema.ts'
 export {
   emptyRoute,
   MethodBadge,
