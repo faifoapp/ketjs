@@ -1,0 +1,94 @@
+name: Lantern release candidate
+
+on:
+  push:
+    branches: ['fix/lantern-*']
+    paths:
+      - packages/lantern/**
+      - .github/workflows/lantern-provenance.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Check and pack Lantern
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      sha512: ${{ steps.pack.outputs.sha512 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - name: Check Node.js security releases
+        run: node tools/node-security.mjs --strict-engines
+      - name: Check Lantern
+        working-directory: packages/lantern
+        run: |
+          npm ci
+          npm test
+      - name: Pack and smoke-test the exact candidate
+        id: pack
+        working-directory: packages/lantern
+        run: |
+          output_dir="$RUNNER_TEMP/lantern"
+          mkdir -p "$output_dir"
+          npm pack --pack-destination "$output_dir"
+          tarball=$(find "$output_dir" -name '*.tgz' -type f -print)
+          test -f "$tarball"
+          sha512=$(sha512sum "$tarball" | cut -d ' ' -f 1)
+          npm run test:pack -- "$tarball"
+          test "$sha512" = "$(sha512sum "$tarball" | cut -d ' ' -f 1)"
+          git diff --exit-code "$GITHUB_SHA" -- ../../VERSION ../../CHANGE_LOG
+          printf 'sha512=%s\n' "$sha512" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: lantern-checked-${{ github.sha }}
+          path: ${{ runner.temp }}/lantern/*.tgz
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  attest:
+    name: Attest Lantern for npm
+    if: github.repository == 'faifoapp/ketjs'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: lantern-checked-${{ github.sha }}
+          path: ${{ runner.temp }}/lantern
+      - name: Generate and verify npm provenance
+        working-directory: packages/lantern
+        env:
+          LANTERN_EXPECTED_SHA512: ${{ needs.build.outputs.sha512 }}
+        run: |
+          output_dir="$RUNNER_TEMP/lantern"
+          tarball=$(find "$output_dir" -name '*.tgz' -type f -print)
+          test -f "$tarball"
+          node tools/attest-tarball.mjs "$(npm root -g)" "$tarball"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: lantern-release-${{ github.sha }}
+          path: ${{ runner.temp }}/lantern/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
