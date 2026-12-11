@@ -1,56 +1,56 @@
 ---
-title: ketjs — Composable TypeScript framework
-description: Evaluate ketjs, a TypeScript framework for composable modules, checked contracts, reactive islands and durable jobs. Explore the docs and examples.
-eyebrow: COMPOSE MORE. COUPLE LESS.
+title: ketjs — Full-stack TypeScript framework
+description: Build APIs, work with SQLite or PostgreSQL, and create interactive web interfaces with ketjs. Use the full TypeScript stack or just the layer you need.
+eyebrow: FULL-STACK TYPESCRIPT
 headline: One framework
 accent: for your entire stack.
 command: npx -y @faifoapp/ketjs@{{VERSION}} new my_app
-choiceTitle: One contract across your application.
-choiceIntro: A router or a UI library solves one part of the stack. ketjs is useful when reusable business modules need their data, permissions, routes and background work to stay aligned.
+choiceTitle: Use the whole stack or start with one layer.
+choiceIntro: Build one application with ketjs on both sides, or add it to a project without replacing the frontend or backend you already have.
 reasons:
-  - title: Catch composition errors before requests arrive
-    description: The build composes one manifest and rejects missing dependencies and unpublished extension points. You can inspect what each deployment actually contains.
-    href: /docs/workspaces/
-    link: Inspect application composition
-  - title: Keep rules at the operation boundary
-    description: Declare validation, effects and permissions alongside business functions. HTTP routes and agent calls invoke those operations through the framework runtime.
-    href: /docs/functions/
-    link: Read the function contract
-  - title: Start with fewer services to operate
-    description: SQLite handles local data and durable jobs. Add the PostgreSQL adapter when you need it; the built-in job queue does not require a separate Redis service.
-    href: /docs/jobs/
-    link: Understand durable jobs
-  - title: Choose just the rendering layer
-    description: Use ketjs-view independently for TSX, signals, SSR, static sites or client rendering. Install the server framework only when you need its application contracts.
-    href: /docs/view-static-sites/
-    link: Build with ketjs-view alone
-fitTitle: A good fit for modular business applications.
-fitDescription: Evaluate ketjs when building tenant-aware tools, operational workflows, reusable feature modules or agent-accessible business operations. This site itself uses the standalone rendering layer and static generation.
-fitLimit: ketjs is available for evaluation and feedback. APIs and data formats can change before 1.0, and production workloads are not recommended yet. If you need a mature ecosystem and long-term compatibility today, weigh that requirement before adopting it.
-features:
-  - title: Modules with real boundaries
-    description: Compose features through published extension points. Catch missing dependencies before serving requests.
+  - title: Build frontend and backend together
+    description: Create pages, APIs, and server-side operations in the same project. Share form validation rules while keeping permission checks on the server.
+    href: /learn/connect-ui/
+    link: Connect a page to an API
+  - title: Keep your existing frontend
+    description: Use ketjs for data, permissions, APIs, and workers. Your web or mobile client can call the API without using ketjs-view.
+    href: /learn/http-api/
+    link: Build an HTTP API
+  - title: Keep your existing backend
+    description: Use ketjs-view for TSX components, server rendering, or browser UI without installing the ketjs server framework.
+    href: /docs/rendering/
+    link: Explore ketjs-view
+  - title: Grow the app one feature at a time
+    description: Keep the data, routes, and jobs for a feature in one module. Reuse that module when another application needs the same workflow.
     href: /docs/modules/
-    visual: modules
-  - title: HTML first. Islands when needed.
-    description: Render on the server, hydrate only interactive regions, and update the DOM with signals.
+    link: See how modules work
+fitTitle: Where to start
+fitDescription: Try a customer portal, an internal dashboard, or a workflow app that needs both screens and server-side rules. For a frontend-only example, this site is built with ketjs-view and served as static files.
+fitLimit: ketjs is intended for evaluation, not production workloads. APIs and data formats can change before 1.0.
+features:
+  - title: Interactive web pages
+    description: Render TSX to HTML on the server. Add interactive filters, forms, and controls with signals and islands, without hydrating the whole page.
     href: /docs/rendering/
     visual: islands
-  - title: One manifest. The whole application.
-    description: Models, routes, permissions, jobs, and agent capabilities share a checked contract.
-    href: /docs/workspaces/
-    visual: manifest
-  - title: Business logic you can enforce
-    description: Explicit effects, validation, and permissions put boundaries around every operation.
-    href: /docs/functions/
-    visual: effects
-  - title: Work that survives a restart
-    description: Transactional jobs, worker leases, and retries. SQLite or PostgreSQL. No Redis required.
+  - title: APIs for web and mobile
+    description: Serve JSON, describe endpoints with OpenAPI, and add WebSocket routes for live updates.
+    href: /docs/http/
+    visual: api
+  - title: Data you can query and migrate
+    description: Define typed models, migrate your schema, and update records in transactions. Start with SQLite or use the PostgreSQL adapter.
+    href: /docs/models/
+    visual: database
+  - title: Forms that preserve drafts
+    description: Share validation rules between browser and server. Show errors next to the right field and keep the draft when a save is rejected.
+    href: /docs/view-forms/
+    visual: forms
+  - title: Background work without Redis
+    description: Queue imports, reports, and notifications alongside database writes. Workers pick up durable jobs and retry failures.
     href: /docs/jobs/
     visual: jobs
-  - title: Ready for agents
-    description: Expose declared capabilities with opt-in dry runs and idempotency. Keep domain rules in charge.
-    href: /docs/functions/#permissions-and-agents
-    visual: agents
+  - title: Static sites with interactive parts
+    description: Generate HTML, CSS, and JavaScript at build time. Add interactive islands and host the result without a Node.js server.
+    href: /docs/view-static-sites/
+    visual: static
 ---
-Build modular TypeScript applications with data, permissions, web UI and jobs that share a checked contract. Start with SQLite, compose reusable features, or use ketjs-view on its own for a static site.
+Build APIs, database-backed workflows, and interactive web interfaces in TypeScript. Ship the backend and frontend together, or use either layer on its own.
