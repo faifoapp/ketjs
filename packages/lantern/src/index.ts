@@ -3,7 +3,15 @@
  * Faifo Design. The server side renders a complete page; the
  * browser bundle (`@faifoapp/lantern/browser`) mounts the application on it.
  */
-export * from './messages.ts'
+export {
+  type MessageKey,
+  SPEC_LOCALES,
+  SPEC_MESSAGES,
+  type SpecLocale,
+  specLocale,
+  specTranslator,
+  type Translate,
+} from './messages.ts'
 export * from './model.ts'
 export * from './page.ts'
 export * from './request.ts'

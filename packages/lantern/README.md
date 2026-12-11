@@ -3,11 +3,10 @@
 **Lantern** is an API reference and try-it console for OpenAPI 3.0 and 3.1
 documents, rendered with Faifo Design. It reads the documents KetJS
 produces (`httpOpenApiDocument`) and any other OpenAPI 3 description, and shows
-the same reference in English and Vietnamese, in light and dark themes, from a
-phone to a wide desktop. Pick an operation in the navigation or search for it,
-then read its request and response schemas in the reference column. Wide screens
-show the schema-derived example and live console alongside the reference. The
-**Try it** link goes straight to the console even when the columns stack.
+the same reference in English, Vietnamese, Japanese, Simplified Chinese, and
+Spanish, in light and dark themes. Search or open an endpoint under its tag to
+read its parameters, request body, and responses in place. The inline console is
+read-only until you choose **Try it out**.
 
 ## A static site
 
@@ -46,6 +45,13 @@ the logos. Any static file server can host the directory, under any path: the
 application keeps its place in the query string (`?operation=`, `?group=`,
 `?q=`), so links are shareable and Back/Forward work without rewrite rules.
 
+`--lang` accepts `en`, `vi`, `ja`, `zh-CN`, and `es`. Regional aliases such as
+`ja-JP`, `zh` or `zh-Hans`, and `es-ES` or `es-MX` resolve to the corresponding
+supported language. These same locales work in server rendering. The host
+chooses a single language tag, not an `Accept-Language` header. An unsupported
+server locale falls back to English. `SpecLocale` includes the new locale codes,
+but `MessageKey` is unchanged, so existing custom catalogs need no new keys.
+
 ## Inside a KetJS server
 
 Install the server and Lantern in the application. The adapter uses the public
@@ -74,6 +80,28 @@ and otherwise responds with `405` and `Allow: GET, HEAD` after KetJS authorizes
 the request. In an authenticated deployment, KetJS protects all seven routes
 by default. Set `anonymous: true` only if guests should see the reference and
 the embedded OpenAPI document. This does not change access to the API itself.
+
+To make the reference an explicit production opt-in, have the host set
+`enabled` from its own environment. In this example, only the exact value
+`LANTERN_ENABLED=true` enables the reference in production. Omitting `enabled`
+keeps the adapter's original behavior. Passing `false` contributes no routes,
+including the six assets, under either a direct or prefixed mount.
+
+```ts
+// File: example-api/server/reference.ts
+export const reference = defineModule({
+  name: 'reference',
+  routes: lanternRoutes({
+    path: '/spec',
+    document,
+    enabled: process.env.LANTERN_ENABLED === 'true',
+  }),
+})
+```
+
+Lantern does not inspect the environment itself. Disabling it leaves the rest
+of the API unchanged. You can still use `lantern build` to generate a static
+reference and host it separately.
 
 Use `path: '/tune/spec'` when KetJS sees that full path. If the host strips an
 external prefix before forwarding requests, keep `path: '/spec'` and supply a
@@ -141,12 +169,23 @@ both packages in one project, since both provide the `ketspec` command.
 
 ## What it shows
 
-The reference is centered in the main column, up to 1400 px wide. At narrow
-widths, wide tables scroll within their own region rather than widening the page.
+The reference is centered in a single column, up to 1400 px wide. On narrow
+screens, wide tables scroll within their own region rather than widening the page.
+The full-width header puts the logo on the left, a joined URL and **Explore**
+control in the center, and **Sign in** on the right. The URL control moves below
+the logo and account action on narrow screens.
+
+**Explore** loads an OpenAPI 3 JSON URL directly from the browser. It does not
+send the console's credentials or cookies and does not proxy the document
+through the adapter. Cross-origin URLs need browser CORS access. Loading a new
+document clears the previous credentials and request drafts. The source URL is
+not saved in the page URL, and refreshing opens the host's original document.
 
 - **Navigation.** Operations are grouped by their first tag, or by the first
   path segment when a document has no tags. Search matches method, path,
-  operation id, summary and capability.
+  operation id, summary and capability. Open an endpoint to see its details
+  inline. The separate **Schemas** section lists named component schemas when
+  the description defines them.
 - **Operations.** Method, path, authentication, idempotency and the KetJS
   extensions; `x-ket-capability` (a key, or `{ key, action }`) reads as a
   Permission fact such as `crm.pipeline · assign`, and `x-ket-idempotent` as the
@@ -165,9 +204,11 @@ widths, wide tables scroll within their own region rather than widening the page
 
 ## Try it
 
-Each operation has a form for its server, credentials, parameters and supported
-request body, with a live `curl` preview. The reference shows the schema and
-example for the media type Lantern reads from the document, where available.
+Choose **Try it out** inside an expanded operation to edit its destination
+server, credentials, parameters, and request body. The console keeps a live
+`curl` preview. The reference separates examples from schemas where examples
+are available. The request and response bodies use Porto Faifo Mono Medium,
+with syntax colors for JSON.
 
 - **Sign in** in the top bar (and on each console) opens a dialog with one
   field per credential the document declares: bearer token, basic credentials

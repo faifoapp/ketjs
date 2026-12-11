@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { createServer, request } from 'node:http'
 import { test } from 'node:test'
 import { bootDeployment, defineDeployment, defineModule } from '@faifoapp/ketjs'
-import { renderSpecPage } from '@faifoapp/lantern'
+import { renderSpecPage, specLocale } from '@faifoapp/lantern'
 import { lanternRoutes } from '@faifoapp/lantern/ketjs'
 
 const fixture = JSON.parse(readFileSync(new URL('./reference.openapi.json', import.meta.url), 'utf8'))
@@ -16,7 +16,7 @@ const freeze = (value) => {
   return value
 }
 const document = freeze(structuredClone(fixture))
-// This fixture host negotiates just the two languages its reference supports.
+// This fixture host owns header negotiation and passes one supported locale to the adapter.
 const localeForRequest = (request) =>
   (request.headers['accept-language'] ?? '')
     .split(',')
@@ -25,9 +25,9 @@ const localeForRequest = (request) =>
         .trim()
         .toLowerCase()
         .split(/\s*;\s*q=/)
-      return { locale: tag.split('-')[0], weight: weight === undefined ? 1 : Number(weight) }
+      return { locale: tag, weight: weight === undefined ? 1 : Number(weight) }
     })
-    .filter(({ locale, weight }) => (locale === 'en' || locale === 'vi') && weight > 0 && weight <= 1)
+    .filter(({ locale, weight }) => /^(en|vi|ja|zh|es)(-|$)/.test(locale) && weight > 0 && weight <= 1)
     .sort((a, b) => b.weight - a.weight)[0]?.locale
 
 const assetTypes = {
@@ -50,12 +50,21 @@ test('Lantern routes use the public KetJS RC4 HTTP, auth and CSP contracts', asy
     name: 'reference',
     routes: {
       ...lanternRoutes({ path: '/spec', document }),
+      ...lanternRoutes({ path: '/enabled', document, enabled: true }),
+      ...lanternRoutes({ path: '/disabled', document, enabled: false, anonymous: true }),
+      ...lanternRoutes({
+        path: '/mounted/disabled',
+        document,
+        enabled: false,
+        anonymous: true,
+        basePath: () => '/gateway',
+      }),
       ...lanternRoutes({
         path: '/tune/spec',
         document,
         anonymous: true,
         tryIt: 'same-origin',
-        locale: (request) => localeForRequest(request),
+        locale: (request) => specLocale(localeForRequest(request)),
         theme: 'dark',
         timeoutSeconds: 12,
         renderPage: async (options, req) => {
@@ -104,19 +113,39 @@ test('Lantern routes use the public KetJS RC4 HTTP, auth and CSP contracts', asy
     assert.equal(redirect.status, 303)
     assert.equal(redirect.headers.get('location'), '/login?next=%2Fspec%3Foperation%3DgetNote')
     await redirect.text()
-    for (const path of ['/spec', ...Object.keys(assetTypes).map((name) => `/spec/${name}`)]) {
-      const response = await get(path)
-      assert.equal(response.status, 401, path)
-      await response.text()
-      const authenticated = await get(path, { headers: { authorization: 'Bearer fixture' } })
-      assert.equal(authenticated.status, 200, path)
-      const body = await authenticated.text()
-      if (path === '/spec') {
-        assert.deepEqual(embedded(body), fixture)
-        assert.ok(body.includes('src="/spec/ketspec.mjs"'))
+    for (const mount of ['/spec', '/enabled'])
+      for (const path of [mount, ...Object.keys(assetTypes).map((name) => `${mount}/${name}`)]) {
+        const response = await get(path)
+        assert.equal(response.status, 401, path)
+        await response.text()
+        const authenticated = await get(path, { headers: { authorization: 'Bearer fixture' } })
+        assert.equal(authenticated.status, 200, path)
+        const body = await authenticated.text()
+        if (path === mount) {
+          assert.deepEqual(embedded(body), fixture)
+          assert.ok(body.includes(`src="${mount}/ketspec.mjs"`))
+        }
       }
-    }
   })
+
+  await t.test(
+    'disabled routes omit the page and all six assets even with affirmative request input',
+    async () => {
+      for (const mount of ['/disabled', '/mounted/disabled']) {
+        for (const path of [mount, ...Object.keys(assetTypes).map((name) => `${mount}/${name}`)]) {
+          for (const method of ['GET', 'HEAD']) {
+            const result = await get(`${path}?enabled=true`, {
+              method,
+              headers: { authorization: 'Bearer fixture', 'x-lantern-enabled': 'true' },
+            })
+            assert.equal(result.status, 404, `${method} ${path}`)
+            assert.doesNotMatch(await result.text(), /spec-document|class="spec-payload-editor"/)
+          }
+        }
+      }
+      assert.deepEqual(lanternRoutes({ path: '/disabled', document, enabled: false }), {})
+    },
+  )
 
   await t.test('anonymous opt-in serves the prefixed page and its six fixed assets', async () => {
     const response = await get('/tune/spec?operation=getNote&group=Notes&q=note&keep=yes', {
@@ -127,7 +156,7 @@ test('Lantern routes use the public KetJS RC4 HTTP, auth and CSP contracts', asy
     const html = await response.text()
     assert.match(html, /<html lang="vi" data-theme="dark">/)
     assert.match(html, /<title>Read a note · Notebook API · Lantern<\/title>/)
-    assert.ok(html.includes('href="/tune/spec?keep=yes&amp;operation=createNote"'))
+    assert.ok(html.includes('href="/tune/spec?keep=yes&amp;operation=createNote#spec-operation-createNote"'))
     assert.ok(html.includes('data-spec-timeout="12"'))
     assert.ok(html.endsWith('<!-- synthetic host renderer -->'))
     for (const name of Object.keys(assetTypes)) assert.ok(html.includes(`"/tune/spec/${name}"`), name)
@@ -139,6 +168,11 @@ test('Lantern routes use the public KetJS RC4 HTTP, auth and CSP contracts', asy
     const root = await get('/same-origin')
     assert.deepEqual(embedded(await root.text()), { ...fixture, servers: [{ url: '/' }] })
     assert.deepEqual(document, fixture, 'try-it settings do not mutate the input document')
+
+    const translated = await get('/tune/spec', { headers: { 'accept-language': 'es-MX,ja;q=0.5' } })
+    const translatedHtml = await translated.text()
+    assert.match(translatedHtml, /<html lang="es" data-theme="dark">/)
+    assert.match(translatedHtml, /URL del JSON de OpenAPI/)
 
     for (const [path, type] of [
       ['/tune/spec', 'text/html'],
@@ -185,13 +219,22 @@ test('Lantern routes use the public KetJS RC4 HTTP, auth and CSP contracts', asy
       const response = await fetch(`${origin}/gateway/mounted/spec?operation=getNote&keep=yes`)
       assert.equal(response.status, 200)
       const html = await response.text()
-      assert.ok(html.includes('href="/gateway/mounted/spec?keep=yes&amp;operation=createNote"'))
+      assert.ok(
+        html.includes(
+          'href="/gateway/mounted/spec?keep=yes&amp;operation=createNote#spec-operation-createNote"',
+        ),
+      )
       assert.ok(html.includes('src="/gateway/mounted/spec/ketspec.mjs"'))
       assert.deepEqual(embedded(html), { ...fixture, servers: [{ url: '/gateway/mounted' }] })
       const asset = await fetch(`${origin}/gateway/mounted/spec/ketspec.mjs`)
       assert.equal(asset.status, 200)
       assert.equal(asset.headers.get('content-type'), 'text/javascript; charset=utf-8')
       assert.ok((await asset.text()).length > 0)
+      for (const path of ['disabled', ...Object.keys(assetTypes).map((name) => `disabled/${name}`)]) {
+        const missing = await fetch(`${origin}/gateway/mounted/${path}`)
+        assert.equal(missing.status, 404, path)
+        await missing.text()
+      }
     } finally {
       await new Promise((resolve, reject) => gateway.close((error) => (error ? reject(error) : resolve())))
     }

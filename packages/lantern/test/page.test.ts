@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { renderToStaticString } from '@faifoapp/ketjs-view'
+import * as lantern from '@faifoapp/lantern'
 import { renderSpecPage, scriptJson, type SpecAssets } from '../dist/page.js'
+import { SpecMain } from '../dist/views.js'
 
 const assets: SpecAssets = {
   script: 'assets/ketspec.mjs',
@@ -38,7 +45,7 @@ const document = {
   },
 }
 
-test('ketspec page: a static page renders a single-app shell with path-relative links and the Lantern brand', () => {
+test('ketspec page: the reference lists collapsed operations with native links', () => {
   const html = renderSpecPage({ document, assets, locale: 'vi' })
   assert.match(html, /^<!doctype html>\n<html lang="vi">/)
   assert.match(html, /<title>Orders &lt;\/script&gt;.* · Lantern<\/title>/)
@@ -52,11 +59,15 @@ test('ketspec page: a static page renders a single-app shell with path-relative 
     html,
     /<img src="assets\/logo-light.svg" alt="Lantern" data-appearance="light"><img src="assets\/logo-dark.svg" alt="Lantern" data-appearance="dark">/,
   )
-  assert.match(html, /data-has-applications="false"/)
   assert.doesNotMatch(html, /data-ui="app-switcher"|#(?:app|settings)-spec/)
-  for (const [region] of [['topbar'], ['navigation'], ['main']])
-    assert.match(html, new RegExp(`data-spec-region="${region}"`))
-  assert.match(html, /href="\?operation=createOrder"/)
+  for (const region of ['topbar', 'main']) assert.match(html, new RegExp(`data-spec-region="${region}"`))
+  assert.match(html, /href="\?operation=createOrder#spec-operation-createOrder" aria-expanded="false"/)
+  assert.doesNotMatch(html, /aria-expanded="true"|aria-label="Body schema"|id="spec-try"/)
+  assert.match(html, /<form data-spec-search="true" role="search"/)
+  assert.match(html, /<form data-spec-openapi-form="true"/)
+  assert.match(html, /data-label-hidden="true"[^>]*><label[^>]+for="spec-openapi-url"/)
+  assert.match(html, /data-appearance="embedded" id="spec-openapi-url"[^>]+disabled="true"/)
+  assert.doesNotMatch(html, /data-spec-region="navigation"/)
   assert.doesNotMatch(html, /href="\/\?/, 'a static page may be hosted under any path')
   assert.match(
     html,
@@ -75,37 +86,22 @@ test('ketspec page: the CSP nonce is escaped on both script elements', () => {
   assert.deepEqual(attributes, ['one&quot;&lt;&amp;two', 'one&quot;&lt;&amp;two'])
 })
 
-test('ketspec page: an operation renders its request, responses and a console that sends nothing on the server', () => {
-  const html = renderSpecPage({ document, assets, url: '/docs/api?operation=createOrder', locale: 'en' })
+test('Lantern page: a deep link expands only its operation with the console off', () => {
+  const url = '/docs/api?keep=yes&operation=createOrder'
+  const html = renderSpecPage({ document, assets, url, locale: 'en' })
   assert.match(html, /<title>Create an order · Orders .* · Lantern<\/title>/)
-  assert.match(html, /href="\/docs\/api\?operation=listOrders"/)
-  assert.match(html, /aria-current="page"[^>]*>.*?POST \/orders/s)
+  assert.match(html, /href="\/docs\/api\?keep=yes&amp;operation=listOrders#spec-operation-listOrders"/)
+  assert.match(html, /data-spec-operation-toggle[^>]+aria-expanded="true"[^>]+aria-current="page"/)
+  assert.match(html, /name="keep" value="yes"/)
   assert.match(html, /Example request body/)
-  assert.match(html, /data-ui="navigation-toggle"[^>]*aria-controls="spec-navigation-drawer"/)
-  assert.match(html, /href="#spec-try"[^>]*>.*?Try it/s)
-  assert.match(html, /<form id="spec-try" data-spec-try="createOrder" method="get" action="#" novalidate/)
-  // Exactly one submit command, so Enter sends the request and nothing else.
-  const start = html.indexOf('<form id="spec-try"')
-  const form = html.slice(start, html.indexOf('</form>', start))
-  assert.equal(form.match(/type="submit"/g)?.length, 1)
-  assert.match(form, /tabindex="-1"/i)
-  assert.match(form, /aria-live="polite"/)
-  // A required Idempotency-Key is generated in the browser, so the server output is stable.
-  assert.equal(
-    renderSpecPage({ document, assets, url: '/docs/api?operation=createOrder' }),
-    renderSpecPage({ document, assets, url: '/docs/api?operation=createOrder' }),
-  )
+  assert.match(html, /Parameters<.*?Request body · required<.*?Responses</s)
+  assert.match(html, /id="spec-try-enable"[^>]+disabled|disabled[^>]+id="spec-try-enable"/)
+  assert.doesNotMatch(html, /<form id="spec-try"|Send request/)
+  assert.equal(html, renderSpecPage({ document, assets, url, locale: 'en' }))
   assert.match(html, /<table[^>]*aria-label="Body schema"/)
   assert.match(html, /422/)
-  // Credentials are entered once in the Sign in dialog; the console field only shows them.
-  assert.match(
-    html,
-    /<button[^>]*id="spec-sign-in"[^>]*aria-controls="spec-sign-in-dialog"|<button[^>]*aria-controls="spec-sign-in-dialog"[^>]*id="spec-sign-in"/,
-  )
+  assert.match(html, /id="spec-sign-in"/)
   assert.match(html, /<div data-spec-region="dialog"><\/div>/)
-  assert.match(form, /name="auth\.bearer"[^>]*readonly|readonly[^>]*name="auth\.bearer"/)
-  assert.match(form, /id="spec-try-sign-in"/)
-  // The capability is a Permission fact, not raw extension JSON.
   assert.match(html, />Permission</)
   assert.match(html, /sales\.orders<\/code> · create/)
   assert.doesNotMatch(html.slice(0, html.indexOf('id="spec-document"')), /x-ket-capability/)
@@ -114,6 +110,41 @@ test('ketspec page: an operation renders its request, responses and a console th
     /Example request body/,
     'operations without a request body have no empty sample panel',
   )
+})
+
+test('Lantern view: only an enabled console renders its native form', () => {
+  const t = lantern.specTranslator('en')
+  const result = lantern.readSpec(document)
+  assert.ok(result.ok)
+  const html = renderToStaticString(
+    SpecMain({
+      state: { kind: 'ready', result },
+      route: { ...lantern.emptyRoute, operation: 'createOrder' },
+      t,
+      href: lantern.routeSearch,
+      brand: { href: '?', image: '', darkImage: '' },
+      tryState: (operation) => ({
+        values: lantern.initialValues(result.model, operation, () => ''),
+        problems: {},
+        phase: 'idle',
+        response: null,
+        preview: null,
+      }),
+      timeoutSeconds: 30,
+      interactive: true,
+      tryOperation: 'createOrder',
+    }),
+  )
+  const form = html.match(/<form id="spec-try"[^>]*>[\s\S]*?<\/form>/)?.[0]
+  assert.ok(form)
+  assert.match(form, /data-spec-try="createOrder"/)
+  assert.equal(form.match(/type="submit"/g)?.length, 1)
+  assert.match(form, /tabindex="-1"/i)
+  assert.match(form, /aria-live="polite"/)
+  assert.match(form, /name="auth\.bearer"[^>]*readonly|readonly[^>]*name="auth\.bearer"/)
+  assert.match(form, /id="spec-try-sign-in"/)
+  assert.match(form, /Changes data/)
+  assert.match(form, /<textarea[^>]+name="body"[^>]*>\{[\s\S]*?&quot;note&quot;/)
 })
 
 const renderRequestExample = (mediaType: string, schema: object) => {
@@ -161,7 +192,7 @@ test('ketspec page: form-encoded requests keep their schema and console without 
   })
   assert.doesNotMatch(html, /Example request body/)
   assert.match(html, /<table[^>]*aria-label="Body schema"/)
-  assert.match(html, /name="body"/)
+  assert.match(html, /Try it out/)
 })
 
 test('Lantern page: only nested schema tables draw branches in the Field column', () => {
@@ -179,6 +210,7 @@ test('Lantern page: only nested schema tables draw branches in the Field column'
   const response = tables.find((table) => table.includes('aria-label="201 schema"'))
   const headers = tables.find((table) => table.includes('>Headers</caption>'))
   assert.ok(request && response && headers)
+  assert.match(html, />Schemas</)
 
   const fields = [...request.matchAll(/<td\b[^>]*data-col="field"[^>]*>([\s\S]*?)<\/td>/g)]
   assert.deepEqual(
@@ -209,6 +241,59 @@ test('Lantern page: only nested schema tables draw branches in the Field column'
   assert.match(response, />status<\/code>/)
   assert.match(headers, />Location<\/code>/)
   assert.doesNotMatch(response + headers, /[├└│]|data-spec-schema-branch|role="treegrid"/)
+})
+
+test('Lantern public API: the schema view does not require private message keys from a host', () => {
+  assert.equal('schemaTreeRows' in lantern, false)
+  assert.equal('referenceMessage' in lantern, false)
+  assert.equal('spec.schema.parent' in lantern.SPEC_MESSAGES.en, false)
+  const catalog = lantern.SPEC_MESSAGES.en
+  const t: lantern.Translate = Object.assign(
+    (key: lantern.MessageKey) => {
+      assert.ok(Object.hasOwn(catalog, key), `unknown public key ${key}`)
+      return catalog[key]
+    },
+    { locale: 'en' as const },
+  )
+  const schema = { properties: { sample: { properties: { child: { type: 'string' } } } } }
+  const html = renderToStaticString(lantern.SchemaView({ document, schema, t, label: 'Sample' }))
+  assert.match(html, /Nested under sample\./)
+})
+
+test('Lantern page: group and search filters keep the layout and host query values', () => {
+  const group = renderSpecPage({ document, assets, url: '/docs?group=orders&keep=yes' })
+  assert.match(group, /name="group" value="orders"/)
+  assert.match(group, /name="keep" value="yes"/)
+  assert.match(group, /operation=listOrders&amp;group=orders/)
+  const filtered = renderSpecPage({ document, assets, url: '/docs?q=create&keep=yes' })
+  assert.match(filtered, /operation=createOrder&amp;q=create/)
+  assert.doesNotMatch(filtered, /data-spec-operation-toggle[^>]+operation=listOrders/)
+  const empty = renderSpecPage({ document, assets, url: '/docs?q=missing&keep=yes' })
+  assert.match(empty, /No operations match/)
+  assert.match(empty, /href="\/docs\?keep=yes"/)
+})
+
+test('Lantern page and CLI use the canonical locale and translate the reference and its private labels', (ctx) => {
+  const fixture = fileURLToPath(new URL('./fixtures/schema-tree.openapi.json', import.meta.url))
+  const document = JSON.parse(readFileSync(fixture, 'utf8'))
+  const cli = fileURLToPath(new URL('../dist/cli.js', import.meta.url))
+  const output = mkdtempSync(join(tmpdir(), 'lantern-locales-'))
+  ctx.after(() => rmSync(output, { recursive: true, force: true }))
+  for (const [locale, language, source, operations, tryIt] of [
+    ['ja-JP', 'ja', 'OpenAPI JSON の URL', '操作', 'リクエストを試す'],
+    ['zh-Hans', 'zh-CN', 'OpenAPI JSON 网址', '操作', '试用请求'],
+    ['es-MX', 'es', 'URL del JSON de OpenAPI', 'Operaciones', 'Probar la solicitud'],
+  ] as const) {
+    const html = renderSpecPage({ document, assets, url: '/?operation=createProject', locale })
+    assert.match(html, new RegExp(`<html lang="${language}">`))
+    for (const text of [source, operations, tryIt, 'Create a project', '/projects', 'ProjectRequest'])
+      assert.ok(html.includes(text), `${locale}: ${text}`)
+    const site = join(output, language)
+    execFileSync(process.execPath, [cli, 'build', fixture, '--out', site, '--lang', locale])
+    const built = readFileSync(join(site, 'index.html'), 'utf8')
+    assert.match(built, new RegExp(`<html lang="${language}">`))
+    assert.ok(built.includes(source) && built.includes(operations))
+  }
 })
 
 test('ketspec page: alternative schemes read as "any one" on the overview and "or" on an operation', () => {
@@ -279,7 +364,11 @@ test('ketspec page: the package stylesheet frames the document and caps the read
   const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8')
   assert.match(css, /@layer faifo\.app/)
   assert.match(css, /background: var\(--faifo-page-bg\)/)
-  assert.match(css, /\[data-spec-region="main"\] \{\s*max-inline-size: 1400px;\s*margin-inline: auto;/)
+  assert.match(css, /--lantern-reading-width: 1400px;/)
+  assert.match(
+    css,
+    /\[data-spec-region="main"\] \{\s*max-inline-size: var\(--lantern-reading-width\);\s*margin-inline: auto;/,
+  )
   assert.doesNotMatch(css.replace('1400px', ''), /#[0-9a-f]{3,8}\b|rgb\(|\d+px/i)
   for (const name of ['logo-light.svg', 'logo-dark.svg', 'mark.svg']) {
     const svg = readFileSync(new URL(`../src/assets/${name}`, import.meta.url), 'utf8')

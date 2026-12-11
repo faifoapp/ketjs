@@ -6,9 +6,6 @@
 import {
   ActionGroup,
   AppBrand,
-  AppNavigation,
-  AppShell,
-  AppTopbar,
   Badge,
   Button,
   Code,
@@ -17,27 +14,27 @@ import {
   DescriptionList,
   Disclosure,
   EmptyState,
-  Grid,
+  Field,
   Icon,
   Inline,
   LinkButton,
   LoadingState,
   ModalSheet,
-  NavigationToggle,
   Notice,
+  SearchField,
   Section,
   Select,
   Stack,
   Surface,
   Text,
-  TextArea,
   TextField,
   WorkspacePage,
 } from 'faifo-design'
-import type { NavigationItemData, Tone } from 'faifo-design'
+import type { Tone } from 'faifo-design'
 import type { JSXChild, TemplateResult } from '@faifoapp/ketjs-view'
 import { JSON_MEDIA } from './media.ts'
-import type { MessageKey, Translate } from './messages.ts'
+import { jsonTokens } from './payload.ts'
+import { type MessageKey, referenceMessage, type Translate } from './messages.ts'
 import {
   findOperation,
   type HttpMethod,
@@ -47,6 +44,7 @@ import {
   type ParameterLocation,
   type SecurityScheme,
   searchOperations,
+  resolvePointer,
   type SpecModel,
   type SpecOperation,
   type SpecParameter,
@@ -66,14 +64,7 @@ import {
   schemeTakesValue,
   tryParameters,
 } from './request.ts'
-import {
-  exampleOf,
-  MAX_SCHEMA_ROWS,
-  type SchemaRow,
-  schemaRows,
-  schemaTreeRows,
-  typeLabel,
-} from './schema.ts'
+import { exampleOf, MAX_SCHEMA_ROWS, type SchemaRow, schemaRows, typeLabel } from './schema.ts'
 
 export type SpecRoute = { operation: string | null; group: string | null; q: string | null }
 
@@ -121,7 +112,8 @@ export type SpecViewProps = {
 /** The search result list is bounded; the page says how many were left out. */
 export const MAX_SEARCH_RESULTS = 200
 
-export const NAVIGATION_ID = 'spec-navigation'
+export const TRY_ENABLE_ID = 'spec-try-enable'
+export const TRY_EXIT_ID = 'spec-try-exit'
 export const TRY_FORM_ID = 'spec-try'
 export const TRY_CANCEL_ID = 'spec-try-cancel'
 export const TRY_RESET_ID = 'spec-try-reset-body'
@@ -211,124 +203,17 @@ const bytes = (count: number, locale: string): string => {
   return format(count / 1_000_000, 'MB')
 }
 
-const ready = (state: SpecState): SpecModel | null =>
-  state.kind === 'ready' && state.result.ok ? state.result.model : null
-
 // ---------------------------------------------------------------------------
 // Shell regions
 
-export const SpecTopbar = (
-  props: Pick<SpecViewProps, 'state' | 't' | 'href'> & { query: string | null; signedIn: boolean },
-) => {
-  const model = ready(props.state)
-  return (
-    <AppTopbar
-      tools={
-        model && typedSchemes(model).length > 0 ? (
-          <Button
-            id={SIGN_IN_ID}
-            label={props.signedIn ? props.t('spec.signIn.signedIn') : props.t('spec.signIn.open')}
-            variant={props.signedIn ? 'secondary' : 'primary'}
-            controls={SIGN_IN_DIALOG_ID}
-          />
-        ) : undefined
-      }
-      navigation={
-        <NavigationToggle controls={`${NAVIGATION_ID}-drawer`} label={props.t('spec.navigation.open')} />
-      }
-      location={
-        model ? (
-          <Inline
-            blockAlign="center"
-            items={[
-              <Text as="span" fontWeight="semibold" truncate>
-                {model.title}
-              </Text>,
-              ...(model.version ? [<Badge label={model.version} size="small" />] : []),
-            ]}
-          />
-        ) : (
-          <Text as="span" fontWeight="semibold">
-            {props.t('spec.brand')}
-          </Text>
-        )
-      }
-      search={{
-        id: 'spec-search',
-        action: props.href(emptyRoute).split('?')[0] || './',
-        label: props.t('spec.search.label'),
-        triggerLabel: props.t('spec.search.trigger'),
-        closeLabel: props.t('spec.search.close'),
-        placeholder: props.t('spec.search.placeholder'),
-        submitLabel: props.t('spec.search.submit'),
-        query: props.query ?? '',
-        locale: props.t.locale,
-      }}
-    />
-  )
+type ReferenceProps = SpecViewProps & {
+  interactive?: boolean
+  tryOperation?: string | null
 }
 
-const operationItem = (operation: SpecOperation, props: SpecViewProps): NavigationItemData => ({
-  id: domId(operation.id),
-  // Summaries are the reading labels. Method and path still distinguish similar operations.
-  label: operationTitle(operation),
-  description: [
-    `${operation.method.toUpperCase()} ${operation.path}`,
-    ...(operation.deprecated ? [props.t('spec.operation.deprecated')] : []),
-  ].join(' · '),
-  href: props.href({ ...emptyRoute, operation: operation.id }),
-  active: props.route.operation === operation.id,
-})
+export const operationTriggerId = (operation: string) => `spec-operation-${encodeURIComponent(operation)}`
 
-export const SpecNavigation = (props: SpecViewProps): TemplateResult => {
-  const model = ready(props.state)
-  const overview: NavigationItemData = {
-    id: 'overview',
-    label: props.t('spec.navigation.overview'),
-    // Shares the leading column with the groups' carets, so every top-level label aligns.
-    leading: <Icon name="info" size="small" />,
-    href: props.href(emptyRoute),
-    active: model !== null && !props.route.operation && !props.route.group && !props.route.q,
-  }
-  return (
-    <AppNavigation
-      id={NAVIGATION_ID}
-      label={props.t('spec.navigation.label')}
-      menuLabel={props.t('spec.navigation.open')}
-      closeLabel={props.t('spec.navigation.close')}
-      externalTrigger
-      identity={
-        <AppBrand
-          label={props.t('spec.brand')}
-          href={props.brand.href}
-          image={props.brand.image}
-          darkImage={props.brand.darkImage}
-        />
-      }
-      groups={[
-        { id: 'start', items: [overview] },
-        ...(model && model.groups.length > 0
-          ? [
-              {
-                id: 'operations',
-                label: props.t('spec.navigation.operations'),
-                exclusive: false,
-                caret: true,
-                items: model.groups.map((group) => ({
-                  id: `group-${group.id}`,
-                  label: group.label,
-                  count: group.operations.length,
-                  children: group.operations.map((operation) => operationItem(operation, props)),
-                })),
-              },
-            ]
-          : []),
-      ]}
-    />
-  )
-}
-
-export const SpecMain = (props: SpecViewProps): TemplateResult => {
+export const SpecMain = (props: ReferenceProps): TemplateResult => {
   const { state, t } = props
   if (state.kind === 'loading')
     return (
@@ -338,29 +223,14 @@ export const SpecMain = (props: SpecViewProps): TemplateResult => {
   if (!state.result.ok) return <ProblemPage problem={state.result.problem} t={t} />
   const model = state.result.model
   const { route } = props
-  if (route.operation) {
-    const operation = findOperation(model, route.operation)
-    return operation ? (
-      <OperationPage {...props} model={model} operation={operation} />
-    ) : (
-      <NotFoundPage {...props} id={route.operation} />
-    )
-  }
-  if (route.group) {
-    const group = model.groups.find((candidate) => candidate.id === route.group)
-    if (group)
-      return (
-        <WorkspacePage
-          eyebrow={t('spec.group.eyebrow')}
-          title={group.label}
-          meta={<Text tone="muted">{t('spec.group.operations', { count: group.operations.length })}</Text>}
-          body={<OperationTable {...props} operations={group.operations} />}
-        />
-      )
-    return <NotFoundPage {...props} id={route.group} />
-  }
-  if (route.q) return <SearchPage {...props} model={model} query={route.q} />
-  return <OverviewPage {...props} model={model} />
+  const opened = findOperation(model, route.operation)
+  if (route.operation && !opened) return <NotFoundPage {...props} id={route.operation} />
+  const group = model.groups.find((candidate) => candidate.id === route.group)
+  if (!opened && route.group && !group) return <NotFoundPage {...props} id={route.group} />
+  // Older links may contain all three parameters. Honor the open operation even when a filter does not match.
+  const groupId = group && (!opened || group.operations.includes(opened)) ? group.id : null
+  const query = route.group && !groupId ? null : route.q
+  return <ReferencePage {...props} model={model} opened={opened} groupId={groupId} query={query} />
 }
 
 /**
@@ -446,30 +316,75 @@ export const SpecApp = (props: SpecViewProps): TemplateResult => (
   </>
 )
 
-const SpecShell = (props: SpecViewProps): TemplateResult => (
-  <AppShell
-    topbar={
-      <div data-spec-region="topbar">
-        <SpecTopbar
-          state={props.state}
-          t={props.t}
-          href={props.href}
-          query={props.route.q}
-          signedIn={false}
+export type SourceFeedback = 'sourceLoading' | 'sourceLoaded' | 'sourceAddress' | 'sourceFailed'
+
+export const ReferenceBar = (
+  props: Pick<SpecViewProps, 't' | 'brand'> & {
+    interactive?: boolean
+    canSignIn?: boolean
+    signedIn?: boolean
+    address?: string
+    feedback?: SourceFeedback | null
+  },
+) => (
+  <div data-spec-topbar-content>
+    <div data-spec-topbar-brand>
+      <AppBrand
+        label={props.t('spec.brand')}
+        href={props.brand.href}
+        image={props.brand.image}
+        darkImage={props.brand.darkImage}
+      />
+    </div>
+    <form data-spec-openapi-form>
+      <TextField
+        id="spec-openapi-url"
+        name="source"
+        label={referenceMessage(props.t.locale, 'spec.reference.source')}
+        labelHidden
+        appearance="embedded"
+        placeholder="https://example.com/openapi.json"
+        inputMode="url"
+        autocomplete="off"
+        maxLength={2048}
+        value={props.address ?? ''}
+        disabled={!props.interactive}
+      />
+      <div data-spec-explore-action>
+        <Button
+          type="submit"
+          label={referenceMessage(props.t.locale, 'spec.reference.explore')}
+          variant="tertiary"
+          disabled={!props.interactive}
         />
       </div>
-    }
-    sidebar={
-      <div data-spec-region="navigation">
-        <SpecNavigation {...props} />
+    </form>
+    <div data-spec-topbar-account>
+      <Button
+        id={SIGN_IN_ID}
+        label={props.t(props.signedIn ? 'spec.signIn.signedIn' : 'spec.signIn.open')}
+        variant={props.signedIn ? 'secondary' : 'primary'}
+        controls={SIGN_IN_DIALOG_ID}
+        disabled={!props.interactive || !props.canSignIn}
+      />
+    </div>
+    {props.feedback && (
+      <div data-spec-openapi-feedback role="status" aria-live="polite">
+        <Text breakWord>{referenceMessage(props.t.locale, `spec.reference.${props.feedback}`)}</Text>
       </div>
-    }
-    main={
-      <div data-spec-region="main">
-        <SpecMain {...props} />
-      </div>
-    }
-  />
+    )}
+  </div>
+)
+
+const SpecShell = (props: SpecViewProps): TemplateResult => (
+  <>
+    <header data-spec-region="topbar">
+      <ReferenceBar {...props} />
+    </header>
+    <main data-spec-region="main">
+      <SpecMain {...props} />
+    </main>
+  </>
 )
 
 // ---------------------------------------------------------------------------
@@ -498,12 +413,22 @@ const LoadFailurePage = (props: { failure: LoadFailure; t: Translate }) => {
   )
 }
 
-const ProblemPage = (props: { problem: SpecProblem; t: Translate }) => (
-  <WorkspacePage
-    title={props.t('spec.problem.title')}
-    body={<Notice tone="danger" title={props.t('spec.problem.title')} message={props.problem.detail} />}
-  />
-)
+const ProblemPage = (props: { problem: SpecProblem; t: Translate }) => {
+  const { problem, t } = props
+  const key =
+    problem.code === 'not-object'
+      ? 'problemObject'
+      : problem.code === 'no-paths'
+        ? 'problemPaths'
+        : 'problemVersion'
+  const detail = t.locale === 'en' ? problem.detail : referenceMessage(t.locale, `spec.reference.${key}`)
+  return (
+    <WorkspacePage
+      title={t('spec.problem.title')}
+      body={<Notice tone="danger" title={t('spec.problem.title')} message={detail} />}
+    />
+  )
+}
 
 const NotFoundPage = (props: SpecViewProps & { id: string }) => (
   <WorkspacePage
@@ -528,6 +453,24 @@ const NotFoundPage = (props: SpecViewProps & { id: string }) => (
 /** A component that may render nothing, as the items of a Stack. */
 const optional = (child: JSXChild | null): JSXChild[] => (child === null ? [] : [child])
 
+const issueText = (issue: SpecModel['issues'][number], t: Translate): string => {
+  if (t.locale === 'en') return issue.detail
+  if (issue.code === 'invalid-operation') return referenceMessage(t.locale, 'spec.reference.issueOperation')
+  if (issue.code === 'invalid-parameter') return referenceMessage(t.locale, 'spec.reference.issueParameter')
+  if (issue.code === 'duplicate-operation-id')
+    return referenceMessage(
+      t.locale,
+      'spec.reference.issueDuplicate',
+      issue.detail.slice('operationId '.length, -' is used more than once'.length),
+    )
+  const circular = issue.detail.startsWith('circular reference ')
+  return referenceMessage(
+    t.locale,
+    circular ? 'spec.reference.issueCircular' : 'spec.reference.issueReference',
+    issue.detail.slice(circular ? 'circular reference '.length : 'cannot resolve '.length),
+  )
+}
+
 const IssuesNotice = (props: { model: SpecModel; t: Translate }) =>
   props.model.issues.length === 0 ? null : (
     <Stack
@@ -547,7 +490,10 @@ const IssuesNotice = (props: { model: SpecModel; t: Translate }) =>
               items={props.model.issues.map((issue) => (
                 <Inline
                   wrap
-                  items={[<Code value={issue.pointer} />, <Text tone="muted">{issue.detail}</Text>]}
+                  items={[
+                    <Code value={issue.pointer} />,
+                    <Text tone="muted">{issueText(issue, props.t)}</Text>,
+                  ]}
                 />
               ))}
             />
@@ -565,130 +511,229 @@ const schemeLocation = (scheme: SecurityScheme, t: Translate): string => {
   return scheme.scheme ?? scheme.type
 }
 
-const OverviewPage = (props: SpecViewProps & { model: SpecModel }) => {
+const ReferenceControls = (props: ReferenceProps & { model: SpecModel }) => {
   const { model, t } = props
+  if (model.securitySchemes.length === 0) return null
+  return (
+    <Surface
+      title={t('spec.auth.title')}
+      body={
+        <Disclosure
+          summary={t('spec.auth.scheme')}
+          body={
+            <DataTable
+              title={t('spec.auth.scheme')}
+              description={
+                model.securitySchemes.length > 1
+                  ? t(schemesAreAlternatives(model) ? 'spec.auth.anyOne' : 'spec.auth.perOperation')
+                  : null
+              }
+              gutter="compact"
+              responsive="stack"
+              rows={model.securitySchemes}
+              id={(scheme) => scheme.id}
+              columns={[
+                { key: 'scheme', label: t('spec.auth.scheme'), cell: (s) => <Code value={s.id} /> },
+                { key: 'type', label: t('spec.auth.type'), cell: (s) => s.type },
+                {
+                  key: 'where',
+                  label: t('spec.auth.where'),
+                  cell: (s) => <Code value={schemeLocation(s, t)} />,
+                },
+              ]}
+            />
+          }
+        />
+      }
+    />
+  )
+}
+
+const ReferenceSearch = (props: SpecViewProps & { query: string | null; groupId: string | null }) => {
+  const { t } = props
+  const href = props.href(emptyRoute)
+  const separator = href.indexOf('?')
+  const action = separator < 0 ? href : href.slice(0, separator) || './'
+  const fields = separator < 0 ? [] : [...new URLSearchParams(href.slice(separator))]
+  return (
+    <form data-spec-search role="search" aria-label={t('spec.search.label')} method="get" action={action}>
+      {fields.map(([name, value]) => (
+        <input type="hidden" name={name} value={value} />
+      ))}
+      {props.groupId && <input type="hidden" name="group" value={props.groupId} />}
+      <SearchField
+        id="spec-search"
+        name="q"
+        label={t('spec.search.label')}
+        placeholder={t('spec.search.placeholder')}
+        value={props.query ?? ''}
+        autocomplete="off"
+        maxLength={200}
+      />
+      <Button type="submit" label={t('spec.search.submit')} />
+    </form>
+  )
+}
+
+const ReferencePage = (
+  props: ReferenceProps & {
+    model: SpecModel
+    opened: SpecOperation | null
+    groupId: string | null
+    query: string | null
+  },
+) => {
+  const { model, t, opened, groupId, query } = props
+  const grouped = groupId ? new Set(model.groups.find((group) => group.id === groupId)?.operations) : null
+  const matches = (query ? searchOperations(model, query) : model.operations).filter(
+    (operation) => !grouped || grouped.has(operation),
+  )
+  const visible = new Set(query ? matches.slice(0, MAX_SEARCH_RESULTS) : matches)
+  if (opened) visible.add(opened)
+  const groups = model.groups.flatMap((group) => {
+    const operations = group.operations.filter((operation) => visible.has(operation))
+    return operations.length > 0 ? [{ ...group, operations }] : []
+  })
   return (
     <WorkspacePage
       eyebrow={t('spec.overview.eyebrow', { version: model.openapi })}
       title={model.title}
+      status={model.version ? <Badge label={model.version} /> : undefined}
       body={
         <Stack
           items={[
+            ...(model.description ? [<Paragraphs text={model.description} />] : []),
             ...optional(IssuesNotice({ model, t })),
-            <Surface
-              title={t('spec.overview.about')}
+            ...optional(ReferenceControls(props)),
+            <ReferenceSearch {...props} />,
+            ...(query
+              ? [
+                  <Text breakWord>
+                    {t('spec.search.count', { count: matches.length, total: model.operations.length, query })}
+                  </Text>,
+                ]
+              : []),
+            ...(query && matches.length > MAX_SEARCH_RESULTS
+              ? [
+                  <Notice
+                    tone="info"
+                    announcement="off"
+                    title={t('spec.search.title')}
+                    message={t('spec.search.capped', { shown: MAX_SEARCH_RESULTS })}
+                  />,
+                ]
+              : []),
+            ...(groupId || query
+              ? [<LinkButton label={t('spec.search.clear')} href={props.href(emptyRoute)} />]
+              : []),
+            <Section
+              title={t('spec.navigation.operations')}
               body={
-                <Stack
-                  items={[
-                    ...(model.description ? [<Paragraphs text={model.description} />] : []),
-                    <DescriptionList
-                      label={t('spec.overview.facts')}
-                      columns={3}
-                      items={[
-                        { id: 'version', label: t('spec.overview.version'), value: model.version || '—' },
-                        {
-                          id: 'operations',
-                          label: t('spec.overview.operations'),
-                          value: new Intl.NumberFormat(t.locale).format(model.operations.length),
-                        },
-                        {
-                          id: 'servers',
-                          label: t('spec.overview.servers'),
-                          value:
-                            model.servers.length === 0 ? (
-                              <Text tone="muted">{t('spec.overview.noServers')}</Text>
-                            ) : (
-                              <Stack
-                                gap="tight"
-                                items={model.servers.map((server) => <Code value={server.url} />)}
-                              />
-                            ),
-                        },
-                      ]}
-                    />,
-                  ]}
-                />
+                groups.length === 0 ? (
+                  <EmptyState
+                    title={t(query ? 'spec.search.emptyTitle' : 'spec.overview.emptyTitle')}
+                    message={
+                      query ? t('spec.search.emptyMessage', { query }) : t('spec.overview.emptyMessage')
+                    }
+                  />
+                ) : (
+                  <Stack
+                    items={groups.map((group) => (
+                      <Disclosure
+                        summary={group.label}
+                        meta={
+                          <Badge
+                            label={t('spec.group.operations', { count: group.operations.length })}
+                            size="small"
+                          />
+                        }
+                        open
+                        body={
+                          <Stack
+                            gap="tight"
+                            items={group.operations.map((operation) => (
+                              <OperationRow {...props} operation={operation} open={operation === opened} />
+                            ))}
+                          />
+                        }
+                      />
+                    ))}
+                  />
+                )
               }
             />,
-            model.securitySchemes.length === 0 ? (
-              <Surface title={t('spec.auth.title')} body={<Text tone="muted">{t('spec.auth.none')}</Text>} />
-            ) : (
-              <DataTable
-                title={t('spec.auth.title')}
-                description={
-                  model.securitySchemes.length > 1
-                    ? t(schemesAreAlternatives(model) ? 'spec.auth.anyOne' : 'spec.auth.perOperation')
-                    : null
-                }
-                gutter="compact"
-                responsive="stack"
-                rows={model.securitySchemes}
-                id={(scheme) => scheme.id}
-                columns={[
-                  {
-                    key: 'scheme',
-                    label: t('spec.auth.scheme'),
-                    kind: 'identifier',
-                    priority: 'primary',
-                    cell: (s) => <Code value={s.id} />,
-                  },
-                  { key: 'type', label: t('spec.auth.type'), cell: (s) => s.type },
-                  {
-                    key: 'where',
-                    label: t('spec.auth.where'),
-                    cell: (s) => <Code value={schemeLocation(s, t)} />,
-                  },
-                ]}
-              />
-            ),
-            model.groups.length === 0 ? (
-              <Surface
-                title={t('spec.overview.groups')}
-                body={
-                  <EmptyState
-                    title={t('spec.overview.emptyTitle')}
-                    message={t('spec.overview.emptyMessage')}
-                  />
-                }
-              />
-            ) : (
-              <DataTable
-                title={t('spec.overview.groups')}
-                gutter="compact"
-                responsive="stack"
-                rows={model.groups}
-                id={(group) => group.id}
-                rowHref={(group) => props.href({ ...emptyRoute, group: group.id })}
-                columns={[
-                  {
-                    key: 'group',
-                    label: t('spec.overview.group'),
-                    priority: 'primary',
-                    cell: (group) => group.label,
-                  },
-                  {
-                    key: 'methods',
-                    label: t('spec.overview.methods'),
-                    cell: (group) => (
-                      <Inline
-                        gap="tight"
-                        items={[...new Set(group.operations.map((operation) => operation.method))].map(
-                          (method) => <MethodBadge method={method} t={t} size="small" />,
-                        )}
-                      />
-                    ),
-                  },
-                  {
-                    key: 'count',
-                    label: t('spec.overview.count'),
-                    kind: 'number',
-                    align: 'end',
-                    cell: (group) => new Intl.NumberFormat(t.locale).format(group.operations.length),
-                  },
-                ]}
-              />
-            ),
+            ...optional(ComponentSchemas(props)),
           ]}
+        />
+      }
+    />
+  )
+}
+
+const OperationRow = (
+  props: ReferenceProps & {
+    model: SpecModel
+    operation: SpecOperation
+    groupId: string | null
+    query: string | null
+    open: boolean
+  },
+) => {
+  const { operation, open, t } = props
+  const id = operationTriggerId(operation.id)
+  const target = { operation: open ? null : operation.id, group: props.groupId, q: props.query }
+  return (
+    <div data-spec-operation>
+      <a
+        id={id}
+        data-spec-operation-toggle
+        href={`${props.href(target)}#${encodeURIComponent(id)}`}
+        aria-expanded={open ? 'true' : 'false'}
+        aria-controls={`${id}-details`}
+        aria-current={open ? 'page' : undefined}
+      >
+        <Inline
+          wrap
+          gap="compact"
+          blockAlign="center"
+          items={[
+            <MethodBadge method={operation.method} t={t} />,
+            <Code value={operation.path} />,
+            <Text breakWord>{operationTitle(operation)}</Text>,
+            ...(operation.deprecated
+              ? [<Badge label={t('spec.operation.deprecated')} tone="warning" />]
+              : []),
+          ]}
+        />
+        <span data-spec-operation-chevron data-open={open ? true : undefined}>
+          <Icon name="chevron-down" size="small" />
+        </span>
+      </a>
+      <div id={`${id}-details`} data-spec-operation-details hidden={!open}>
+        {open ? <OperationDetails {...props} /> : null}
+      </div>
+    </div>
+  )
+}
+
+const asObject = (value: unknown): JsonObject | null =>
+  value && typeof value === 'object' && !Array.isArray(value) ? (value as JsonObject) : null
+
+const ComponentSchemas = (props: SpecViewProps & { model: SpecModel }) => {
+  const { model, t } = props
+  const schemas = asObject(asObject(model.document['components'])?.['schemas'])
+  if (!schemas || Object.keys(schemas).length === 0) return null
+  return (
+    <Section
+      title={referenceMessage(t.locale, 'spec.reference.schemas')}
+      body={
+        <Stack
+          items={Object.entries(schemas).map(([name, schema]) => (
+            <Disclosure
+              summary={name}
+              body={<SchemaView document={model.document} schema={asObject(schema)} t={t} label={name} />}
+            />
+          ))}
         />
       }
     />
@@ -711,89 +756,6 @@ const Paragraphs = (props: { text: string }) => (
   />
 )
 
-const OperationTable = (props: SpecViewProps & { operations: readonly SpecOperation[] }) => (
-  <DataTable
-    title={props.t('spec.navigation.operations')}
-    gutter="compact"
-    responsive="stack"
-    rows={props.operations}
-    id={(operation) => operation.id}
-    rowHref={(operation) => props.href({ ...emptyRoute, operation: operation.id })}
-    columns={[
-      {
-        key: 'method',
-        label: props.t('spec.operation.method'),
-        width: 'narrow',
-        cell: (operation) => <MethodBadge method={operation.method} t={props.t} size="small" />,
-      },
-      {
-        key: 'path',
-        label: props.t('spec.operation.path'),
-        kind: 'identifier',
-        priority: 'primary',
-        cell: (operation) => <Code value={operation.path} />,
-      },
-      {
-        key: 'summary',
-        label: props.t('spec.operation.summary'),
-        cell: (operation) => operationTitle(operation),
-      },
-      {
-        key: 'group',
-        label: props.t('spec.overview.group'),
-        priority: 'secondary',
-        cell: (operation) => operation.group,
-      },
-    ]}
-  />
-)
-
-const SearchPage = (props: SpecViewProps & { model: SpecModel; query: string }) => {
-  const { t, query, model } = props
-  const matches = searchOperations(model, query)
-  const shown = matches.slice(0, MAX_SEARCH_RESULTS)
-  return (
-    <WorkspacePage
-      title={t('spec.search.title')}
-      meta={
-        <Text tone="muted" breakWord>
-          {t('spec.search.count', { count: matches.length, total: model.operations.length, query })}
-        </Text>
-      }
-      body={
-        matches.length === 0 ? (
-          <Surface
-            body={
-              <EmptyState
-                icon="search"
-                title={t('spec.search.emptyTitle')}
-                message={t('spec.search.emptyMessage', { query })}
-                actions={<LinkButton label={t('spec.search.clear')} href={props.href(emptyRoute)} />}
-              />
-            }
-          />
-        ) : (
-          <Stack
-            items={[
-              ...(matches.length > shown.length
-                ? [
-                    <Notice
-                      tone="info"
-                      announcement="off"
-                      title={t('spec.search.title')}
-                      message={t('spec.search.capped', { shown: shown.length })}
-                    />,
-                  ]
-                : []),
-              <OperationTable {...props} operations={shown} />,
-            ]}
-          />
-        )
-      }
-    />
-  )
-}
-
 // ---------------------------------------------------------------------------
 // Operation
 
@@ -815,42 +777,71 @@ const authSummary = (operation: SpecOperation, t: Translate): JSXChild => {
 
 const extensionValue = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value))
 
-const requestExample = (document: JsonObject, body: NonNullable<SpecOperation['requestBody']>) => {
-  if (!body.schema) return null
-  if (JSON_MEDIA.test(body.mediaType))
-    return { value: JSON.stringify(exampleOf(document, body.schema), null, 2), language: 'json' }
-  if (/^text\/plain(?:;|$)/i.test(body.mediaType)) {
-    const value = exampleOf(document, body.schema)
-    if (typeof value === 'string' && value.trim() !== '') return { value, language: null }
+const localObject = (document: JsonObject, value: unknown): JsonObject | null => {
+  const object = asObject(value)
+  const ref = object?.['$ref']
+  return typeof ref === 'string' ? asObject(resolvePointer(document, ref)) : object
+}
+
+const mediaExample = (document: JsonObject, source: unknown, mediaType: string): unknown => {
+  const media = asObject(asObject(localObject(document, source)?.['content'])?.[mediaType])
+  if (media?.['example'] !== undefined) return media['example']
+  for (const item of Object.values(asObject(media?.['examples']) ?? {})) {
+    const example = localObject(document, item)
+    if (example?.['value'] !== undefined) return example['value']
   }
-  // Schema values alone do not describe the wire format of other media types.
+  return undefined
+}
+
+const presentExample = (mediaType: string, value: unknown) => {
+  if (value === undefined) return null
+  if (JSON_MEDIA.test(mediaType)) return { value: JSON.stringify(value, null, 2), language: 'json' }
+  if (typeof value === 'string' && value.trim() !== '') return { value, language: null }
   return null
 }
 
-const OperationPage = (props: SpecViewProps & { model: SpecModel; operation: SpecOperation }) => {
+const rawOperation = (model: SpecModel, operation: SpecOperation) =>
+  asObject(
+    localObject(model.document, asObject(model.document['paths'])?.[operation.path])?.[operation.method],
+  )
+
+const requestExample = (
+  model: SpecModel,
+  operation: SpecOperation,
+  body: NonNullable<SpecOperation['requestBody']>,
+) => {
+  const explicit = mediaExample(
+    model.document,
+    rawOperation(model, operation)?.['requestBody'],
+    body.mediaType,
+  )
+  if (explicit !== undefined) return presentExample(body.mediaType, explicit)
+  if (!body.schema || !(JSON_MEDIA.test(body.mediaType) || /^text\/plain(?:;|$)/i.test(body.mediaType)))
+    return null
+  return presentExample(body.mediaType, exampleOf(model.document, body.schema))
+}
+
+const ExampleView = (props: {
+  example: NonNullable<ReturnType<typeof presentExample>>
+  label: string
+  t: Translate
+}) => (
+  <Disclosure
+    summary={referenceMessage(props.t.locale, 'spec.reference.example')}
+    body={
+      <CodeBlock label={props.label} language={props.example.language} wrap value={props.example.value} />
+    }
+  />
+)
+
+const OperationDetails = (props: ReferenceProps & { model: SpecModel; operation: SpecOperation }) => {
   const { operation, t } = props
-  const body = operation.requestBody
-  const example = body && requestExample(props.model.document, body)
   return (
-    <WorkspacePage
-      eyebrow={operation.group}
-      title={operationTitle(operation)}
-      status={
-        <Inline
-          gap="tight"
-          blockAlign="center"
-          wrap
-          items={[
-            <MethodBadge method={operation.method} t={t} />,
-            <Code value={operation.path} />,
-            ...(operation.deprecated
-              ? [<Badge label={t('spec.operation.deprecated')} tone="warning" icon="triangle-alert" />]
-              : []),
-          ]}
-        />
-      }
-      actions={<LinkButton href={`#${TRY_FORM_ID}`} label={t('spec.try.title')} />}
-      meta={
+    <Stack
+      gap="loose"
+      divided
+      items={[
+        ...(operation.description ? [<Paragraphs text={operation.description} />] : []),
         <DescriptionList
           label={t('spec.operation.facts')}
           columns={3}
@@ -892,42 +883,11 @@ const OperationPage = (props: SpecViewProps & { model: SpecModel; operation: Spe
               value: <Code value={extensionValue(extension.value)} />,
             })),
           ]}
-        />
-      }
-      body={
-        <Grid
-          columns={2}
-          minimum="wide"
-          items={[
-            <Stack
-              divided
-              gap="loose"
-              items={[<RequestSection {...props} />, <ResponsesSection {...props} />]}
-            />,
-            <Stack
-              items={[
-                ...(body && example && example.value.length <= MAX_BODY_CHARS
-                  ? [
-                      <Surface
-                        title={t('spec.request.example')}
-                        actions={<Code value={body.mediaType} />}
-                        body={
-                          <CodeBlock
-                            label={t('spec.request.example')}
-                            language={example.language}
-                            wrap
-                            value={example.value}
-                          />
-                        }
-                      />,
-                    ]
-                  : []),
-                <TrySurface {...props} />,
-              ]}
-            />,
-          ]}
-        />
-      }
+        />,
+        <RequestSection {...props} />,
+        <ResponsesSection {...props} />,
+        <TrySurface {...props} />,
+      ]}
     />
   )
 }
@@ -1000,6 +960,40 @@ const ParameterTable = (props: {
   />
 )
 
+/** Decorates the visible, depth-first rows without changing traversal or relying on field paths. */
+const schemaTreeRows = (rows: readonly SchemaRow[]) => {
+  const laterSibling = new Set<number>()
+  const lineage: number[] = []
+  const paths = rows.map((row, index) => {
+    const sibling = lineage[row.level - 1]
+    if (sibling !== undefined) laterSibling.add(sibling)
+    lineage.length = row.level - 1
+    const ancestors = [...lineage]
+    lineage.push(index)
+    return ancestors
+  })
+  const nested = paths.some((ancestors) => ancestors.length > 0)
+  return rows.map((row, index) => {
+    const ancestors = paths[index] ?? []
+    const parent = ancestors.at(-1)
+    return {
+      row,
+      parent: parent === undefined ? undefined : rows[parent]?.name,
+      branch: nested
+        ? ancestors.map((ancestor) => (laterSibling.has(ancestor) ? '│   ' : '    ')).join('') +
+          (laterSibling.has(index) ? '├──' : '└──')
+        : '',
+    }
+  })
+}
+
+const constraintText = (constraint: string, t: Translate): string => {
+  if (constraint === 'unique items') return referenceMessage(t.locale, 'spec.reference.constraintUnique')
+  if (constraint === 'no other properties')
+    return referenceMessage(t.locale, 'spec.reference.constraintAdditional')
+  return constraint
+}
+
 const rowNote = (row: SchemaRow, t: Translate): string | null => {
   if (row.unresolved === 'circular') return t('spec.schema.circular')
   if (row.unresolved === 'external') return t('spec.schema.external')
@@ -1056,7 +1050,7 @@ export const SchemaView = (props: {
                     </span>
                     <Code value={row.name} />
                     {parent !== undefined && (
-                      <Text visuallyHidden>{t('spec.schema.parent', { name: parent })}</Text>
+                      <Text visuallyHidden>{referenceMessage(t.locale, 'spec.schema.parent', parent)}</Text>
                     )}
                   </span>
                 ) : (
@@ -1100,7 +1094,7 @@ export const SchemaView = (props: {
                       ...(row.constraints.length
                         ? [
                             <Text tone="muted" breakWord>
-                              {row.constraints.join(' · ')}
+                              {row.constraints.map((constraint) => constraintText(constraint, t)).join(' · ')}
                             </Text>,
                           ]
                         : []),
@@ -1131,42 +1125,77 @@ const RequestSection = (props: SpecViewProps & { model: SpecModel; operation: Sp
     ]
   })
   const body = operation.requestBody
-  if (body)
-    sections.push(
-      <Section
-        title={body.required ? t('spec.request.bodyRequired') : t('spec.request.body')}
-        actions={<Code value={body.mediaType} />}
-        body={
-          <SchemaView document={model.document} schema={body.schema} t={t} label={t('spec.request.body')} />
-        }
-      />,
-    )
+  const example = body ? requestExample(model, operation, body) : null
   return (
-    <Section
-      title={t('spec.request.title')}
-      body={
-        <Stack
-          items={[
-            ...(operation.description ? [<Paragraphs text={operation.description} />] : []),
-            sections.length === 0 ? (
-              <Text tone="muted">{t('spec.request.none')}</Text>
-            ) : (
-              <Stack divided items={sections} />
-            ),
-          ]}
+    <>
+      <Section
+        title={referenceMessage(t.locale, 'spec.reference.parameters')}
+        body={
+          sections.length > 0 ? (
+            <Stack divided items={sections} />
+          ) : (
+            <Text tone="muted">{referenceMessage(t.locale, 'spec.reference.noParameters')}</Text>
+          )
+        }
+      />
+      {body && (
+        <Section
+          title={referenceMessage(
+            t.locale,
+            body.required ? 'spec.reference.requiredBody' : 'spec.reference.requestBody',
+          )}
+          actions={<Code value={body.mediaType} />}
+          body={
+            <Stack
+              gap="compact"
+              items={[
+                ...(example && example.value.length <= MAX_BODY_CHARS
+                  ? [<ExampleView example={example} t={t} label={t('spec.request.example')} />]
+                  : []),
+                <Text fontWeight="semibold">{referenceMessage(t.locale, 'spec.reference.schema')}</Text>,
+                <SchemaView
+                  document={model.document}
+                  schema={body.schema}
+                  t={t}
+                  label={t('spec.request.body')}
+                />,
+              ]}
+            />
+          }
         />
-      }
-    />
+      )}
+    </>
   )
 }
 
-const ResponseBody = (props: { response: SpecResponse; model: SpecModel; t: Translate }) => {
-  const { response, t } = props
+const ResponseBody = (props: {
+  response: SpecResponse
+  model: SpecModel
+  operation: SpecOperation
+  t: Translate
+}) => {
+  const { response, model, operation, t } = props
+  const raw = asObject(rawOperation(model, operation)?.['responses'])?.[response.status]
+  const example = response.mediaType
+    ? presentExample(response.mediaType, mediaExample(model.document, raw, response.mediaType))
+    : null
   return (
     <Stack
       gap="compact"
       items={[
         ...(response.mediaType ? [<Code value={response.mediaType} />] : []),
+        ...(example && example.value.length <= MAX_BODY_CHARS
+          ? [
+              <ExampleView
+                example={example}
+                t={t}
+                label={`${response.status} ${referenceMessage(t.locale, 'spec.reference.example')}`}
+              />,
+            ]
+          : []),
+        ...(response.mediaType
+          ? [<Text fontWeight="semibold">{referenceMessage(t.locale, 'spec.reference.schema')}</Text>]
+          : []),
         response.mediaType ? (
           <SchemaView
             document={props.model.document}
@@ -1223,7 +1252,7 @@ const ResponsesSection = (props: SpecViewProps & { model: SpecModel; operation: 
                 summary={response.description || response.status}
                 meta={<Badge label={response.status} tone={statusTone(response.status)} size="small" />}
                 open={response.status === firstSuccess}
-                body={<ResponseBody response={response} model={props.model} t={t} />}
+                body={<ResponseBody response={response} model={props.model} operation={operation} t={t} />}
               />
             ))}
           />
@@ -1349,7 +1378,7 @@ const TryFields = (
       const rows = parameter.schema ? schemaRows(model.document, parameter.schema).rows : []
       const hint = [
         typeLabel(model.document, parameter.schema ?? undefined),
-        ...(rows[0]?.constraints ?? []),
+        ...(rows[0]?.constraints ?? []).map((constraint) => constraintText(constraint, t)),
       ].join(' · ')
       fields.push(
         <TextField
@@ -1365,21 +1394,53 @@ const TryFields = (
     }
   }
 
-  if (operation.requestBody)
+  if (operation.requestBody) {
+    const { mediaType, required } = operation.requestBody
+    const id = fieldId(operation, fieldName.body)
+    const body = value(fieldName.body)
+    const json = JSON_MEDIA.test(mediaType)
+    const error = problemText(problems[fieldName.body], t)
     fields.push(
-      <TextArea
-        id={fieldId(operation, fieldName.body)}
+      <Field
+        type="textarea"
+        id={id}
         name={fieldName.body}
-        label={t('spec.try.body', { mediaType: operation.requestBody.mediaType })}
-        required={operation.requestBody.required}
-        rows={8}
-        value={value(fieldName.body)}
+        label={t('spec.try.body', { mediaType })}
+        required={required}
         help={t('spec.try.bodyHelp')}
-        error={problemText(problems[fieldName.body], t)}
+        error={error}
+        control={
+          <div data-spec-payload-frame>
+            {json && <pre data-spec-payload-overlay aria-hidden="true" />}
+            <textarea
+              id={id}
+              name={fieldName.body}
+              class="spec-payload-editor"
+              data-spec-payload-json={json ? true : undefined}
+              aria-invalid={error ? 'true' : undefined}
+              aria-describedby={error ? `${id}-help ${id}-error` : `${id}-help`}
+              rows={8}
+              required={required}
+              autocapitalize="off"
+              spellcheck="false"
+              wrap="off"
+            >
+              {body}
+            </textarea>
+          </div>
+        }
       />,
     )
+  }
   return fields
 }
+
+const PayloadText = (value: string, json: boolean) =>
+  json
+    ? jsonTokens(value).map((token) =>
+        token.kind ? <span data-spec-payload-token={token.kind}>{token.text}</span> : token.text,
+      )
+    : value
 
 const ResponseView = (props: { response: ReadResponse; t: Translate }) => {
   const { response, t } = props
@@ -1458,11 +1519,15 @@ const ResponseView = (props: { response: ReadResponse; t: Translate }) => {
               <Stack
                 gap="tight"
                 items={[
-                  <CodeBlock
-                    label={t('spec.try.responseBody')}
-                    language={response.json ? 'json' : null}
-                    value={response.body}
-                  />,
+                  // Like CodeBlock, this named scroll region is keyboard reachable.
+                  <pre
+                    data-spec-payload-response
+                    aria-label={t('spec.try.responseBody')}
+                    role="region"
+                    tabindex="0"
+                  >
+                    <code>{PayloadText(response.body, response.json)}</code>
+                  </pre>,
                   ...(response.truncated
                     ? [<Text tone="muted">{t('spec.try.truncated', { count: MAX_BODY_CHARS })}</Text>]
                     : []),
@@ -1533,8 +1598,23 @@ const TryOutcome = (props: { state: TryState; t: Translate; timeoutSeconds: numb
   }
 }
 
-const TrySurface = (props: SpecViewProps & { model: SpecModel; operation: SpecOperation }) => {
+const TrySurface = (props: ReferenceProps & { model: SpecModel; operation: SpecOperation }) => {
   const { operation, t } = props
+  if (props.tryOperation !== operation.id)
+    return (
+      <Surface
+        title={t('spec.try.title')}
+        actions={
+          <Button
+            id={TRY_ENABLE_ID}
+            label={referenceMessage(t.locale, 'spec.reference.tryEnable')}
+            variant="primary"
+            disabled={!props.interactive}
+          />
+        }
+        body={<Text tone="muted">{referenceMessage(t.locale, 'spec.reference.tryHint')}</Text>}
+      />
+    )
   const state = props.tryState(operation)
   const sending = state.phase === 'sending'
   const keyParameter = tryParameters(operation).find(isIdempotencyHeader)
@@ -1545,6 +1625,13 @@ const TrySurface = (props: SpecViewProps & { model: SpecModel; operation: SpecOp
   return (
     <Surface
       title={t('spec.try.title')}
+      actions={
+        <Button
+          id={TRY_EXIT_ID}
+          label={referenceMessage(t.locale, 'spec.reference.tryExit')}
+          disabled={sending}
+        />
+      }
       body={
         <form
           id={TRY_FORM_ID}

@@ -1,8 +1,6 @@
 /*
- * The document around a Lantern page. Components own everything inside the
- * design-system root; this only lets the shell meet the viewport edges, gives
- * the canvas behind it the page colour in both schemes, and keeps the
- * runtime's mount points out of the shell's layout.
+ * Lantern owns the document, reference layout and endpoint links.
+ * Faifo Design owns the components placed in them.
  */
 @layer faifo.app {
   html,
@@ -11,26 +9,215 @@
     background: var(--faifo-page-bg);
   }
 
-  /*
-   * The runtime renders the navigation and the location bar into these
-   * wrappers. They generate no box, so the shell's sidebar and main column
-   * size and position their components exactly as if they were direct
-   * children. The main region keeps its box: it receives focus on navigation.
-   */
-  [data-ketspec] [data-spec-region="navigation"],
-  [data-ketspec] [data-spec-region="topbar"] {
-    display: contents;
+  [data-ketspec] {
+    --lantern-reading-width: 1400px;
   }
 
-  /* A reference reads as a document: its content stops at Lantern's reading width and is
-     centred in the main column, while the location bar keeps the full column. */
+  [data-ketspec] [data-spec-region="topbar"] {
+    border-block-end: var(--faifo-border-width-1) solid var(--faifo-panel-border);
+    background: var(--faifo-panel-bg);
+  }
+
+  [data-ketspec] [data-spec-topbar-content] {
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, var(--lantern-reading-width)) minmax(
+        max-content,
+        1fr
+      );
+    grid-template-areas: "brand source account" "feedback feedback feedback";
+    align-items: center;
+    gap: var(--faifo-layout-gap);
+    padding: var(--faifo-space-2) var(--faifo-layout-gap);
+  }
+
+  [data-ketspec] [data-spec-topbar-brand] {
+    grid-area: brand;
+    justify-self: start;
+  }
+
+  [data-ketspec] [data-spec-topbar-account] {
+    grid-area: account;
+    justify-self: end;
+  }
+
+  [data-ketspec] [data-spec-openapi-form] {
+    display: grid;
+    grid-area: source;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    border: var(--faifo-border-width-1) solid var(--faifo-input-border);
+    border-radius: var(--faifo-radius-md);
+    background: var(--faifo-input-bg);
+  }
+
+  [data-ketspec] [data-spec-openapi-form]:has(#spec-openapi-url:focus) {
+    border-color: var(--faifo-input-border-focus);
+    box-shadow: var(--faifo-input-ring);
+  }
+
+  [data-ketspec] [data-spec-explore-action] {
+    border-inline-start: var(--faifo-border-width-1) solid var(--faifo-input-border);
+  }
+
+  [data-ketspec] [data-spec-openapi-feedback] {
+    grid-area: feedback;
+  }
+
+  @media (max-width: 48rem) {
+    [data-ketspec] [data-spec-topbar-content] {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "brand account" "source source" "feedback feedback";
+      align-items: center;
+    }
+  }
+
+  /* A document centered independently of the full-width brand bar. */
   [data-ketspec] [data-spec-region="main"] {
-    max-inline-size: 1400px;
+    max-inline-size: var(--lantern-reading-width);
     margin-inline: auto;
   }
 
-  /* Keep the console heading under the sticky topbar when its form is the native link target. */
-  [data-ketspec] #spec-try {
-    scroll-margin-block-start: calc(var(--faifo-app-topbar-height) + var(--faifo-gap-section));
+  [data-ketspec] [data-spec-search] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: var(--faifo-layout-gap);
+  }
+
+  [data-ketspec] [data-spec-operation] {
+    min-inline-size: 0;
+    border: var(--faifo-border-width-1) solid var(--faifo-panel-border);
+    border-radius: var(--faifo-radius-md);
+    background: var(--faifo-panel-bg);
+  }
+
+  [data-ketspec] [data-spec-operation-toggle] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--faifo-space-2);
+    min-block-size: var(--faifo-table-row-height);
+    padding: var(--faifo-space-2) var(--faifo-space-3);
+    border-radius: inherit;
+    color: var(--faifo-text-main);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+
+  [data-ketspec] [data-spec-operation-toggle]:hover {
+    background: var(--faifo-interactive-hover);
+  }
+
+  [data-ketspec] [data-spec-operation-toggle]:focus-visible {
+    outline: var(--faifo-border-width-2) solid var(--faifo-accent-text);
+    outline-offset: calc(-1 * var(--faifo-border-width-2));
+  }
+
+  [data-ketspec] [data-spec-operation-toggle][aria-expanded="true"] {
+    background: var(--faifo-panel-bg-subtle);
+  }
+
+  [data-ketspec] [data-spec-operation-chevron][data-open] {
+    rotate: 180deg;
+  }
+
+  [data-ketspec] [data-spec-operation-details]:not([hidden]) {
+    border-block-start: var(--faifo-border-width-1) solid var(--faifo-panel-border);
+    padding: var(--faifo-space-3);
+  }
+
+  [data-ketspec] [data-spec-payload-frame] {
+    position: relative;
+    min-inline-size: 0;
+    border-radius: var(--faifo-radius-md);
+    background: var(--faifo-input-bg);
+  }
+
+  [data-ketspec] :is(.spec-payload-editor, [data-spec-payload-overlay], [data-spec-payload-response]) {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    margin: 0;
+    padding: var(--faifo-space-3);
+    border: var(--faifo-border-width-1) solid var(--faifo-input-border);
+    border-radius: var(--faifo-radius-md);
+    font-family: var(--faifo-font-mono);
+    font-weight: var(--faifo-weight-medium);
+    font-size: var(--faifo-input-font-size);
+    line-height: var(--faifo-input-line-height);
+    letter-spacing: normal;
+    tab-size: 2;
+    white-space: pre;
+  }
+
+  [data-ketspec] .spec-payload-editor {
+    position: relative;
+    display: block;
+    inline-size: 100%;
+    overflow: auto;
+    resize: vertical;
+    color: var(--faifo-input-text);
+    background: var(--faifo-input-bg);
+  }
+
+  [data-ketspec] .spec-payload-editor[data-spec-payload-ready] {
+    color: transparent;
+    caret-color: var(--faifo-input-text);
+    background: transparent;
+  }
+
+  [data-ketspec] .spec-payload-editor:focus {
+    border-color: var(--faifo-input-border-focus);
+    outline: none;
+    box-shadow: var(--faifo-input-ring);
+  }
+
+  [data-ketspec] .spec-payload-editor[aria-invalid="true"] {
+    border-color: var(--faifo-danger);
+  }
+
+  [data-ketspec] [data-spec-payload-overlay] {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-color: transparent;
+    color: var(--faifo-input-text);
+    pointer-events: none;
+  }
+
+  [data-ketspec] [data-spec-payload-response] {
+    max-block-size: calc(var(--faifo-input-line-height) * 24);
+    overflow: auto;
+    color: var(--faifo-input-text);
+    background: var(--faifo-input-bg);
+  }
+
+  [data-ketspec] [data-spec-payload-response] > code {
+    font: inherit;
+  }
+
+  [data-ketspec] [data-spec-payload-token="key"] {
+    color: var(--faifo-accent-text);
+  }
+  [data-ketspec] [data-spec-payload-token="string"] {
+    color: var(--faifo-positive);
+  }
+  [data-ketspec] [data-spec-payload-token="number"] {
+    color: var(--faifo-warning);
+  }
+  [data-ketspec] [data-spec-payload-token="literal"] {
+    color: var(--faifo-text-secondary);
+  }
+
+  @media (forced-colors: active) {
+    [data-ketspec] [data-spec-payload-overlay] {
+      display: none;
+    }
+    [data-ketspec] .spec-payload-editor[data-spec-payload-ready] {
+      color: FieldText;
+    }
+    [data-ketspec] .spec-payload-editor:focus-visible {
+      outline: var(--faifo-border-width-2) solid Highlight;
+    }
   }
 }

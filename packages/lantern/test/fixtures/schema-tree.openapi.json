@@ -5,12 +5,33 @@
     "version": "1.0.0",
     "description": "A synthetic reference for nested and flat schema tables."
   },
-  "servers": [{ "url": "/api", "description": "Local example" }],
+  "servers": [
+    { "url": "/api", "description": "Local example" },
+    { "url": "/sandbox", "description": "Secondary sandbox" }
+  ],
   "paths": {
     "/projects": {
+      "get": {
+        "tags": ["Projects"],
+        "operationId": "listProjects",
+        "summary": "List projects",
+        "responses": {
+          "200": {
+            "description": "Projects listed",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": { "count": { "type": "integer" } } },
+                "example": { "count": 1 }
+              }
+            }
+          }
+        }
+      },
       "post": {
+        "tags": ["Projects"],
         "operationId": "createProject",
         "summary": "Create a project",
+        "security": [{ "bearer": [] }],
         "requestBody": {
           "required": true,
           "content": {
@@ -34,9 +55,18 @@
           }
         }
       }
+    },
+    "/metadata/danh-sach-cac-thuoc-tinh-bo-sung-trong-ho-so-du-an": {
+      "get": {
+        "tags": ["Metadata"],
+        "operationId": "readMetadata",
+        "summary": "Đọc danh sách các thuộc tính bổ sung trong hồ sơ dự án đang được theo dõi",
+        "responses": { "200": { "description": "Metadata read" } }
+      }
     }
   },
   "components": {
+    "securitySchemes": { "bearer": { "type": "http", "scheme": "bearer" } },
     "schemas": {
       "ProjectRequest": {
         "type": "object",
