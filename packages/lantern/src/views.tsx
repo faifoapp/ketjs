@@ -904,11 +904,33 @@ const localObject = (document: JsonObject, value: unknown): JsonObject | null =>
   return typeof ref === 'string' ? asObject(resolvePointer(document, ref)) : object
 }
 
-const mediaExample = (document: JsonObject, source: unknown, mediaType: string): unknown => {
-  const media = asObject(asObject(localObject(document, source)?.['content'])?.[mediaType])
+const localObjectChain = (document: JsonObject, value: unknown): JsonObject | null => {
+  const seen = new Set<JsonObject>()
+  let object = asObject(value)
+  while (object && typeof object['$ref'] === 'string') {
+    if (seen.has(object)) return null
+    seen.add(object)
+    try {
+      object = localObject(document, object)
+    } catch (error) {
+      if (error instanceof URIError) return null
+      throw error
+    }
+  }
+  return object
+}
+
+const rawMedia = (source: JsonObject | null, mediaType: string): unknown =>
+  asObject(source?.['content'])?.[mediaType]
+
+const mediaExample = (
+  document: JsonObject,
+  media: JsonObject | null,
+  resolveExample = localObject,
+): unknown => {
   if (media?.['example'] !== undefined) return media['example']
   for (const item of Object.values(asObject(media?.['examples']) ?? {})) {
-    const example = localObject(document, item)
+    const example = resolveExample(document, item)
     if (example?.['value'] !== undefined) return example['value']
   }
   return undefined
@@ -921,9 +943,9 @@ const presentExample = (mediaType: string, value: unknown) => {
   return null
 }
 
-const rawOperation = (model: SpecModel, operation: SpecOperation) =>
+const rawOperation = (model: SpecModel, operation: SpecOperation, resolvePath = localObject) =>
   asObject(
-    localObject(model.document, asObject(model.document['paths'])?.[operation.path])?.[operation.method],
+    resolvePath(model.document, asObject(model.document['paths'])?.[operation.path])?.[operation.method],
   )
 
 const requestExample = (
@@ -931,15 +953,24 @@ const requestExample = (
   operation: SpecOperation,
   body: NonNullable<SpecOperation['requestBody']>,
 ) => {
-  const explicit = mediaExample(
-    model.document,
-    rawOperation(model, operation)?.['requestBody'],
-    body.mediaType,
-  )
+  const source = localObject(model.document, rawOperation(model, operation)?.['requestBody'])
+  const explicit = mediaExample(model.document, asObject(rawMedia(source, body.mediaType)))
   if (explicit !== undefined) return presentExample(body.mediaType, explicit)
   if (!body.schema || !(JSON_MEDIA.test(body.mediaType) || /^text\/plain(?:;|$)/i.test(body.mediaType)))
     return null
   return presentExample(body.mediaType, exampleOf(model.document, body.schema))
+}
+
+const responseExample = (model: SpecModel, operation: SpecOperation, response: SpecResponse) => {
+  const { document } = model
+  const type = response.mediaType
+  if (!type) return null
+  const raw = asObject(rawOperation(model, operation, localObjectChain)?.['responses'])?.[response.status]
+  const source = localObjectChain(document, raw)
+  const media = localObjectChain(document, rawMedia(source, type))
+  const explicit = mediaExample(document, media, localObjectChain)
+  const schema = asObject(media?.['schema']) ?? response.schema
+  return presentExample(type, explicit === undefined ? schemaExample(document, schema) : explicit)
 }
 
 const ExampleView = (props: {
@@ -1289,15 +1320,7 @@ const ResponseBody = (props: {
   t: Translate
 }) => {
   const { response, model, operation, t } = props
-  const raw = asObject(rawOperation(model, operation)?.['responses'])?.[response.status]
-  const media = response.mediaType
-  const explicit = media ? mediaExample(model.document, raw, media) : undefined
-  const example = media
-    ? presentExample(
-        media,
-        explicit === undefined ? schemaExample(model.document, response.schema) : explicit,
-      )
-    : null
+  const example = responseExample(model, operation, response)
   return (
     <Stack
       gap="compact"
