@@ -29,6 +29,8 @@ export type SpecPageOptions = {
   url?: string
   locale?: string
   assets: SpecAssets
+  /** The host's Content Security Policy nonce, if one is in use. */
+  nonce?: string
   /** Forces a colour scheme; by default the reader's system setting applies. */
   theme?: 'light' | 'dark'
   /** Seconds before an unanswered try-it request is abandoned. Default 30. */
@@ -88,6 +90,7 @@ export const renderSpecPage = (options: SpecPageOptions): string => {
   )
   const attribute = (name: string, value: string | undefined) =>
     value === undefined ? '' : ` ${name}="${escapeHtml(value)}"`
+  const nonce = attribute('nonce', options.nonce)
   return `<!doctype html>
 <html lang="${t.locale}"${attribute('data-theme', options.theme)}>
 <head>
@@ -104,7 +107,7 @@ export const renderSpecPage = (options: SpecPageOptions): string => {
 <div id="spec" data-faifo-design data-presentation="grouped" data-density="compact" data-ketspec${attribute('data-theme', options.theme)}${attribute('data-spec-url', options.document === undefined ? options.specUrl : undefined)}${attribute('data-brand-image', options.assets.logo)}${attribute('data-brand-dark-image', options.assets.logoDark)}${attribute('data-spec-timeout', options.timeoutSeconds === undefined ? undefined : String(timeoutSeconds))}>
 ${app}
 </div>
-${options.document === undefined ? '' : `<script type="application/json" id="spec-document">${scriptJson(options.document)}</script>\n`}<script type="module" src="${escapeHtml(options.assets.script)}"></script>
+${options.document === undefined ? '' : `<script type="application/json" id="spec-document"${nonce}>${scriptJson(options.document)}</script>\n`}<script type="module" src="${escapeHtml(options.assets.script)}"${nonce}></script>
 </body>
 </html>
 `
