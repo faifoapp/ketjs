@@ -10,7 +10,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { SPEC_LOCALES } from './messages.ts'
+import { matchSpecLocale, SPEC_LOCALES } from './messages.ts'
 import { readSpec } from './model.ts'
 import { renderSpecPage } from './page.ts'
 
@@ -36,14 +36,15 @@ const parse = (argv: readonly string[]) => {
     options[flag.slice(2)] = value
   }
   if (!options.out) fail('--out is required')
-  if (options.lang && !(SPEC_LOCALES as readonly string[]).includes(options.lang))
-    fail(`unsupported language ${options.lang}`)
+  const lang = options.lang
+    ? (matchSpecLocale(options.lang) ?? fail(`unsupported language ${options.lang}`))
+    : undefined
   if (options.theme && options.theme !== 'light' && options.theme !== 'dark')
     fail(`unsupported theme ${options.theme}`)
   return {
     input: resolve(input),
     out: resolve(options.out),
-    lang: options.lang,
+    lang,
     theme: options.theme as 'light' | 'dark' | undefined,
   }
 }

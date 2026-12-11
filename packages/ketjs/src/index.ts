@@ -104,6 +104,27 @@ export { enforcePolicy } from './server/policy.ts'
 export type { PolicyDecision, PolicyDenialEvidence } from './server/policy.ts'
 export { project } from './server/project.ts'
 export { httpRoutes } from './server/http-binding.ts'
+export { serviceRpcContracts, serviceRpcContractSource } from './kernel/service-rpc.ts'
+export type {
+  ServiceRpcBinding,
+  ServiceRpcContract,
+  ServiceRpcGrant,
+  ServiceRpcIdentity,
+  ServiceRpcSpec,
+} from './kernel/service-rpc.ts'
+export type {
+  ServiceRpcCode,
+  ServiceRpcDispatcher,
+  ServiceRpcFailure,
+  ServiceRpcRequest,
+  ServiceRpcResult,
+} from './server/service-rpc.ts'
+export { createServiceRpcClient } from './server/service-rpc-client.ts'
+export type {
+  ServiceRpcCallOptions,
+  ServiceRpcClient,
+  ServiceRpcRemote,
+} from './server/service-rpc-client.ts'
 export type { HttpEndpoint, HttpRouteGroup } from './server/http-binding.ts'
 export { isSameOriginRequest, createClientAddressResolver } from './server/request.ts'
 export { httpContracts, httpOpenApiDocument } from './kernel/openapi.ts'

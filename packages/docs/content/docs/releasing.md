@@ -22,12 +22,14 @@ the package that names it.
 ## One-time npm setup
 
 The `@faifoapp` scope must belong to the npm account or organization performing the release. Configure the
-GitHub `npm` environment with required reviewers and an `NPM_TOKEN` secret that can publish public packages
-under that scope. Keep two-factor authentication enabled for the npm account.
+GitHub `npm` environment with required reviewers and an `NPM_PUBLISH_TOKEN` secret that can publish
+public packages under that scope. Only the publish step receives it as `NODE_AUTH_TOKEN`. Keep
+two-factor authentication enabled for the npm account.
 
-The workflow requests an OIDC token and publishes with npm provenance. After the first release creates the
-packages, configure npm trusted publishing for this repository and remove the long-lived token when the npm
-account supports that transition.
+The workflow uses a GitHub-hosted runner, requests an OIDC token, and publishes with npm provenance.
+The release runner does not follow the self-hosted runner setting used by other workflows. After the
+first release creates the packages, configure npm trusted publishing for this repository and remove
+the token when the npm account supports that transition.
 
 ## One-time documentation deploy setup
 

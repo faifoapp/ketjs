@@ -16,7 +16,7 @@ if (root) {
     root,
     document: embedded?.textContent ? JSON.parse(embedded.textContent) : undefined,
     specUrl: root.dataset.specUrl,
-    locale: document.documentElement.lang,
+    locale: root.dataset.specBaseLocale ?? document.documentElement.lang,
     brand: {
       href: brandHref,
       image: root.dataset.brandImage ?? '',

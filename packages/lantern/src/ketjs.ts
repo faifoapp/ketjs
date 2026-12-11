@@ -7,6 +7,8 @@ export type LanternRoutesOptions = Pick<SpecPageOptions, 'theme' | 'timeoutSecon
   /** Exact route path in the KetJS deployment, e.g. `/spec` or `/tune/spec`. */
   path: string
   document: unknown
+  /** Set false to omit the page and all six assets from the deployment. Defaults to enabled. */
+  enabled?: boolean
   /** Let guests reach the reference and its assets in an authenticated deployment. */
   anonymous?: boolean
   /** An external mount prefix stripped before KetJS sees the request. */
@@ -48,6 +50,7 @@ const isDocument = (value: unknown): value is Record<string, unknown> =>
 
 /** Register a reference and its six fixed assets as ordinary KetJS module routes. */
 export function lanternRoutes(options: LanternRoutesOptions): Record<string, RouteEntry> {
+  if (options.enabled === false) return {}
   const path = mountPath(options.path)
   const render = options.renderPage ?? renderSpecPage
   const route = (

@@ -4,10 +4,18 @@
  * script, and links work as ordinary navigation.
  */
 import { escapeHtml, renderToStaticString } from '@faifoapp/ketjs-view'
-import { specTranslator } from './messages.ts'
+import { languageHref, readAppearance } from './appearance.ts'
+import { specLocale, specTranslator } from './messages.ts'
 import { findOperation, readSpec } from './model.ts'
 import { initialValues } from './request.ts'
-import { routeFrom, routeSearch, SpecApp, type SpecRoute, type SpecState, type TryState } from './views.tsx'
+import {
+  ReferenceApp,
+  routeFrom,
+  routeSearch,
+  type SpecRoute,
+  type SpecState,
+  type TryState,
+} from './views.tsx'
 
 export type SpecAssets = {
   /** The browser runtime, `dist/browser/ketspec.mjs` of this package. */
@@ -47,11 +55,13 @@ export const scriptJson = (value: unknown): string =>
     .replaceAll(' ', '\\u2029')
 
 export const renderSpecPage = (options: SpecPageOptions): string => {
-  const t = specTranslator(options.locale)
   const timeoutSeconds = options.timeoutSeconds ?? 30
   if (!Number.isInteger(timeoutSeconds) || timeoutSeconds < 1)
     throw new RangeError('timeoutSeconds must be a positive whole number')
   const url = new URL(options.url ?? '/', 'http://spec.invalid')
+  const appearance = readAppearance(url.searchParams, options)
+  const t = specTranslator(appearance.locale)
+  const theme = appearance.theme === 'system' ? undefined : appearance.theme
   const route: SpecRoute = routeFrom(url.searchParams)
   // Without an address the page is a static file that may be hosted under any path, so
   // links carry only their query and resolve against wherever the page is served.
@@ -74,7 +84,7 @@ export const renderSpecPage = (options: SpecPageOptions): string => {
     ? `${operation.summary ?? operation.operationId ?? operation.path} · ${model?.title} · ${t('spec.brand')}`
     : `${model?.title ?? t('spec.brand')} · ${t('spec.brand')}`
   const app = renderToStaticString(
-    SpecApp({
+    ReferenceApp({
       state,
       route,
       t,
@@ -86,17 +96,19 @@ export const renderSpecPage = (options: SpecPageOptions): string => {
       },
       tryState,
       timeoutSeconds,
+      theme: appearance.theme,
+      languageHref: (locale) => languageHref(path, url, locale),
     }),
   )
   const attribute = (name: string, value: string | undefined) =>
     value === undefined ? '' : ` ${name}="${escapeHtml(value)}"`
   const nonce = attribute('nonce', options.nonce)
   return `<!doctype html>
-<html lang="${t.locale}"${attribute('data-theme', options.theme)}>
+<html lang="${t.locale}"${attribute('data-theme', theme)}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="${options.theme ?? 'light dark'}">
+<meta name="color-scheme" content="${theme ?? 'light dark'}">
 <meta name="generator" content="${escapeHtml(t('spec.brand'))}">
 <title>${escapeHtml(title)}</title>
 <link rel="icon" href="${escapeHtml(options.assets.favicon)}" type="image/svg+xml">
@@ -104,7 +116,7 @@ export const renderSpecPage = (options: SpecPageOptions): string => {
 <link rel="stylesheet" href="${escapeHtml(options.assets.styles)}">
 </head>
 <body>
-<div id="spec" data-faifo-design data-presentation="grouped" data-density="compact" data-ketspec${attribute('data-theme', options.theme)}${attribute('data-spec-url', options.document === undefined ? options.specUrl : undefined)}${attribute('data-brand-image', options.assets.logo)}${attribute('data-brand-dark-image', options.assets.logoDark)}${attribute('data-spec-timeout', options.timeoutSeconds === undefined ? undefined : String(timeoutSeconds))}>
+<div id="spec" data-faifo-design data-presentation="grouped" data-density="compact" data-ketspec${attribute('data-theme', theme)}${attribute('data-spec-base-locale', specLocale(options.locale))}${attribute('data-spec-base-theme', options.theme ?? 'system')}${attribute('data-spec-url', options.document === undefined ? options.specUrl : undefined)}${attribute('data-brand-image', options.assets.logo)}${attribute('data-brand-dark-image', options.assets.logoDark)}${attribute('data-spec-timeout', options.timeoutSeconds === undefined ? undefined : String(timeoutSeconds))}>
 ${app}
 </div>
 ${options.document === undefined ? '' : `<script type="application/json" id="spec-document"${nonce}>${scriptJson(options.document)}</script>\n`}<script type="module" src="${escapeHtml(options.assets.script)}"${nonce}></script>
