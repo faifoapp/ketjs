@@ -137,8 +137,9 @@ has no runtime dependencies.
 These five packages share the framework release. KetSuite, its design system, Flow, and Website
 clients live outside this repository and consume ketjs from npm.
 
-[Lantern](packages/lantern/README.md) turns an OpenAPI 3 document into a static API reference and
-request console. It builds and packs independently and is not part of the framework release.
+[Lantern](packages/lantern/README.md) turns an OpenAPI 3 document into an API reference and request
+console. Serve it as a static site or mount it with the optional KetJS module adapter. It builds
+and packs independently and is not part of the framework release.
 
 ## Get started
 
