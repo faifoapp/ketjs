@@ -69,6 +69,12 @@ test('ketspec page: a static page renders a single-app shell with path-relative 
   assert.doesNotMatch(embedded, /<script>alert/)
 })
 
+test('ketspec page: the CSP nonce is escaped on both script elements', () => {
+  const html = renderSpecPage({ document, assets, nonce: `one"<&two` })
+  const attributes = [...html.matchAll(/<script[^>]*\bnonce="([^"]*)"/g)].map((match) => match[1])
+  assert.deepEqual(attributes, ['one&quot;&lt;&amp;two', 'one&quot;&lt;&amp;two'])
+})
+
 test('ketspec page: an operation renders its request, responses and a console that sends nothing on the server', () => {
   const html = renderSpecPage({ document, assets, url: '/docs/api?operation=createOrder', locale: 'en' })
   assert.match(html, /<title>Create an order · Orders .* · Lantern<\/title>/)

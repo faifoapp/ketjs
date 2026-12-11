@@ -13,7 +13,7 @@ show the schema-derived example and live console alongside the reference. The
 
 Lantern is maintained in KetJS but versioned and packaged separately from the framework.
 Use Node.js 24.24.0 or later on 24.x, or 26.15.0 or later. Once the prerelease is
-published, install it from npm's `next` channel. Use `@faifoapp/lantern@1.0.0-rc.4`
+published, install it from npm's `next` channel. Use `@faifoapp/lantern@1.0.0-rc.5`
 instead if you want to pin this exact candidate.
 
 ```sh
@@ -36,7 +36,7 @@ Install that tarball in the project containing the API description.
 
 ```sh
 # Run from: /path/to/api-project
-npm install --save-dev /path/to/ketjs/packages/lantern/faifoapp-lantern-1.0.0-rc.4.tgz
+npm install --save-dev /path/to/ketjs/packages/lantern/faifoapp-lantern-1.0.0-rc.5.tgz
 npx lantern build openapi.json --out site --lang en --theme light
 ```
 
@@ -46,7 +46,64 @@ the logos. Any static file server can host the directory, under any path: the
 application keeps its place in the query string (`?operation=`, `?group=`,
 `?q=`), so links are shareable and Back/Forward work without rewrite rules.
 
-## Inside a server
+## Inside a KetJS server
+
+Install the server and Lantern in the application. The adapter uses the public
+KetJS 1.0.0-rc.4 route and request contracts.
+
+```sh
+# Run from: /path/to/api-project
+npm install --save-exact @faifoapp/ketjs@1.0.0-rc.4 @faifoapp/lantern@1.0.0-rc.5
+```
+
+```ts
+// File: example-api/server/reference.ts
+import { defineModule } from '@faifoapp/ketjs'
+import { lanternRoutes } from '@faifoapp/lantern/ketjs'
+import document from './openapi.json' with { type: 'json' }
+
+export const reference = defineModule({
+  name: 'reference',
+  routes: lanternRoutes({ path: '/spec', document }),
+})
+```
+
+Include the module in your deployment. The adapter serves the reference and all
+six of its assets with their media types. Each route accepts `GET` and `HEAD`
+and otherwise responds with `405` and `Allow: GET, HEAD` after KetJS authorizes
+the request. In an authenticated deployment, KetJS protects all seven routes
+by default. Set `anonymous: true` only if guests should see the reference and
+the embedded OpenAPI document. This does not change access to the API itself.
+
+Use `path: '/tune/spec'` when KetJS sees that full path. If the host strips an
+external prefix before forwarding requests, keep `path: '/spec'` and supply a
+callback such as `basePath: () => '/tune'` to set the external prefix. Use trusted
+host configuration for this callback. Lantern does not infer a prefix from
+request headers. Paths are literal, absolute paths without a trailing slash
+(except `/`). Navigation keeps its query parameters under either mount.
+
+By default Lantern preserves the document's `servers`. Set `tryIt: 'same-origin'`
+when your API actually lives at the parent of the reference path. This sets only
+the top-level `servers` of the embedded copy, to `/` for `/spec` or `/tune` for
+`/tune/spec`. It does not mutate the input, register API endpoints, or proxy
+requests. The browser still calls the server directly, and its server field
+remains editable.
+
+Pass a fixed `locale` or use `locale: (request) => localeForRequest(request)`,
+where `localeForRequest` is your application's locale resolver. Return the
+single language tag your host selected, for example `vi` for a request with
+`Accept-Language: vi,en;q=0.8`. Do not return the entire header.
+
+The adapter passes KetJS's request CSP nonce to `renderSpecPage`, which escapes
+it on both script elements. To keep a host-specific shell, pass
+`renderPage(options, request)` and reuse the generated `options` including
+`assets`, `url` and `nonce`. The callback returns trusted application markup.
+
+## Other server hosts
+
+The root package API, static CLI and browser bundle do not require the KetJS
+server. Other hosts can continue to serve their own assets and call `renderSpecPage`.
+Pass `nonce` if your host's script policy uses one.
 
 ```ts
 // File: example-api/server/reference.ts
@@ -141,8 +198,9 @@ runs on pushes to matching `fix/lantern-*` branches. Once the workflow is on the
 default branch, a maintainer can also run it manually on the intended release
 ref. Use a run for the exact source commit you intend to publish. The GitHub-hosted
 build job checks Node.js security support, tests Lantern, then installs and smoke-tests
-the packed tarball in a clean project. A separate job uses GitHub OIDC and npm's
-Sigstore signer to produce and verify an npm-compatible SLSA provenance bundle.
+the packed tarball in clean projects with and without the KetJS server. A separate
+job uses GitHub OIDC and npm's Sigstore signer to produce and verify an npm-compatible
+SLSA provenance bundle.
 Neither job publishes anything or uses npm publishing credentials.
 
 Download `lantern-release-<commit>` from the successful run. It contains the exact
@@ -163,7 +221,7 @@ Do not set a separate npm `provenance` flag or config for this invocation.
 ```sh
 # Run from: /path/to/lantern-release-artifact
 node /path/to/ketjs/packages/lantern/tools/npm-with-provenance-file.mjs "$(npm root -g)" \
-  publish ./faifoapp-lantern-1.0.0-rc.4.tgz \
+  publish ./faifoapp-lantern-1.0.0-rc.5.tgz \
   --access public --tag next --provenance-file ./npm-provenance.json
 ```
 
