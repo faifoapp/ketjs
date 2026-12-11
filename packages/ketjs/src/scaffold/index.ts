@@ -13,7 +13,7 @@
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const VERSION = '1.0.0-rc.3'
+const VERSION = '1.0.0-rc.6'
 const SPEC_VERSION = '0.1.41'
 const TEMPLATES = new URL('./templates/', import.meta.url)
 

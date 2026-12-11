@@ -20,7 +20,8 @@ permissions:
 
 jobs:
   publish:
-    runs-on: ${{ vars.CI_RUNNER == 'self-hosted' && 'kv-ci' || 'ubuntu-24.04' }}
+    # npm provenance requires a GitHub-hosted runner.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: npm
     steps:
@@ -72,7 +73,7 @@ jobs:
       - name: publish packages resumably
         run: node tools/release.mjs publish
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_PUBLISH_TOKEN }}
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
 
       - name: verify documentation and labs with the published npm packages

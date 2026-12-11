@@ -1,6 +1,6 @@
 {
   "name": "@faifoapp/ketjs",
-  "version": "1.0.0-rc.3",
+  "version": "1.0.0-rc.6",
   "description": "Ket — a zero-dependency, module-composable, theme-driven fullstack framework for Node.",
   "type": "module",
   "license": "MIT",
@@ -59,7 +59,7 @@
     "ket": "dist/cli.js"
   },
   "dependencies": {
-    "@faifoapp/ketjs-view": "1.0.0-rc.3"
+    "@faifoapp/ketjs-view": "1.0.0-rc.6"
   },
   "peerDependencies": {
     "@bufbuild/protobuf": "^2.17.0",

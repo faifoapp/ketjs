@@ -34,7 +34,7 @@ The adapter is a separate package. In a disposable extension of the lab:
 
 ```bash
 # Run from: learn_api
-npm install @faifoapp/ketjs-postgres@1.0.0-rc.3 postgres
+npm install @faifoapp/ketjs-postgres@1.0.0-rc.6 postgres
 ```
 
 Configure `serve.openStore` to create and open `postgresAdapter(config.databaseUrl ?? '')`, as shown in the adapter reference. Set `DATABASE_URL` to a local disposable database. Keep credentials outside source control.
