@@ -5,7 +5,7 @@ group: Project evolution
 order: 6
 ---
 
-KetJS coordinates the following packages under one version. MySQL joins the inventory after RC6:
+KetJS coordinates the following packages under one version. MySQL joined the inventory in 1.1.0-rc.1:
 
 1. `@faifoapp/ketjs-view`
 2. `@faifoapp/ketjs-view-tools`

@@ -27,8 +27,6 @@ These features are outside the 1.0 scope. The linked plans track deferred work.
   transforms, focal points and document previews.
 - **OAuth, social login and two-factor authentication (2FA).** The [authentication starter](/docs/auth-starter/)
   ships local sign-in. Applications choose and integrate their own identity services for these flows.
-- **MySQL.** The supported datastore options are SQLite and PostgreSQL. See the
-  [support matrix](/docs/support-policy/#supported-runtimes).
 - **Edge and serverless runtimes.** The supported production deployment runs HTTP and worker processes
   on Node.js on Linux. See [Deployment](/docs/deployment/).
 - **Theme-owned routes.** Themes fill regions. Applications and modules own [HTTP routes](/docs/http/).

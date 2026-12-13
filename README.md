@@ -136,7 +136,7 @@ has no runtime dependencies.
 | [`@faifoapp/ketjs-view-tools`](packages/ketjs-view-tools) | Static page building, asset bundling, and development tools |
 | [`@faifoapp/create-view`](packages/create-view) | Static-site scaffolding |
 
-These packages share the framework release starting with the first release after RC6 that includes MySQL. KetSuite, its design system, Flow, and Website
+These packages share one framework release; MySQL joined them in 1.1.0-rc.1. KetSuite, its design system, Flow, and Website
 clients live outside this repository and consume ketjs from npm.
 
 [Lantern](packages/lantern/README.md) turns an OpenAPI 3 document into an API reference and request

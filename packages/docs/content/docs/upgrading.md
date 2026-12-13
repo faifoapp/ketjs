@@ -18,6 +18,10 @@ ketjs `{{VERSION}}` requires Node.js 24.24.0 or later on 24.x, or 26.15.0 or lat
 Update development, CI and production images before upgrading. See [Changes in 1.0](#changes-in-1-0)
 for the affected contracts, or [Changes in 0.9.0](#changes-in-0-9-0) for the previous line.
 
+The 1.1 line adds the optional MySQL 8.4 adapter `@faifoapp/ketjs-mysql` without changing SQLite or
+PostgreSQL deployments. Adopting MySQL is an explicit datastore choice: follow
+[MySQL 8.4 external apply](/docs/migrations/#mysql-8-4-external-apply) for its schema workflow.
+
 The 0.8.0 release added opt-in Mirror and island stores without changing application data schemas.
 Use the dedicated `/mirror` and `/store` entry points. Mirror scope must follow the authenticated user
 and tenant context, and its browser listeners belong to an explicit lifetime. Create stores per island
