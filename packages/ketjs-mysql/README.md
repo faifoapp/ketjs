@@ -78,15 +78,19 @@ the account used by `serve.openReadStore` for `ket migrate status`. Status
 reports the latest matching artifact without writing migration history.
 Run schema changes while application writers and other schema
 operators are stopped. The datastore must be dedicated to the deployment's
-committed models and the supported KetJS session store.
+committed models and the KetJS session and sequence stores.
 
 Only additive model migrations are supported. MySQL does not support this
 package's auto-apply, legacy migration, baseline or manual transaction
 callback paths. Use `ket migrate generate --dialect mysql` for SQL output.
-The legacy `renderSql` API rejects MySQL adapters. The database session store
-can initialize its complete table in one statement at boot. Its table is verified
-before accepting session traffic. Database-backed jobs, schedules,
-idempotency, rate limits, sequences and the database stream store are not
+The legacy `renderSql` API rejects MySQL adapters. KetJS verifies the session
+and document sequence tables before serving traffic. On startup, each datastore
+initializes a missing `ket_sequence` table with a single InnoDB `CREATE TABLE`
+after the model artifact chain matches. The startup account needs `CREATE` for
+the first initialization and the runtime account needs `SELECT`, `INSERT`, and
+`UPDATE` on `ket_sequence`. `ctx.sequence()` uses a company-local counter by
+default and participates in the caller's transaction when there is one.
+Database-backed jobs, schedules, idempotency, rate limits and the database stream store are not
 supported. Functions that require KetJS transactional idempotency are not
 supported. Use the public adapter transaction boundary for an in-process unit
 of work. Use `ctx.tx` in HTTP function handlers when a later failure must roll

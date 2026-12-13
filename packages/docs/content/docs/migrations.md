@@ -79,6 +79,10 @@ requires the catalog to match the release tip. `ket migrate apply`, `ket migrate
 and the legacy migration writer refuse MySQL before issuing DDL. The public `renderSql`
 API also rejects MySQL adapters.
 
+After the model artifact chain matches, boot can initialize the missing `ket_sequence`
+system table with one InnoDB `CREATE TABLE`. This step runs before the first request
+for each datastore. Status checks the table's shape when it is present.
+
 ### Starting from an existing database
 
 For a new database, replay the chain from the start. For an existing legacy database, first generate the

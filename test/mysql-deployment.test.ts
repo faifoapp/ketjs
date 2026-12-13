@@ -14,7 +14,10 @@ import {
   from,
   gte,
   json,
+  KetError,
   migrateOne,
+  nextSequenceNumber,
+  peekSequenceNumber,
   schemaFromManifest,
   withHeaders,
 } from '@faifoapp/ketjs'
@@ -110,15 +113,24 @@ const fixture = (extra: boolean) =>
           return ctx.db.select(item, { id })
         },
       },
+      issue: {
+        input: { id: 'id' },
+        effects: [`write:${item}`],
+        handler: async (ctx, { id }) => {
+          await ctx.db.update(item, { id }, { label: 'Issued' })
+          await ctx.db.update(item, { id }, { enabled: false })
+          return ctx.sequence('inventory.number')
+        },
+      },
       fail: {
         input: { id: 'id' },
         effects: [`write:${item}`],
         handler: (ctx, { id }) =>
           ctx.tx(async (tx) => {
             await tx.db.update(item, { id }, { label: 'rolled back', note: 'also rolled back' })
-            await tx.db.update(item, { id }, { enabled: false })
+            await tx.db.update(item, { id }, { enabled: true })
             await tx.sequence('inventory.number')
-            return null
+            throw new KetError({ code: 'E_INVENTORY_ISSUE', message: 'the item could not be issued' })
           }),
       },
       remove: {
@@ -320,14 +332,27 @@ test('MySQL deployment refuses partial history, recovers externally, and serves 
     } finally {
       await adapter.exec('ALTER TABLE inventory_category REMOVE PARTITIONING')
     }
+
+    await adapter.exec(`CREATE TABLE ket_sequence (id VARBINARY(32) PRIMARY KEY, next BIGINT NOT NULL)
+      ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin`)
+    try {
+      const sequenceDrift = /column ket_sequence.id has unexpected type/
+      await assert.rejects(migrationArtifactStatus(adapter, chain), sequenceDrift)
+      await assert.rejects(bootDeployment(spec, options), sequenceDrift)
+      assert.equal((await adapter.introspect()).ket_sequence?.id, 'varbinary(32)')
+    } finally {
+      await adapter.exec('DROP TABLE ket_sequence')
+    }
     assert.deepEqual((await migrationArtifactStatus(adapter, chain)).pending, [])
     assert.equal((await adapter.introspect()).ket_migration_history, undefined)
+    assert.equal((await adapter.introspect()).ket_sequence, undefined)
     await assert.rejects(
       bootDeployment({ ...spec, serve: { ...spec.serve, rateLimit: () => null } }, options),
       /rate limiting is not supported/,
     )
 
     server = await bootDeployment(spec, options)
+    assert.equal((await adapter.introspect()).ket_sequence?.id, 'varbinary(3072)')
     await assert.rejects(server.streams.open('unsupported'), /database stream store is not supported/)
     assert.equal((await adapter.introspect()).ket_stream, undefined)
     const origin = `http://127.0.0.1:${server.port}`
@@ -387,14 +412,71 @@ test('MySQL deployment refuses partial history, recovers externally, and serves 
     assert.equal((await fn('list', { offset: 0 }, beta)).body.value[0].id, 'C')
     assert.deepEqual((await fn('rename', { id: 'C', label: 'Cross tenant' })).body.value, [])
     assert.equal((await fn('rename', { id: 'A', label: 'Edited' })).body.value[0].label, 'Edited')
+
+    const issue = await fn('issue', { id: 'A' })
+    assert.equal(issue.status, 200)
+    assert.equal(issue.body.value, 1)
+    const betaIssue = await fn('issue', { id: 'C' }, beta)
+    assert.equal(betaIssue.status, 200)
+    assert.equal(betaIssue.body.value, 1)
+
     const failed = await fn('fail', { id: 'A' })
     assert.equal(failed.status, 400)
-    assert.match(JSON.stringify(failed.body), /database-backed sequences is not supported/)
+    assert.match(JSON.stringify(failed.body), /the item could not be issued/)
     const afterFail = (await fn('list', { offset: 0 })).body.value[0]
-    assert.equal(afterFail.label, 'Edited')
-    assert.equal(afterFail.enabled, true)
+    assert.equal(afterFail.label, 'Issued')
+    assert.equal(afterFail.enabled, false)
     assert.equal(afterFail.note, null)
-    assert.equal((await adapter.introspect()).ket_sequence, undefined)
+
+    const alphaScope = { company: 'alpha' }
+    assert.equal(await peekSequenceNumber(adapter, 'inventory.number', { scope: alphaScope }), 2)
+    assert.equal(
+      await nextSequenceNumber(adapter, 'inventory.number', { scope: alphaScope, dryRun: true }),
+      2,
+    )
+    assert.equal((await fn('issue', { id: 'A' })).body.value, 2)
+
+    const concurrency = await Promise.all(
+      Array.from({ length: 20 }, () =>
+        nextSequenceNumber(adapter, 'inventory.concurrent', { scope: alphaScope }),
+      ),
+    )
+    assert.deepEqual(
+      concurrency.sort((a, b) => a - b),
+      Array.from({ length: 20 }, (_, i) => i + 1),
+    )
+    const sameTransaction = await adapter.tx((tx) =>
+      Promise.all(
+        Array.from({ length: 4 }, () =>
+          nextSequenceNumber(tx, 'inventory.concurrent', { scope: alphaScope }),
+        ),
+      ),
+    )
+    assert.deepEqual(
+      sameTransaction.sort((a, b) => a - b),
+      [21, 22, 23, 24],
+    )
+    assert.equal(
+      await nextSequenceNumber(adapter, 'inventory.shared', { scope: alphaScope, shared: true, start: 100 }),
+      100,
+    )
+    assert.equal(await nextSequenceNumber(adapter, 'inventory.shared', { scope: { company: '-' } }), 1)
+    assert.equal(
+      await nextSequenceNumber(adapter, 'inventory.shared', { scope: { company: 'beta' }, shared: true }),
+      101,
+    )
+    assert.equal(
+      await nextSequenceNumber(adapter, 'inventory.limited', {
+        scope: alphaScope,
+        start: Number.MAX_SAFE_INTEGER,
+      }),
+      Number.MAX_SAFE_INTEGER,
+    )
+    await assert.rejects(
+      nextSequenceNumber(adapter, 'inventory.limited', { scope: alphaScope }),
+      /positive safe integer/,
+    )
+
     assert.ok((await adapter.introspect()).ket_session)
     assert.deepEqual((await migrationArtifactStatus(adapter, chain)).pending, [])
     assert.equal((await fn('remove', { id: 'A' })).status, 200)

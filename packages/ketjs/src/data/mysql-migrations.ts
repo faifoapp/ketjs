@@ -92,6 +92,14 @@ export function renderMysqlMigration(before: Schema, after: Schema): string[] {
 }
 
 const SESSION_TABLE = 'ket_session'
+const SEQUENCE_TABLE = 'ket_sequence'
+export const mysqlSequenceKeyBytes = 3072
+const sequenceKeyType = `VARBINARY(${mysqlSequenceKeyBytes})`
+
+const mysqlSequenceDdl = `CREATE TABLE IF NOT EXISTS ${SEQUENCE_TABLE} (
+  id ${sequenceKeyType} PRIMARY KEY,
+  next BIGINT NOT NULL
+) ${ddlOptions}`
 
 /** A single atomic InnoDB CREATE with all session indexes; never changes existing tables. */
 export const mysqlSessionDdl = `CREATE TABLE IF NOT EXISTS ${SESSION_TABLE} (
@@ -207,7 +215,13 @@ export async function readMysqlCatalog(tx: Adapter): Promise<Catalog> {
 function compareTable(
   catalog: Catalog,
   name: string,
-  columns: ReadonlyArray<{ name: string; base: FieldBase; by?: string; optional: boolean }>,
+  columns: ReadonlyArray<{
+    name: string
+    base: FieldBase
+    by?: string
+    optional: boolean
+    physical?: { type: string; collation: string | null }
+  }>,
   indexes: ReadonlyArray<{ name: string; fields: string[]; unique: boolean }>,
 ): string[] {
   const relation = catalog.tables.get(name)
@@ -233,12 +247,14 @@ function compareTable(
       continue
     }
     held.delete(column.name)
-    const type = mysqlDialect
-      .columnSql({ base: mysqlColumnBase(column) })
-      .split(' CHARACTER SET ')[0]!
-      .toLowerCase()
-    const collation =
-      column.base === 'id' || column.base === 'ref' || column.base === 'text' ? mysqlCollation : null
+    const { type, collation } = column.physical ?? {
+      type: mysqlDialect
+        .columnSql({ base: mysqlColumnBase(column) })
+        .split(' CHARACTER SET ')[0]!
+        .toLowerCase(),
+      collation:
+        column.base === 'id' || column.base === 'ref' || column.base === 'text' ? mysqlCollation : null,
+    }
     if (
       actual.type !== type ||
       actual.collation !== collation ||
@@ -324,10 +340,46 @@ export async function prepareMysqlSessions(adapter: Adapter): Promise<void> {
   if (issues.length) mysqlMigrationError(`MySQL session schema drift:\n  - ${issues.join('\n  - ')}`)
 }
 
+function sequenceIssues(catalog: Catalog): string[] {
+  return compareTable(
+    catalog,
+    SEQUENCE_TABLE,
+    [
+      {
+        name: 'id',
+        base: 'id',
+        optional: false,
+        physical: { type: sequenceKeyType.toLowerCase(), collation: null },
+      },
+      { name: 'next', base: 'int', optional: false },
+    ],
+    [{ name: 'PRIMARY', fields: ['id'], unique: true }],
+  )
+}
+
+const preparedMysqlSequences = new WeakSet<object>()
+
+export async function prepareMysqlSequences(adapter: Adapter): Promise<void> {
+  // The root prepares the store before serving requests. DDL must never run on
+  // a scoped adapter, where MySQL would implicitly commit business writes.
+  const identity = adapter.databaseIdentity ?? adapter
+  if (adapter.transaction || preparedMysqlSequences.has(identity)) return
+  const inspect = () => adapter.tx(readMysqlCatalog)
+  let catalog = await inspect()
+  if (!catalog.tables.has(SEQUENCE_TABLE)) {
+    await adapter.exec(mysqlSequenceDdl)
+    catalog = await inspect()
+  }
+  const issues = sequenceIssues(catalog)
+  if (issues.length) mysqlMigrationError(`MySQL sequence schema drift:\n  - ${issues.join('\n  - ')}`)
+  preparedMysqlSequences.add(identity)
+}
+
 export function mysqlCatalogIssues(catalog: Catalog, expected: Schema): string[] {
   const issues: string[] = []
   for (const name of catalog.tables.keys()) {
     if (name === SESSION_TABLE) issues.push(...sessionIssues(catalog))
+    else if (name === SEQUENCE_TABLE) issues.push(...sequenceIssues(catalog))
     else if (!Object.hasOwn(expected.tables, name)) issues.push(`unexpected database object ${name}`)
   }
   for (const [name, table] of Object.entries(expected.tables)) {

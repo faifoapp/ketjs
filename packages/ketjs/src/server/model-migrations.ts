@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { migrateOne } from '../data/fleet.ts'
-import { mysqlMigrationError } from '../data/mysql-migrations.ts'
+import { mysqlMigrationError, prepareMysqlSequences } from '../data/mysql-migrations.ts'
 import { readMigrationArtifacts } from '../data/migration-artifacts.ts'
 import { migrationArtifactStatus } from '../data/migration-runner.ts'
 import { schemaFromManifest } from '../data/migrate.ts'
@@ -47,6 +47,7 @@ export function deploymentModelPreparation(spec: DeploymentSpec, manifest: Manif
       if (status.phase === 'legacy') throw new Error('the legacy schema must be baselined first')
       if (status.pending.length)
         throw new Error(`${status.pending.length} committed migration(s) are pending`)
+      if (adapter.name === 'mysql') await prepareMysqlSequences(adapter)
     } catch (error) {
       throw new Error(
         `deployment "${spec.name}" model schema is not ready: ${(error as Error).message}. ${command} after resolving the reported state.`,
