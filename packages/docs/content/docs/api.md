@@ -28,6 +28,7 @@ from documented package entrypoints; deep imports into `dist/` or `src/` are imp
 | `@faifoapp/ketjs-view-tools/island-build` | Island compilation and affected-entry discovery for development servers. |
 | `@faifoapp/create-view` | Runnable static ketjs-view project generator. |
 | `@faifoapp/ketjs-postgres` | Optional PostgreSQL adapter. |
+| `@faifoapp/ketjs-mysql` | Optional MySQL 8.4 adapter with externally applied SQL artifacts. |
 
 All packages require Node.js 24.24.0 or later on 24.x, or 26.15.0 or later for their supported server/tooling use. `@faifoapp/ketjs-view` has no runtime
 dependencies and its browser-facing entrypoint avoids Node APIs.
