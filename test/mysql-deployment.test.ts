@@ -343,6 +343,32 @@ test('MySQL deployment refuses partial history, recovers externally, and serves 
     } finally {
       await adapter.exec('DROP TABLE ket_sequence')
     }
+
+    // MyISAM writes survive a rollback, so reject the first scoped allocation before any DML.
+    await adapter.exec(`CREATE TABLE ket_sequence (id VARBINARY(32) PRIMARY KEY, next BIGINT NOT NULL)
+      ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin`)
+    try {
+      const key = Buffer.from(JSON.stringify(['alpha', 'inventory.raw']))
+      const scope = { company: 'alpha' }
+      await adapter.run('INSERT INTO ket_sequence (id, next) VALUES (?, ?)', [key, 7])
+      await assert.rejects(
+        migrationArtifactStatus(adapter, chain),
+        /table ket_sequence must be a regular InnoDB/,
+      )
+      await assert.rejects(
+        adapter.tx((tx) => nextSequenceNumber(tx, 'inventory.raw', { scope })),
+        { code: 'E_MYSQL_MIGRATION', message: /sequence table has not been prepared/ },
+      )
+      const [row] = await adapter.all('SELECT next FROM ket_sequence WHERE id = ?', [key])
+      assert.equal(Number(row?.next), 7)
+    } finally {
+      await adapter.exec('DROP TABLE ket_sequence')
+    }
+
+    await assert.rejects(
+      adapter.tx((tx) => peekSequenceNumber(tx, 'inventory.raw', { scope: { company: 'alpha' } })),
+      { code: 'E_MYSQL_MIGRATION', message: /sequence table has not been prepared/ },
+    )
     assert.deepEqual((await migrationArtifactStatus(adapter, chain)).pending, [])
     assert.equal((await adapter.introspect()).ket_migration_history, undefined)
     assert.equal((await adapter.introspect()).ket_sequence, undefined)

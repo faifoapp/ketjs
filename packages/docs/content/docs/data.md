@@ -348,8 +348,10 @@ that follows skip one. The preview number is therefore not reserved.
 
 MySQL 8.4 initializes its sequence table before serving requests. It allocates outside an explicit
 transaction using a short transaction of its own. The first use inside a raw adapter transaction
-requires a prepared table. Booting the deployment or calling `peekSequenceNumber` on the root
-adapter prepares the table. MySQL limits the encoded company and name key to 3,072 bytes and
+requires preparation on the same open adapter. Deployment boot prepares the deployment's adapter.
+For a standalone adapter, call `peekSequenceNumber` on the root adapter before opening the
+transaction. Sequence calls inside an unprepared transaction fail before accessing the counter.
+MySQL limits the encoded company and name key to 3,072 bytes and
 rejects allocation beyond JavaScript's largest safe integer.
 
 ### Under contention

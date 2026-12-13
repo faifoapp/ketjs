@@ -360,10 +360,13 @@ function sequenceIssues(catalog: Catalog): string[] {
 const preparedMysqlSequences = new WeakSet<object>()
 
 export async function prepareMysqlSequences(adapter: Adapter): Promise<void> {
-  // The root prepares the store before serving requests. DDL must never run on
-  // a scoped adapter, where MySQL would implicitly commit business writes.
   const identity = adapter.databaseIdentity ?? adapter
-  if (adapter.transaction || preparedMysqlSequences.has(identity)) return
+  if (preparedMysqlSequences.has(identity)) return
+  // Prepare on the root because MySQL DDL would commit the caller's transaction.
+  if (adapter.transaction)
+    mysqlMigrationError(
+      'MySQL sequence table has not been prepared for this adapter; call peekSequenceNumber on the root adapter before starting a transaction',
+    )
   const inspect = () => adapter.tx(readMysqlCatalog)
   let catalog = await inspect()
   if (!catalog.tables.has(SEQUENCE_TABLE)) {

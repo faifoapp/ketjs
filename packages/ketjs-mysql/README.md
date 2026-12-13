@@ -90,6 +90,11 @@ after the model artifact chain matches. The startup account needs `CREATE` for
 the first initialization and the runtime account needs `SELECT`, `INSERT`, and
 `UPDATE` on `ket_sequence`. `ctx.sequence()` uses a company-local counter by
 default and participates in the caller's transaction when there is one.
+For direct sequence API calls inside `adapter.tx`, call `peekSequenceNumber`
+on the same open root adapter before starting the transaction. This verifies
+the existing table or initializes a missing one. A transaction on an
+unprepared adapter rejects sequence calls before accessing the counter.
+
 Database-backed jobs, schedules, idempotency, rate limits and the database stream store are not
 supported. Functions that require KetJS transactional idempotency are not
 supported. Use the public adapter transaction boundary for an in-process unit
