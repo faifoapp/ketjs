@@ -457,7 +457,7 @@ export declare class Diagnostics {
 }
 
 ## Dialect (type)
-export type Dialect = 'sqlite' | 'postgres';
+export type Dialect = 'sqlite' | 'postgres' | 'mysql';
 
 ## Drop (type)
 export type Drop = Record<string, unknown>;
@@ -1661,7 +1661,7 @@ export type MigrationArtifactLocation = {
 };
 
 ## MigrationDialect (type)
-export type MigrationDialect = 'sqlite' | 'postgres';
+export type MigrationDialect = 'sqlite' | 'postgres' | 'mysql';
 
 ## MigrationOp (type)
 export type MigrationOp = {
@@ -3742,6 +3742,9 @@ export declare function multiLog(drivers: readonly LogDriver[]): LogDriver;
 
 ## multipart (value)
 export declare function multipart(source: AsyncIterable<Uint8Array>, contentType: string, options?: MultipartOptions): AsyncGenerator<MultipartPart>;
+
+## mysqlDialect (value)
+const mysqlDialect: Readonly<Pick<Adapter, 'quoteIdent' | 'columnSql'>>;
 
 ## namespacedStorage (value)
 export declare function namespacedStorage(storage: Storage, namespace: string): Storage;

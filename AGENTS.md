@@ -4,7 +4,7 @@ This file is the canonical repository guide for coding agents and contributors.
 
 ## Repository scope
 
-The coordinated ketjs framework consists of `ketjs`, `ketjs-view`, `ketjs-postgres`,
+The coordinated ketjs framework consists of `ketjs`, `ketjs-view`, `ketjs-postgres`, `ketjs-mysql`,
 `ketjs-view-tools` and `create-view`. KetSuite, the design system, Flow and Website clients live
 in the KetSuite source and consume ketjs from npm; do not add them back here.
 The framework marketing and documentation site lives in `packages/docs`; it is a private,
@@ -100,7 +100,7 @@ in the same change.
 - An already published version and tag remain immutable. Audit adoption at the existing VERSION does not
   permit overwriting its packages; future package changes require a new version and the release gates.
 - A SemVer prerelease such as `1.0.0-rc.1` follows the same synchronization and audit process. Publish
-  its matching `v` tag as a GitHub prerelease. The npm workflow publishes the five packages under `next`
+  its matching `v` tag as a GitHub prerelease. The npm workflow publishes the framework packages under `next`
   and preserves `latest` for stable versions.
 
 ## Documentation rules

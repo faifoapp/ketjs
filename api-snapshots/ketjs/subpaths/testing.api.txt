@@ -331,7 +331,7 @@ export type MigrationArtifactLocation = {
 };
 
 ### packages/ketjs/dist/data/migration-artifacts.d.ts — MigrationDialect
-export type MigrationDialect = 'sqlite' | 'postgres';
+export type MigrationDialect = 'sqlite' | 'postgres' | 'mysql';
 
 ### packages/ketjs/dist/data/pool.d.ts — AdapterPool
 export type AdapterPool = {
@@ -362,7 +362,7 @@ export type AggregateSpec = {
 };
 
 ### packages/ketjs/dist/data/query.d.ts — Dialect
-export type Dialect = 'sqlite' | 'postgres';
+export type Dialect = 'sqlite' | 'postgres' | 'mysql';
 
 ### packages/ketjs/dist/data/query.d.ts — GroupOrder
 export type GroupOrder = {

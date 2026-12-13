@@ -1,7 +1,7 @@
 {
   "name": "ketjs-monorepo",
   "private": true,
-  "version": "1.0.0-rc.6",
+  "version": "1.1.0-rc.1",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -12,7 +12,8 @@
     "packages/ketjs-view-tools",
     "packages/create-view",
     "packages/ketjs",
-    "packages/ketjs-postgres"
+    "packages/ketjs-postgres",
+    "packages/ketjs-mysql"
   ],
   "scripts": {
     "prepare": "git config core.hooksPath .githooks",

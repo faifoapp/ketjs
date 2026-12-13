@@ -42,7 +42,7 @@ datastore, SQL SHA-256 and statement byte lengths. The readable SQL follows. A c
 schema metadata can produce an artifact with no SQL. Do not edit a committed file or reorder the chain.
 If two branches append to the same parent, regenerate the unshipped change from the accepted tip.
 
-Apply verifies the chain and the selected store before executing the exact stored statements. It does
+For SQLite and PostgreSQL, apply verifies the chain and the selected store before executing the exact stored statements. It does
 not diff the model schema or render SQL. It validates the physical catalog before and after the change
 and commits DDL, the artifact outcome and both compatibility markers in one transaction per database.
 PostgreSQL takes the same advisory lock as legacy migration. SQLite rejects a stale write upgrade if
@@ -56,6 +56,32 @@ PostgreSQL artifact mode targets `public`. Migration, inspection, and runtime co
 the search path. For example, `"$user", public` works only if the user's schema does not resolve.
 An active temporary schema or another application schema causes an error before model DDL rather
 than being silently bypassed. This requirement does not change legacy migration mode.
+
+### MySQL 8.4 external apply
+
+Use `migration: { mode: 'artifact', dialect: 'mysql', directory }` with the MySQL adapter.
+Generate with `ket migrate generate --dialect mysql` and review the resulting SQL files.
+MySQL artifacts only add tables, optional columns, or supported indexes. They cannot
+represent destructive changes, required-column backfills, data-only transitions or manual
+migration callbacks. Indexed TEXT and JSON fields are not supported.
+
+Apply one reviewed artifact at a time with your MySQL administration client. Keep
+application writers and other schema operators stopped during the change. MySQL DDL
+implicitly commits, so if a statement fails, inspect the live catalog and complete
+only the missing statements, or restore from backup. Do not replay an entire partially
+applied file. Run `ket migrate status` through `serve.openReadStore` after each artifact
+to verify the current catalog. Status and deployment readiness require a direct
+database-wide `TRIGGER` grant so MySQL exposes all trigger metadata. A direct global
+grant also works with partial revokes disabled. Status identifies a matching artifact
+without writing or claiming an execution history. It rejects incomplete artifacts,
+partitioned tables, unexpected triggers and other catalog drift. Deployment startup
+requires the catalog to match the release tip. `ket migrate apply`, `ket migrate baseline`
+and the legacy migration writer refuse MySQL before issuing DDL. The public `renderSql`
+API also rejects MySQL adapters.
+
+After the model artifact chain matches, boot can initialize the missing `ket_sequence`
+system table with one InnoDB `CREATE TABLE`. This step runs before the first request
+for each datastore. Status checks the table's shape when it is present.
 
 ### Starting from an existing database
 
