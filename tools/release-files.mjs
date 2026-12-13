@@ -27,3 +27,27 @@ export function stagePackage(source, destination) {
   }
   visit(destination)
 }
+
+// Packed-size budgets for every published framework package, in npm's packed bytes.
+// The release check and the version audit both enforce them on the exact candidate tarballs,
+// so a version pull request fails on a package that would otherwise fail at publish time.
+// KetJS intentionally embeds the three Inter faces used by its deterministic PDF renderer;
+// its measured ceiling sits above that fixed payload while still catching accidental growth.
+/** @type {Readonly<Record<string, number>>} */
+export const packedSizeBudgets = Object.freeze({
+  '@faifoapp/ketjs-view': 100_000,
+  '@faifoapp/ketjs-view-tools': 100_000,
+  '@faifoapp/create-view': 75_000,
+  '@faifoapp/ketjs': 1_300_000,
+  '@faifoapp/ketjs-postgres': 50_000,
+  '@faifoapp/ketjs-mysql': 50_000,
+})
+
+/** @param {string} name @param {number} size @param {Readonly<Record<string, number>>} [budgets] */
+export function verifyPackedSize(name, size, budgets = packedSizeBudgets) {
+  const limit = budgets[name]
+  if (limit === undefined) throw new Error(`${name} has no packed-size budget`)
+  if (!Number.isInteger(size) || size <= 0) throw new Error(`${name} reported an invalid packed size ${size}`)
+  if (size > limit) throw new Error(`${name} grew to ${size} packed bytes (limit ${limit})`)
+  return { size, limit }
+}
