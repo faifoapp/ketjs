@@ -153,7 +153,12 @@ The `CHANGE_LOG` validation and the consumer reruns run when a pull request chan
 `CHANGE_LOG`: from the first package change after a release, the published version's evidence and the
 consumers' candidate locks are stale until the next version records new ones.
 
-The ketjs package has a packed-size ceiling of 1,250,000 bytes. Its baseline includes the three licensed
+Every published package has a packed-size budget in `tools/release-files.mjs`. The version audit enforces it
+on the candidate tarballs it packs for the consumers and records each package's packed bytes in `CHANGE_LOG`,
+so `npm run version:record`, `npm run version:audit` and the version pull request gate refuse an oversized
+package before the release workflow reaches npm. The release check enforces the same budgets again.
+
+The ketjs package has a packed-size ceiling of 1,300,000 bytes. Its baseline includes the three licensed
 Inter font faces embedded by the deterministic PDF renderer. A release that crosses a ceiling must inspect
 the tarball contents before changing the budget.
 

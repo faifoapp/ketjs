@@ -13,7 +13,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { materializeVersion, readVersion } from './version.mjs'
 import { NODE_ENGINES } from './node-security.mjs'
-import { stagePackage } from './release-files.mjs'
+import { stagePackage, verifyPackedSize } from './release-files.mjs'
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
@@ -21,18 +21,12 @@ const node = process.execPath
 
 // Publish order: every package comes after the packages it depends on.
 const workspaces = [
-  { name: '@faifoapp/ketjs-view', dir: 'packages/ketjs-view', maxPackedBytes: 100_000 },
-  {
-    name: '@faifoapp/ketjs-view-tools',
-    dir: 'packages/ketjs-view-tools',
-    maxPackedBytes: 100_000,
-  },
-  { name: '@faifoapp/create-view', dir: 'packages/create-view', maxPackedBytes: 75_000 },
-  // KetJS intentionally embeds the three Inter faces used by its deterministic PDF renderer.
-  // Keep a measured ceiling above that fixed payload while still catching accidental package growth.
-  { name: '@faifoapp/ketjs', dir: 'packages/ketjs', maxPackedBytes: 1_250_000 },
-  { name: '@faifoapp/ketjs-postgres', dir: 'packages/ketjs-postgres', maxPackedBytes: 50_000 },
-  { name: '@faifoapp/ketjs-mysql', dir: 'packages/ketjs-mysql', maxPackedBytes: 50_000 },
+  { name: '@faifoapp/ketjs-view', dir: 'packages/ketjs-view' },
+  { name: '@faifoapp/ketjs-view-tools', dir: 'packages/ketjs-view-tools' },
+  { name: '@faifoapp/create-view', dir: 'packages/create-view' },
+  { name: '@faifoapp/ketjs', dir: 'packages/ketjs' },
+  { name: '@faifoapp/ketjs-postgres', dir: 'packages/ketjs-postgres' },
+  { name: '@faifoapp/ketjs-mysql', dir: 'packages/ketjs-mysql' },
 ]
 
 /** @param {string} message @returns {never} */
@@ -184,8 +178,11 @@ const pack = (destination, version) => {
       )
     if (result.name !== workspace.name || result.version !== version)
       fail(`npm packed ${result.name}@${result.version} from ${workspace.name}`)
-    if (result.size > workspace.maxPackedBytes)
-      fail(`${workspace.name} grew to ${result.size} packed bytes (limit ${workspace.maxPackedBytes})`)
+    try {
+      verifyPackedSize(workspace.name, result.size)
+    } catch (error) {
+      fail(/** @type {Error} */ (error).message)
+    }
     const paths = new Set(result.files.map((file) => file.path))
     const requiredPaths = ['LICENSE', 'README.md', 'package.json', 'dist/index.js', 'dist/index.d.ts']
     for (const required of requiredPaths)

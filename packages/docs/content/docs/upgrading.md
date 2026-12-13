@@ -21,8 +21,10 @@ for the affected contracts, or [Changes in 0.9.0](#changes-in-0-9-0) for the pre
 The 1.1 line adds the optional MySQL 8.4 adapter `@faifoapp/ketjs-mysql` without changing SQLite or
 PostgreSQL deployments. Adopting MySQL is an explicit datastore choice: follow
 [MySQL 8.4 external apply](/docs/migrations/#mysql-8-4-external-apply) for its schema workflow.
-From 1.1.0-rc.2, MySQL also supports indexed text fields, idempotency keys, rate limits, durable jobs,
-schedules and the worker. Startup creates their framework tables, so an upgraded MySQL deployment keeps
+From 1.1.0-rc.3, MySQL also supports indexed text fields, idempotency keys, rate limits, durable jobs,
+schedules and the worker. 1.1.0-rc.2 was tagged with these changes but never published to npm, because
+its `@faifoapp/ketjs` tarball exceeded the packed-size budget; upgrade from 1.1.0-rc.1 directly to
+1.1.0-rc.3. Startup creates their framework tables, so an upgraded MySQL deployment keeps
 `CREATE` on the startup account and grants the runtime account the privileges listed in the
 [MySQL adapter guide](https://github.com/faifoapp/ketjs/tree/master/packages/ketjs-mysql#readme).
 
