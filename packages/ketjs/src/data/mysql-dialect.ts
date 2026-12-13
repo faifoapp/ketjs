@@ -12,9 +12,26 @@ export const mysqlCollation = 'utf8mb4_0900_bin'
 const keyType = `VARCHAR(${charLimit}) CHARACTER SET utf8mb4 COLLATE ${mysqlCollation}`
 const textType = `TEXT CHARACTER SET utf8mb4 COLLATE ${mysqlCollation}`
 export const mysqlDecimalType = `DECIMAL(${decimalPrecision},${decimalScale})`
-// The manifest calls tenant scope keys text, but they are indexed identifiers.
-export function mysqlColumnBase(column: { base: FieldBase; by?: string }): FieldBase {
-  return column.base === 'text' && column.by === '(scope)' ? 'ref' : column.base
+export const mysqlKeyChars = charLimit
+// The manifest calls tenant scope keys text, but they are indexed identifiers. Any
+// other text field that joins an index is stored the same way, because InnoDB cannot
+// index TEXT without a prefix and a prefix index cannot enforce uniqueness.
+export function mysqlColumnBase(column: { base: FieldBase; by?: string }, indexed = false): FieldBase {
+  return column.base === 'text' && (indexed || column.by === '(scope)') ? 'ref' : column.base
+}
+
+/**
+ * The storage base of every column of one table. The artifact writer, the catalog
+ * reader and the write path all use this one rule, so status matches the artifact.
+ */
+export function mysqlColumnBases(table: {
+  columns: Readonly<Record<string, { base: FieldBase; by?: string }>>
+  indexes: Readonly<Record<string, { fields: readonly string[] }>>
+}): Record<string, FieldBase> {
+  const indexed = new Set(Object.values(table.indexes).flatMap((index) => index.fields))
+  return Object.fromEntries(
+    Object.entries(table.columns).map(([name, column]) => [name, mysqlColumnBase(column, indexed.has(name))]),
+  )
 }
 
 const sql: Record<FieldBase, string> = {
