@@ -14,7 +14,7 @@ import {
   readVersion,
 } from './version.mjs'
 import { auditDocuments } from './version-documents.mjs'
-import { stagePackage } from './release-files.mjs'
+import { stagePackage, verifyPackedSize } from './release-files.mjs'
 
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
 /** @param {string | Uint8Array} bytes */
@@ -111,7 +111,15 @@ function packCandidates(root, temporary, run) {
     const actual = `sha512-${createHash('sha512').update(readFileSync(path)).digest('base64')}`
     if (actual !== packed.integrity || packed.version !== readVersion(root))
       throw new Error(`Invalid candidate ${name}`)
-    tarballs[name] = { path, integrity: actual, shasum: packed.shasum, version: packed.version }
+    // Enforce the publish-time size budget on the same tarball the consumers install.
+    verifyPackedSize(name, packed.size)
+    tarballs[name] = {
+      path,
+      integrity: actual,
+      shasum: packed.shasum,
+      version: packed.version,
+      size: packed.size,
+    }
     manifests[name] = readJson(join(root, directory, 'package.json'))
   }
   return { tarballs, manifests }
@@ -285,9 +293,9 @@ export async function verifyConsumers({
       mode: published ? 'published' : 'candidate',
       environment: { node: process.version, platform: process.platform },
       packages: Object.fromEntries(
-        Object.entries(tarballs).map(([name, { integrity, shasum, version }]) => [
+        Object.entries(tarballs).map(([name, { integrity, shasum, version, size }]) => [
           name,
-          { integrity, shasum, version },
+          { integrity, shasum, version, size },
         ]),
       ),
       documents,

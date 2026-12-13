@@ -90,6 +90,8 @@ in the same change.
   or rebase an audited version commit without regenerating its evidence.
 - From a clean source commit, run `npm run version:record`. It executes the producer build, documentation
   audit/tests/check/build, both learning labs and their downloadable ZIPs against exact candidate tarballs.
+  It also enforces each package's packed-size budget (`tools/release-files.mjs`) on those tarballs and records
+  their packed bytes, which `version:audit` checks against the same budgets.
   Commit the generated root `CHANGE_LOG` separately. Never fabricate successful checks or log hashes.
 - `npm run version:audit` rejects a missing entry, wrong commit/reason, incomplete checks or changed source.
   CI independently reruns the consumers and uploads the report and logs. A subsequent source change in a

@@ -28,6 +28,8 @@ export interface Tarball {
   version: string
   integrity: string
   shasum: string
+  /** npm's packed byte count; bounded by the package's packed-size budget. */
+  size: number
 }
 
 export interface Check {
