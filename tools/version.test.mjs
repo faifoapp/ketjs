@@ -76,10 +76,12 @@ test('every published package has a packed-size budget enforced on its real tarb
     '--ignore-scripts',
     '--pack-destination',
     root,
-    'staged',
+    // A bare name would be resolved on the npm registry; pack the staged directory by its path.
+    join(root, 'staged'),
   ])
   const [packed] = JSON.parse(output.slice(output.indexOf('[')))
-  assert.ok(packed.size > 0)
+  assert.equal(packed.name, 'budget-fixture')
+  assert.ok(packed.size > 0 && packed.size < 10_000)
   verifyPackedSize('budget-fixture', packed.size, { 'budget-fixture': packed.size })
   assert.throws(
     () => verifyPackedSize('budget-fixture', packed.size, { 'budget-fixture': packed.size - 1 }),
