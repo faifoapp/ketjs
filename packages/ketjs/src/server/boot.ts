@@ -636,14 +636,10 @@ export async function bootDeploymentFromSpec(
           ...(serve.tenants.idleMs !== undefined ? { idleMs: serve.tenants.idleMs } : {}),
         }),
         manifest,
-        ...(spec.migration || config.migrateOnBoot
-          ? {
-              prepare: async (key, a) => {
-                const count = await prepareModels(a)
-                if (count) log(`  migrate [${key}]: ${count} operation(s)`)
-              },
-            }
-          : {}),
+        prepare: async (key, a) => {
+          const count = await prepareModels(a)
+          if (count) log(`  migrate [${key}]: ${count} operation(s)`)
+        },
         ...(makeSessions ? { sessions: makeSessions } : {}),
         joints: jointFactory,
         ...themeFactory,

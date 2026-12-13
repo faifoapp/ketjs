@@ -1,3 +1,4 @@
+import { rejectMysql } from '../data/mysql-migrations.ts'
 // Idempotency records: durable, shared between instances, and cold. This is the one
 // use that genuinely belongs in the database and always did — it is a keyed lookup,
 // not a log, so it gets a keyed table.
@@ -21,6 +22,7 @@ export const IDEM_DDL_PG = IDEM_DDL.replace('created_at TEXT NOT NULL', 'created
 export type IdemRecord = { state: 'pending' | 'done'; result: unknown; digest: string | null }
 
 export const ensureIdempotencySchema = oncePerDatabase(async (adapter) => {
+  rejectMysql(adapter, 'database idempotency')
   const pg = adapter.name === 'postgres'
   await adapter.exec(pg ? IDEM_DDL_PG : IDEM_DDL)
   const table = (await adapter.introspect()).ket_idem ?? {}
@@ -34,6 +36,7 @@ export async function createIdempotency(adapter: Adapter, o: { now?: () => strin
 
 /** Bind an initialized table to a transaction; never perform DDL inside the transaction. */
 export function idempotencyStore(adapter: Adapter, o: { now?: () => string } = {}) {
+  rejectMysql(adapter, 'database idempotency')
   const now = o.now ?? (() => new Date().toISOString())
   const p = (n: number) => (adapter.name === 'postgres' ? `$${n}` : '?')
 

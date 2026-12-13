@@ -1,3 +1,4 @@
+import { rejectMysql } from '../data/mysql-migrations.ts'
 // Durable jobs. PostgreSQL/SQLite are the source of truth; notifications merely
 // shorten the time between commit and claim. Nothing here assumes the worker is
 // in the same process as the code that enqueued the job.
@@ -266,6 +267,7 @@ export function validateJobInput(job: string, manifest: Manifest, args: Record<s
 }
 
 const ensureSchema = oncePerDatabase(async (target) => {
+  rejectMysql(target, 'the durable job queue')
   const before = await target.introspect()
   let migrateLegacy = false
   if (before.ket_job && !before.ket_job.job) {

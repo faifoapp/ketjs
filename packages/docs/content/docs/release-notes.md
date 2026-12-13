@@ -9,7 +9,7 @@ order: 1
 
 Coordinated package version: **{{VERSION}}**.
 
-ketjs releases five packages together: View, View Tools, Create View, the core framework and the optional PostgreSQL adapter. Keep the framework packages used by an application on the same version.
+ketjs releases six packages together: View, View Tools, Create View, the core framework and the optional PostgreSQL and MySQL adapters. Keep the framework packages used by an application on the same version.
 
 KetSuite, its design system, Flow and website clients are maintained and released from the KetSuite source. They are consumers of the framework rather than packages built in this repository.
 
@@ -17,13 +17,14 @@ Use [npm](https://www.npmjs.com/package/@faifoapp/ketjs) and the [{{VERSION}} Gi
 
 ## What {{VERSION}} changes
 
-This release candidate coordinates all five ketjs packages. Pin every ketjs package you use to the same exact candidate version. The stable npm tag stays at the latest stable release. See [Changes in 1.0](/docs/upgrading/#changes-in-1-0) for the migration checklist.
+This release candidate coordinates all six ketjs packages. Pin every ketjs package you use to the same exact candidate version. The stable npm tag stays at the latest stable release. Applications that stay on SQLite or PostgreSQL need no changes beyond the 1.0 candidates. See [Changes in 1.0](/docs/upgrading/#changes-in-1-0) for the migration checklist.
 
-- **Service RPC (Experiment).** Deployments can opt in to authenticated unary HTTP/JSON calls for explicitly published operations. A separate Node adapter supports Connect and native gRPC with caller-authored Protobuf contracts and optional dependencies. Neither transport changes native routes, forms, HTTP function bindings or the browser function endpoint. The experimental APIs and wire formats are not stable. See [Service RPC](/docs/service-rpc/).
-- **Lantern, released separately.** The OpenAPI reference adds inline operation details and a try-it console, expandable schema trees, a language menu and light and dark themes. Schema rendering bounds recursive references and keeps response examples and translated constraint hints in the reference. The package has its own release workflow and continues to use published renderer and server contracts. See the [Lantern package guide](https://github.com/faifoapp/ketjs/tree/integration/packages/lantern#readme).
+- **MySQL 8.4 adapter.** The new optional `@faifoapp/ketjs-mysql` package supports MySQL 8.4 LTS through `mysql2`, installed by the application as an optional peer. It uses InnoDB with `utf8mb4_0900_bin`, verified TLS and one reserved connection per transaction. Document sequences prepare on boot. Schema changes use committed SQL artifacts generated with `ket migrate generate --dialect mysql` and applied externally; `ket migrate status` verifies the catalog, and startup requires it to match the release tip. MariaDB is not supported. See the [MySQL adapter guide](https://github.com/faifoapp/ketjs/tree/master/packages/ketjs-mysql#readme) and [MySQL 8.4 external apply](/docs/migrations/#mysql-8-4-external-apply).
 
 ## Earlier changes in the 1.0 release candidates
 
+- **Service RPC (Experiment).** Deployments can opt in to authenticated unary HTTP/JSON calls for explicitly published operations. A separate Node adapter supports Connect and native gRPC with caller-authored Protobuf contracts and optional dependencies. Neither transport changes native routes, forms, HTTP function bindings or the browser function endpoint. The experimental APIs and wire formats are not stable. See [Service RPC](/docs/service-rpc/).
+- **Lantern, released separately.** The OpenAPI reference adds inline operation details and a try-it console, expandable schema trees, a language menu and light and dark themes. Schema rendering bounds recursive references and keeps response examples and translated constraint hints in the reference. The package has its own release workflow and continues to use published renderer and server contracts. See the [Lantern package guide](https://github.com/faifoapp/ketjs/tree/integration/packages/lantern#readme).
 - **Node.js security floor.** Use [Node.js 24.24.0](https://nodejs.org/en/blog/release/v24.24.0) or later on 24.x, or [26.15.0](https://nodejs.org/en/blog/release/v26.15.0) or later. Both scaffolds declare this floor, and the `ket new` container template uses Node.js 26.15.0.
 - **Committed SQL migrations.** Opt-in deployments can generate and review versioned SQL before applying it to SQLite or PostgreSQL. Verify an existing datastore before adopting a baseline, and apply pending artifacts before booting artifact-mode services. Legacy deployments keep their existing migration path. See [Committed SQL artifacts](/docs/migrations/#committed-sql-artifacts).
 - **Composition and public API.** Undeclared cross-module read and write effects fail composition. Declare required modules in `depends` and soft integrations in `optional`. Composition warnings now cover only token conflicts. Remove `registerFunctions`, `registerJobs` and `_resetIdempotency`, and use `ParsedType` in place of `TypeParse`. Check the public API documentation for exports marked experimental.

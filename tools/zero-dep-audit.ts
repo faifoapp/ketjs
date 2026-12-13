@@ -46,8 +46,17 @@ const RULES: Record<string, Rule> = {
     optionalPeerFiles: ['server/service-rpc-connect.ts', 'server/service-rpc-protobuf.ts'],
   },
   'ketjs-postgres': { allow: ['@faifoapp/ketjs'], optionalPeers: ['postgres'] },
+  'ketjs-mysql': { allow: ['@faifoapp/ketjs'], optionalPeers: ['mysql2'], optionalPeerFiles: ['mysql.ts'] },
 }
-const ALLOWED_DEV = new Set(['typescript', 'tsx', '@types/node', '@biomejs/biome', 'postgres', 'esbuild'])
+const ALLOWED_DEV = new Set([
+  'typescript',
+  'tsx',
+  '@types/node',
+  '@biomejs/biome',
+  'postgres',
+  'mysql2',
+  'esbuild',
+])
 
 const problems: string[] = []
 const IMPORT_RE =
@@ -154,5 +163,7 @@ if (problems.length) {
   process.exit(1)
 }
 console.log('')
-console.log('  Postgres and experimental Connect peers are opt-in and confined to their adapter boundaries')
+console.log(
+  '  PostgreSQL, MySQL and experimental Connect peers are opt-in and confined to their adapter boundaries',
+)
 console.log('  eval / new Function: absent')

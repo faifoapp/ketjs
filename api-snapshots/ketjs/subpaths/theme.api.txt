@@ -272,7 +272,7 @@ export type AggregateSpec = {
 };
 
 ### packages/ketjs/dist/data/query.d.ts — Dialect
-export type Dialect = 'sqlite' | 'postgres';
+export type Dialect = 'sqlite' | 'postgres' | 'mysql';
 
 ### packages/ketjs/dist/data/query.d.ts — GroupOrder
 export type GroupOrder = {

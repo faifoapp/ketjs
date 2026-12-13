@@ -18,6 +18,7 @@ import {
 } from './migration-artifacts.ts'
 import type { MigrationArtifact, MigrationArtifactLocation, MigrationTarget } from './migration-artifacts.ts'
 import type { Schema } from './migrate.ts'
+import { mysqlCatalogIssues, mysqlMigrationError, readMysqlCatalog, rejectMysql } from './mysql-migrations.ts'
 
 type Outcome = 'executed' | 'adopted' | 'manual'
 type Result = { id: string; outcome: Outcome }
@@ -196,6 +197,30 @@ function checkPolicy(artifact: MigrationArtifact, options: Options) {
 
 export async function migrationArtifactStatus(adapter: Adapter, chain: MigrationArtifact[]) {
   checkDialect(adapter, chain)
+  if (adapter.name === 'mysql') {
+    if (adapter.transaction) mysqlMigrationError('pass an open root adapter for MySQL migration status')
+    return adapter.tx(async (tx) => {
+      const catalog = await readMysqlCatalog(tx)
+      // MySQL does not write markers. Only a complete catalog snapshot can
+      // match a prefix, and the caller gets no claim that its SQL was executed.
+      const states = [emptySchema, ...chain.map(({ metadata }) => metadata.target.schema)]
+      let nearest: string[] | undefined
+      for (let i = states.length - 1; i >= 0; i--) {
+        const issues = mysqlCatalogIssues(catalog, states[i]!)
+        if (!issues.length)
+          return {
+            phase: 'external' as const,
+            history: [] as Result[],
+            verified: i ? chain[i - 1]!.metadata.id : null,
+            pending: chain.slice(i).map(({ metadata }) => metadata.id),
+          }
+        if (nearest === undefined || issues.length < nearest.length) nearest = issues
+      }
+      return mysqlMigrationError(
+        `physical schema drift or incomplete MySQL artifact; compare the committed SQL and finish or restore the catalog before retrying status:\n  - ${nearest?.join('\n  - ')}`,
+      )
+    })
+  }
   return withHistory(adapter, false, async (tx) => {
     const state = await databaseState(tx, chain, footprintOf(chain))
     return { ...state, pending: chain.slice(state.history.length).map(({ metadata }) => metadata.id) }
@@ -208,6 +233,7 @@ export async function applyMigrationArtifacts(
   options: Options & { through?: string } = {},
 ): Promise<Result[]> {
   checkDialect(adapter, chain)
+  rejectMysql(adapter, 'ket migrate apply; run the reviewed SQL externally and use ket migrate status')
   const end =
     options.through === undefined
       ? chain.length
@@ -243,6 +269,7 @@ export async function baselineMigrationArtifacts(
   id: string,
 ): Promise<Result[]> {
   checkDialect(adapter, chain)
+  rejectMysql(adapter, 'ket migrate baseline; verify the externally applied catalog with ket migrate status')
   const baseline = chain[0]!
   if (baseline.metadata.id !== id || baseline.metadata.kind !== 'schema')
     invalidArtifact(
@@ -274,6 +301,7 @@ export async function confirmArtifactMigration(
   options: MigrationArtifactLocation & Options & { datastore: string; id: string },
   change: (tx: Adapter) => Promise<void>,
 ): Promise<void> {
+  rejectMysql(adapter, 'confirmArtifactMigration; execute generated SQL externally')
   const chain = readMigrationArtifacts(options, options.datastore)
   checkDialect(adapter, chain)
   const index = chain.findIndex(({ metadata }) => metadata.id === options.id)
