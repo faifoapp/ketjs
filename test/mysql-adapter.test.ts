@@ -13,6 +13,8 @@ import {
   table,
 } from '@faifoapp/ketjs'
 import { mysqlAdapter } from '@faifoapp/ketjs-mysql'
+import type { Adapter } from '@faifoapp/ketjs'
+import { claimRateSlot, createIdempotency } from '@faifoapp/ketjs'
 import { mysqlStoreValue } from '../packages/ketjs/src/data/mysql-dialect.ts'
 
 test('MySQL adapter declares its dialect and fails explicitly before opening', async () => {
@@ -53,6 +55,36 @@ test('MySQL quoting and scalar mapping preserve exact values and reject loss', (
   assert.equal(mysqlStoreValue('date', '2028-02-29', 'day'), '2028-02-29')
   assert.throws(() => mysqlStoreValue('date', '0999-12-31', 'day'), /1000-01-01/)
   assert.equal(mysqlStoreValue('datetime', '2028-02-29T08:01:02.003+07:00', 'at'), '2028-02-29 01:01:02.003')
+})
+
+test('MySQL refuses idempotency and rate limit tables in an unprepared transaction before any SQL', async () => {
+  const touched: string[] = []
+  const unprepared = {
+    ...mysqlDialect,
+    name: 'mysql',
+    transaction: true,
+    databaseIdentity: {},
+    exec: async (sql: string) => {
+      touched.push(sql)
+    },
+    all: async (sql: string) => {
+      touched.push(sql)
+      return []
+    },
+    run: async (sql: string) => {
+      touched.push(sql)
+      return { changes: 0 }
+    },
+  } as unknown as Adapter
+  await assert.rejects(createIdempotency(unprepared), {
+    code: 'E_MYSQL_MIGRATION',
+    message: /MySQL idempotency table has not been prepared.*createIdempotency on the root adapter/,
+  })
+  await assert.rejects(claimRateSlot(unprepared, { action: 'login', key: 'u', limit: 5, windowMs: 60_000 }), {
+    code: 'E_MYSQL_MIGRATION',
+    message: /MySQL rate limit table has not been prepared.*claimRateSlot on the root adapter/,
+  })
+  assert.deepEqual(touched, [])
 })
 
 test('MySQL rejects the public legacy SQL renderer in favor of artifacts', () => {
