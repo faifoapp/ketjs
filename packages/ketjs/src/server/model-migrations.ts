@@ -28,9 +28,10 @@ export function deploymentModelPreparation(spec: DeploymentSpec, manifest: Manif
       return migrate ? (await migrateOne(adapter, manifest, { deployment: spec.name })).length : 0
     }
   const chain = deploymentArtifactChain(spec, manifest)
+  const jobs = Object.values(manifest.jobs)
+  const frameworkTables = { jobs: jobs.length > 0, schedules: jobs.some((job) => job.schedule) }
   return async (adapter: Adapter) => {
     if (adapter.name === 'mysql') {
-      if (spec.worker) mysqlMigrationError('the durable worker is not supported on MySQL 8.4')
       if (spec.serve?.resolveStream && !spec.serve.streamStore)
         mysqlMigrationError(
           'configure a custom streamStore; the database stream store is not supported on MySQL 8.4',
@@ -46,7 +47,7 @@ export function deploymentModelPreparation(spec: DeploymentSpec, manifest: Manif
       if (status.phase === 'legacy') throw new Error('the legacy schema must be baselined first')
       if (status.pending.length)
         throw new Error(`${status.pending.length} committed migration(s) are pending`)
-      if (adapter.name === 'mysql') await prepareMysqlSystemTables(adapter)
+      if (adapter.name === 'mysql') await prepareMysqlSystemTables(adapter, frameworkTables)
     } catch (error) {
       throw new Error(
         `deployment "${spec.name}" model schema is not ready: ${(error as Error).message}. ${command} after resolving the reported state.`,

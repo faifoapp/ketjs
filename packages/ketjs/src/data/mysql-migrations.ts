@@ -190,7 +190,8 @@ export async function readMysqlCatalog(tx: Adapter): Promise<Catalog> {
   )
   const columns = await tx.all(
     `SELECT TABLE_NAME AS tableName, COLUMN_NAME AS name, COLUMN_TYPE AS type,
-      IS_NULLABLE AS nullable, COLLATION_NAME AS collation, COLUMN_DEFAULT AS defaultValue, EXTRA AS extra
+      IS_NULLABLE AS nullable, COLLATION_NAME AS collation, COLUMN_DEFAULT AS defaultValue, EXTRA AS extra,
+      GENERATION_EXPRESSION AS generation
       FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()`,
   )
   const indexes = await tx.all(
@@ -222,6 +223,15 @@ export async function readMysqlCatalog(tx: Adapter): Promise<Catalog> {
   }
 }
 
+// information_schema returns a generated column's expression re-rendered with
+// quoted identifiers, charset introducers and extra parentheses; compare the tokens.
+function generationText(expression: unknown): string {
+  return String(expression ?? '')
+    .replace(/_utf8mb4\\?'/g, "'")
+    .replace(/[\s`()\\]/g, '')
+    .toLowerCase()
+}
+
 function compareTable(
   catalog: Catalog,
   name: string,
@@ -231,6 +241,8 @@ function compareTable(
     by?: string
     optional: boolean
     physical?: { type: string; collation: string | null }
+    /** A STORED generated column and the expression it must compute. */
+    generated?: string
   }>,
   indexes: ReadonlyArray<{ name: string; fields: string[]; unique: boolean }>,
 ): string[] {
@@ -269,7 +281,9 @@ function compareTable(
       actual.type !== type ||
       actual.collation !== collation ||
       actual.nullable !== (column.optional ? 'YES' : 'NO') ||
-      actual.extra !== '' ||
+      actual.extra !== (column.generated === undefined ? '' : 'STORED GENERATED') ||
+      (column.generated !== undefined &&
+        generationText(actual.generation) !== generationText(column.generated)) ||
       actual.defaultValue !== null
     )
       issues.push(`column ${path} has unexpected type, collation, nullability, default or generation`)
@@ -356,7 +370,16 @@ type SystemTable = {
   hint: string
   ddl: string
   /** The first column is the primary key. */
-  columns: ReadonlyArray<{ name: string; type: string; text?: boolean; optional?: boolean }>
+  columns: ReadonlyArray<{
+    name: string
+    type: string
+    text?: boolean
+    optional?: boolean
+    /** A STORED generated column computing this expression. */
+    generated?: string
+  }>
+  /** Secondary indexes, created with the table. */
+  indexes?: ReadonlyArray<{ name: string; fields: string[]; unique: boolean }>
   prepared: WeakSet<object>
 }
 
@@ -365,12 +388,17 @@ const rootHint = (call: string) =>
 
 const systemTable = (o: Omit<SystemTable, 'ddl' | 'prepared'>): SystemTable => ({
   ...o,
-  ddl: `CREATE TABLE IF NOT EXISTS ${o.table} (\n  ${o.columns
-    .map(
+  ddl: `CREATE TABLE IF NOT EXISTS ${o.table} (\n  ${[
+    ...o.columns.map(
       (column, i) =>
-        `${q(column.name)} ${column.type.toUpperCase()}${i === 0 ? ' PRIMARY KEY' : column.optional ? '' : ' NOT NULL'}`,
-    )
-    .join(',\n  ')}\n) ${ddlOptions}`,
+        `${q(column.name)} ${column.type.toUpperCase()}${
+          column.generated === undefined ? '' : ` GENERATED ALWAYS AS (${column.generated}) STORED`
+        }${i === 0 ? ' PRIMARY KEY' : column.optional ? '' : ' NOT NULL'}`,
+    ),
+    ...(o.indexes ?? []).map(
+      (index) => `${index.unique ? 'UNIQUE ' : ''}INDEX ${q(index.name)} (${index.fields.map(q).join(', ')})`,
+    ),
+  ].join(',\n  ')}\n) ${ddlOptions}`,
   prepared: new WeakSet(),
 })
 
@@ -412,7 +440,80 @@ const mysqlRateLimits = systemTable({
   ],
 })
 
-const mysqlSystemTables = [mysqlSequences, mysqlIdempotency, mysqlRateLimits]
+const ACTIVE_JOB_STATES = `'available', 'scheduled', 'executing', 'retryable'`
+const READY_JOB_STATES = `'available', 'scheduled', 'retryable'`
+/** InnoDB keys hold 3,072 bytes; a unique key shares one with job and company. */
+export const mysqlJobUniqueKeyChars = 255
+
+/** The durable queue. Timestamps are DATETIME(3) UTC. */
+const mysqlJobs = systemTable({
+  table: 'ket_job',
+  label: 'job',
+  hint: rootHint('createQueue'),
+  columns: [
+    { name: 'id', type: 'varchar(191)', text: true },
+    { name: 'job', type: 'varchar(191)', text: true },
+    { name: 'queue', type: 'varchar(191)', text: true },
+    { name: 'args', type: 'mediumtext', text: true },
+    { name: 'state', type: 'varchar(16)', text: true },
+    { name: 'priority', type: 'int' },
+    { name: 'attempt', type: 'int' },
+    { name: 'max_attempts', type: 'int' },
+    { name: 'scheduled_at', type: 'datetime(3)' },
+    { name: 'attempted_at', type: 'datetime(3)', optional: true },
+    { name: 'completed_at', type: 'datetime(3)', optional: true },
+    { name: 'worker_id', type: 'varchar(191)', text: true, optional: true },
+    { name: 'lease_until', type: 'datetime(3)', optional: true },
+    { name: 'actor', type: 'text', text: true, optional: true },
+    { name: 'traceparent', type: 'text', text: true, optional: true },
+    { name: 'company_id', type: 'varchar(191)', text: true, optional: true },
+    { name: 'companies', type: 'text', text: true, optional: true },
+    { name: 'branch', type: 'varchar(191)', text: true, optional: true },
+    { name: 'branches', type: 'text', text: true, optional: true },
+    { name: 'unique_key', type: `varchar(${mysqlJobUniqueKeyChars})`, text: true, optional: true },
+    { name: 'errors', type: 'mediumtext', text: true },
+    { name: 'inserted_at', type: 'datetime(3)' },
+    { name: 'updated_at', type: 'datetime(3)' },
+    // MySQL has no partial indexes. A NULL key part never conflicts, so these
+    // columns are NULL outside the states PostgreSQL's partial indexes cover.
+    {
+      name: 'fetch_ready',
+      type: 'tinyint',
+      optional: true,
+      generated: `IF(state IN (${READY_JOB_STATES}), 1, NULL)`,
+    },
+    {
+      name: 'unique_scope',
+      type: 'varchar(191)',
+      text: true,
+      optional: true,
+      generated: `IF(unique_key IS NOT NULL AND state IN (${ACTIVE_JOB_STATES}), COALESCE(company_id, ''), NULL)`,
+    },
+  ],
+  indexes: [
+    {
+      name: 'ket_job_fetch_active',
+      fields: ['queue', 'fetch_ready', 'priority', 'scheduled_at', 'id'],
+      unique: false,
+    },
+    { name: 'ket_job_rescue', fields: ['state', 'lease_until'], unique: false },
+    { name: 'ket_job_unique_company', fields: ['job', 'unique_key', 'unique_scope'], unique: true },
+  ],
+})
+
+/** The last tick claimed per scheduled job. */
+const mysqlSchedules = systemTable({
+  table: 'ket_schedule',
+  label: 'schedule',
+  hint: 'claim schedules on the root adapter',
+  columns: [
+    { name: 'job', type: 'varchar(191)', text: true },
+    { name: 'last_tick', type: 'varchar(64)', text: true },
+    { name: 'updated_at', type: 'datetime(3)' },
+  ],
+})
+
+const mysqlSystemTables = [mysqlSequences, mysqlIdempotency, mysqlRateLimits, mysqlJobs, mysqlSchedules]
 
 function systemIssues(catalog: Catalog, spec: SystemTable): string[] {
   return compareTable(
@@ -423,8 +524,9 @@ function systemIssues(catalog: Catalog, spec: SystemTable): string[] {
       base: 'ref',
       optional: column.optional === true,
       physical: { type: column.type, collation: column.text ? mysqlCollation : null },
+      ...(column.generated === undefined ? {} : { generated: column.generated }),
     })),
-    [{ name: 'PRIMARY', fields: [spec.columns[0]!.name], unique: true }],
+    [{ name: 'PRIMARY', fields: [spec.columns[0]!.name], unique: true }, ...(spec.indexes ?? [])],
   )
 }
 
@@ -455,6 +557,11 @@ export const prepareMysqlIdempotency = (adapter: Adapter): Promise<void> =>
   prepareSystemTable(adapter, mysqlIdempotency)
 export const prepareMysqlRateLimits = (adapter: Adapter): Promise<void> =>
   prepareSystemTable(adapter, mysqlRateLimits)
+/** ket_job for the durable queue; refused inside a transaction until prepared. */
+export const prepareMysqlJobs = (adapter: Adapter): Promise<void> => prepareSystemTable(adapter, mysqlJobs)
+/** ket_schedule for durable schedule claims. */
+export const prepareMysqlSchedules = (adapter: Adapter): Promise<void> =>
+  prepareSystemTable(adapter, mysqlSchedules)
 
 /** Refuse an unprepared idempotency table before any statement touches it. */
 export function requireMysqlIdempotency(adapter: Adapter): void {
@@ -464,9 +571,19 @@ export function requireMysqlIdempotency(adapter: Adapter): void {
     )
 }
 
-/** Each table is a standalone atomic CREATE outside any transaction, run at boot. */
-export async function prepareMysqlSystemTables(adapter: Adapter): Promise<void> {
-  for (const spec of mysqlSystemTables) await prepareSystemTable(adapter, spec)
+/**
+ * Each table is a standalone atomic CREATE outside any transaction, run at boot.
+ * The queue and schedule tables are created only for a deployment that uses them;
+ * status accepts every framework table whether or not it exists.
+ */
+export async function prepareMysqlSystemTables(
+  adapter: Adapter,
+  use: { jobs?: boolean; schedules?: boolean } = {},
+): Promise<void> {
+  for (const spec of [mysqlSequences, mysqlIdempotency, mysqlRateLimits])
+    await prepareSystemTable(adapter, spec)
+  if (use.jobs) await prepareSystemTable(adapter, mysqlJobs)
+  if (use.schedules) await prepareSystemTable(adapter, mysqlSchedules)
 }
 
 export function mysqlCatalogIssues(catalog: Catalog, expected: Schema): string[] {

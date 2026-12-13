@@ -84,7 +84,8 @@ the account used by `serve.openReadStore` for `ket migrate status`. Status
 reports the latest matching artifact without writing migration history.
 Run schema changes while application writers and other schema
 operators are stopped. The datastore must be dedicated to the deployment's
-committed models and the KetJS session, sequence, idempotency and rate limit stores.
+committed models and the KetJS session, sequence, idempotency, rate limit, job and
+schedule tables.
 
 Only additive model migrations are supported. Adding an index over a text field
 that an earlier artifact already created as TEXT would change its column type,
@@ -108,6 +109,8 @@ they exist yet and checks their structure when they do.
 | `ket_sequence` | `ctx.sequence()` and the sequence APIs | `CREATE` on first start | `SELECT`, `INSERT`, `UPDATE` |
 | `ket_idem` | `Idempotency-Key` on functions and HTTP bindings, `transactional` functions, form actions | `CREATE` on first start | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
 | `ket_rate` | `serve.rateLimit` and `claimRateSlot` | `CREATE` on first start | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
+| `ket_job` | `ctx.jobs.enqueue`, `ket worker` and `ket jobs`, when the deployment declares jobs | `CREATE` on first start | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
+| `ket_schedule` | jobs with a `schedule`, swept by `ket worker` | `CREATE` on first start | `SELECT`, `INSERT`, `UPDATE` |
 
 `ctx.sequence()` uses a company-local counter by default and participates in the
 caller's transaction when there is one. `ket_idem` keys are case-sensitive
@@ -123,10 +126,10 @@ any replica therefore share one counter and the request after the limit receives
 Direct API calls inside `adapter.tx` never create a table. Before starting the
 transaction, prepare the table on the same open root adapter, or boot the
 deployment that owns it. Call `peekSequenceNumber` for sequences, `createIdempotency`
-for idempotency, or `claimRateSlot` for rate limits. A transaction on an unprepared
+for idempotency, `claimRateSlot` for rate limits, or `createQueue` for jobs. A transaction on an unprepared
 adapter rejects these calls with `E_MYSQL_MIGRATION` before it accesses the table.
 
-Database-backed jobs, schedules and the database stream store are not supported.
+The database stream store is not supported.
 Use the public adapter transaction boundary for an in-process unit of work. Use
 `ctx.tx` in HTTP function handlers when a later failure must roll back earlier
 writes. Ordinary HTTP functions do not run in an implicit transaction. A deployment
@@ -134,10 +137,70 @@ can configure an explicit custom stream store. Grouped queries, temporal buckets
 and non-null JSON predicates are not supported. Foreign keys and constraints not
 declared by the KetJS model/artifact are outside this catalog contract.
 
+## Durable jobs, schedules and the worker
+
+`ctx.jobs.enqueue`, `runAt`, `uniqueKey`, scheduled jobs and `ket worker` run on
+MySQL 8.4. Startup creates `ket_job` only for a deployment that declares jobs and
+`ket_schedule` only when a job declares a `schedule`; status accepts either table
+being absent. `DELETE` on `ket_job` is needed only for `ket jobs prune`. The
+catalog checks above also apply, including the direct database-wide `TRIGGER`
+grant. A job's `idempotent: true` declares at-least-once delivery and does not
+use `ket_idem`.
+
+An enqueue inside `ctx.tx` joins that InnoDB transaction, so a rollback removes
+the job with the business rows. MySQL has no partial indexes, so `ket_job`
+holds two stored generated columns, `fetch_ready` and `unique_scope`, that are
+`NULL` outside the states the queue indexes. A repeated active `uniqueKey`
+fails one statement with a duplicate key, which leaves the caller's transaction
+usable and returns the existing job. A `uniqueKey` may hold at most 255
+characters. Timestamps are `DATETIME(3)` in UTC.
+
+Workers read the due candidates without locks, then lock the chosen primary
+keys with `SELECT ... FOR UPDATE SKIP LOCKED`, so concurrent workers never
+claim the same job and never lock rows they do not take. Leases, heartbeats,
+retries with backoff, timeouts, rescue after an expired lease and the
+per-queue concurrency in `worker.queues` behave as on PostgreSQL. A schedule
+tick is claimed by inserting its row under the primary key or moving it
+forward with a compare-and-set update, so one tick runs once however many
+workers sweep it.
+
+MySQL has no `LISTEN/NOTIFY`. Workers poll: each idle pass doubles the wait
+from `worker.pollMinMs` (default 100 ms) up to `worker.pollMaxMs` (default
+2,000 ms), a pass that claims work returns to the minimum, and a worker polls
+again as soon as one of its own jobs finishes. Lower `pollMaxMs` to shorten the
+delay before an idle worker sees a new job, at the cost of one candidate query
+per configured queue on every pass.
+
+```ts
+// File: example-app/ket.workspace.ts
+export const deployment = defineDeployment({
+  name: 'inventory',
+  datastore: 'main',
+  modules: [inventory],
+  headless: true,
+  companies: true,
+  migration: { mode: 'artifact', dialect: 'mysql', directory: 'migrations/main/mysql' },
+  serve: { openStore: openMySql, openReadStore: openMySql },
+  worker: {
+    queues: { default: 1, mail: 4 },
+    pollMinMs: 100,
+    pollMaxMs: 1_000,
+  },
+})
+```
+
+Run the worker as its own process role:
+
+```bash
+# Run from: example-app
+ket worker --workspace dist/ket.workspace.js --deployment inventory
+```
+
 ## Focused live tests
 
-With MySQL 8.4 server and client binaries installed, run the adapter and HTTP
-deployment tests against disposable databases and ephemeral verified TLS.
+With MySQL 8.4 server and client binaries installed, run the adapter, HTTP
+deployment and durable job tests against disposable databases and ephemeral
+verified TLS.
 
 ```bash
 # Run from: ketjs
