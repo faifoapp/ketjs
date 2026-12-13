@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { ROOT, materializeVersion, producers, readJson, readVersion } from './version.mjs'
 import { auditDocuments } from './version-documents.mjs'
 import { matchesHistoricalCommit } from './version-history.mjs'
+import { verifyPackedSize } from './release-files.mjs'
 
 export const requiredChecks = [
   'producer-build',
@@ -120,6 +121,8 @@ export function checkAudit(root = ROOT) {
       !/^sha512-[A-Za-z0-9+/]{86}==$/.test(packed.integrity ?? '')
     )
       throw new Error(`Missing candidate tarball evidence for ${name}`)
+    // Evidence of a tarball that the release check would refuse is not release evidence.
+    verifyPackedSize(name, packed.size)
   }
   if (JSON.stringify(entry.evidence.documents) !== JSON.stringify(auditDocuments(root)))
     throw new Error('CHANGE_LOG document audit coverage is stale')

@@ -16,7 +16,7 @@ import {
   versionCommit,
 } from './version-audit.mjs'
 import { auditDocuments } from './version-documents.mjs'
-import { stagePackage } from './release-files.mjs'
+import { packedSizeBudgets, stagePackage, verifyPackedSize } from './release-files.mjs'
 import { matchesHistoricalCommit } from './version-history.mjs'
 import { npmPublishArgs, verifyGitHubRelease } from './release.mjs'
 import { NODE_ENGINES } from './node-security.mjs'
@@ -49,6 +49,44 @@ test('release staging normalizes host permissions without changing the source ch
   assert.equal(statSync(join(root, 'source/dist/index.js')).mode & 0o777, 0o600)
   assert.equal(statSync(join(root, 'staged/dist/index.js')).mode & 0o777, 0o644)
   assert.equal(statSync(join(root, 'staged/dist/cli.js')).mode & 0o777, 0o755)
+})
+test('every published package has a packed-size budget enforced on its real tarball', {
+  skip: process.platform === 'win32',
+}, (t) => {
+  assert.deepEqual(Object.keys(packedSizeBudgets).sort(), producers.map(({ name }) => name).sort())
+  // 1.1.0-rc.2 failed at publish with 1,252,389 bytes; the budget now admits it but not unbounded growth.
+  assert.deepEqual(verifyPackedSize('@faifoapp/ketjs', 1_252_389), { size: 1_252_389, limit: 1_300_000 })
+  assert.throws(
+    () => verifyPackedSize('@faifoapp/ketjs', 1_300_001),
+    /@faifoapp\/ketjs grew to 1300001 packed bytes \(limit 1300000\)/,
+  )
+  assert.throws(() => verifyPackedSize('@faifoapp/unknown', 1), /has no packed-size budget/)
+  assert.throws(() => verifyPackedSize('@faifoapp/ketjs', Number.NaN), /invalid packed size/)
+
+  // The version audit packs a staged package exactly like this before any consumer runs.
+  const root = mkdtempSync(join(tmpdir(), 'ketjs-package-budget-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  put(root, 'source/package.json', { name: 'budget-fixture', version: '1.0.0' })
+  put(root, 'source/index.js', `export const payload = '${'x'.repeat(4_000)}'\n`)
+  stagePackage(join(root, 'source'), join(root, 'staged'))
+  const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+  const output = execute(root, npm, [
+    'pack',
+    '--json',
+    '--ignore-scripts',
+    '--pack-destination',
+    root,
+    // A bare name would be resolved on the npm registry; pack the staged directory by its path.
+    join(root, 'staged'),
+  ])
+  const [packed] = JSON.parse(output.slice(output.indexOf('[')))
+  assert.equal(packed.name, 'budget-fixture')
+  assert.ok(packed.size > 0 && packed.size < 10_000)
+  verifyPackedSize('budget-fixture', packed.size, { 'budget-fixture': packed.size })
+  assert.throws(
+    () => verifyPackedSize('budget-fixture', packed.size, { 'budget-fixture': packed.size - 1 }),
+    new RegExp(`budget-fixture grew to ${packed.size} packed bytes \\(limit ${packed.size - 1}\\)`),
+  )
 })
 /** @param {import('node:test').TestContext} t */
 function fixture(t) {
@@ -133,6 +171,7 @@ function ledger(root) {
             version: readVersion(root),
             shasum: 'b'.repeat(40),
             integrity: `sha512-${Buffer.alloc(64).toString('base64')}`,
+            size: 1_000,
           },
         ]),
       ),
@@ -234,6 +273,13 @@ test('CHANGE_LOG rejects missing entries, mismatched commits/reasons, stale sour
     (entry) => {
       entry.evidence.documents.files = []
     },
+    (entry) => {
+      entry.evidence.packages['@faifoapp/ketjs'].size = packedSizeBudgets['@faifoapp/ketjs'] + 1
+    },
+    (entry) => {
+      // @ts-expect-error evidence recorded before the size budget was part of the audit
+      delete entry.evidence.packages['@faifoapp/ketjs-mysql'].size
+    },
   ]
   for (const mutate of mutations) {
     const invalid = structuredClone(valid)
@@ -241,6 +287,11 @@ test('CHANGE_LOG rejects missing entries, mismatched commits/reasons, stale sour
     put(root, 'CHANGE_LOG', invalid)
     assert.throws(() => checkAudit(root))
   }
+  // Evidence of an over-budget candidate is refused before release, not at npm publish.
+  const oversized = structuredClone(valid)
+  oversized.releases[0].evidence.packages['@faifoapp/ketjs'].size = 1_300_001
+  put(root, 'CHANGE_LOG', oversized)
+  assert.throws(() => checkAudit(root), /@faifoapp\/ketjs grew to 1300001 packed bytes \(limit 1300000\)/)
   put(root, 'CHANGE_LOG', valid)
   put(root, 'README.md', '# Changed after audit\n')
   assert.throws(() => checkAudit(root), /Stale CHANGE_LOG evidence/)
@@ -434,6 +485,7 @@ test('an unpublished prerelease installs entirely offline through the exact cand
       integrity: pack.integrity,
       shasum: pack.shasum,
       version: pack.version,
+      size: pack.size,
     }
   }
   const consumer = join(root, 'consumer')
