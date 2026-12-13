@@ -6,7 +6,6 @@ import { test } from 'node:test'
 import {
   asc,
   bootDeployment,
-  callFn,
   compose,
   defineDeployment,
   defineModule,
@@ -44,6 +43,7 @@ const fixture = (extra: boolean) =>
           categoryId: 'ref:inventory.Category',
           label: 'text',
           cost: 'decimal?',
+          weight: 'float',
           unit: 'int',
           enabled: 'bool',
           details: 'json',
@@ -79,6 +79,7 @@ const fixture = (extra: boolean) =>
           categoryId: 'id',
           label: 'text',
           cost: 'decimal?',
+          weight: 'float',
           unit: 'int',
           enabled: 'bool',
           details: 'json',
@@ -112,12 +113,13 @@ const fixture = (extra: boolean) =>
       fail: {
         input: { id: 'id' },
         effects: [`write:${item}`],
-        handler: async (ctx, { id }) => {
-          await ctx.db.update(item, { id }, { label: 'rolled back', note: 'also rolled back' })
-          await ctx.db.update(item, { id }, { enabled: false })
-          await ctx.sequence('inventory.number')
-          return null
-        },
+        handler: (ctx, { id }) =>
+          ctx.tx(async (tx) => {
+            await tx.db.update(item, { id }, { label: 'rolled back', note: 'also rolled back' })
+            await tx.db.update(item, { id }, { enabled: false })
+            await tx.sequence('inventory.number')
+            return null
+          }),
       },
       remove: {
         input: { id: 'id' },
@@ -177,16 +179,22 @@ test('MySQL deployment refuses partial history, recovers externally, and serves 
   skip: !url,
 }, async () => {
   assert.ok(url)
+  const limitedUrl = process.env.KET_TEST_MYSQL_DEPLOYMENT_READ_ONLY
+  assert.ok(
+    limitedUrl,
+    'set KET_TEST_MYSQL_DEPLOYMENT_READ_ONLY to a SELECT-only account for the same database',
+  )
   const directory = mkdtempSync(join(tmpdir(), 'ket-mysql-release-'))
   const location = { directory, dialect: 'mysql' as const }
   const initial = fixture(false)
   const updated = fixture(true)
-  const open = async () => {
+  const openAdapter = async (connectionUrl: string) => {
     const caPath = process.env.KET_TEST_MYSQL_CA
-    const a = mysqlAdapter(url, caPath ? { tls: { ca: readFileSync(caPath, 'utf8') } } : {})
+    const a = mysqlAdapter(connectionUrl, caPath ? { tls: { ca: readFileSync(caPath, 'utf8') } } : {})
     await a.open()
     return a
   }
+  const open = () => openAdapter(url)
   const adapter = await open()
   let server: Awaited<ReturnType<typeof bootDeployment>> | undefined
   try {
@@ -263,6 +271,55 @@ test('MySQL deployment refuses partial history, recovers externally, and serves 
     await adapter.exec('ALTER TABLE inventory_item MODIFY label TEXT COLLATE utf8mb4_0900_ai_ci NOT NULL')
     await assert.rejects(migrationArtifactStatus(adapter, chain), /collation/)
     await adapter.exec('ALTER TABLE inventory_item MODIFY label TEXT COLLATE utf8mb4_0900_bin NOT NULL')
+
+    // Apply external drift over the text protocol. CREATE TRIGGER is not a
+    // preparable statement on MySQL 8.4.
+    const { createConnection } = await import('mysql2/promise')
+    const caPath = process.env.KET_TEST_MYSQL_CA
+    const operator = await createConnection({
+      uri: url,
+      ...(caPath ? { ssl: { ca: readFileSync(caPath, 'utf8'), verifyIdentity: true } } : {}),
+    })
+    try {
+      await operator.query(`CREATE TRIGGER inventory_item_label BEFORE INSERT ON inventory_item
+        FOR EACH ROW SET NEW.label = 'unexpected'`)
+      try {
+        const limited = await openAdapter(limitedUrl)
+        try {
+          assert.ok((await limited.introspect()).inventory_item)
+          assert.deepEqual(
+            await limited.all(
+              'SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE()',
+            ),
+            [],
+          )
+          await assert.rejects(
+            migrationArtifactStatus(limited, chain),
+            /requires a direct database-wide TRIGGER grant/,
+          )
+        } finally {
+          await limited.close()
+        }
+        await assert.rejects(
+          migrationArtifactStatus(adapter, chain),
+          /unexpected trigger inventory_item.inventory_item_label/,
+        )
+      } finally {
+        await operator.query('DROP TRIGGER inventory_item_label')
+      }
+    } finally {
+      await operator.end()
+    }
+
+    await adapter.exec(`ALTER TABLE inventory_category PARTITION BY RANGE COLUMNS (id)
+      (PARTITION low_ids VALUES LESS THAN ('m'))`)
+    try {
+      const partitionDrift = /inventory_category uses unsupported partitioning/
+      await assert.rejects(migrationArtifactStatus(adapter, chain), partitionDrift)
+      await assert.rejects(bootDeployment(spec, options), partitionDrift)
+    } finally {
+      await adapter.exec('ALTER TABLE inventory_category REMOVE PARTITIONING')
+    }
     assert.deepEqual((await migrationArtifactStatus(adapter, chain)).pending, [])
     assert.equal((await adapter.introspect()).ket_migration_history, undefined)
     await assert.rejects(
@@ -295,6 +352,7 @@ test('MySQL deployment refuses partial history, recovers externally, and serves 
       categoryId: 'alpha-cat',
       label: 'Hộp🗂',
       cost: '9007199254740994.01',
+      weight: 2 ** 60,
       unit: 1,
       enabled: true,
       details: { text: 'x%', tags: ['alpha'] },
@@ -306,6 +364,7 @@ test('MySQL deployment refuses partial history, recovers externally, and serves 
     assert.equal((await fn('parent', { id: 'alpha-cat', label: 'Alpha' })).status, 200)
     assert.equal((await fn('parent', { id: 'beta-cat', label: 'Beta' }, beta)).status, 200)
     assert.notEqual((await fn('put', { ...put, categoryId: 'beta-cat' })).status, 200)
+    assert.equal((await fn('put', { ...put, unit: 2 ** 60 })).status, 422)
     assert.deepEqual((await fn('put', put)).body.value, { changes: 1, inserted: true })
     assert.deepEqual((await fn('put', { ...put, id: 'duplicate-unit' })).body.value, {
       changes: 0,
@@ -317,6 +376,7 @@ test('MySQL deployment refuses partial history, recovers externally, and serves 
     const row = (await fn('list', { offset: 0, min: put.cost }, reader)).body.value[0]
     assert.equal(row.id, 'A')
     assert.equal(row.cost, put.cost + '0'.repeat(28))
+    assert.equal(row.weight, put.weight)
     assert.equal(row.enabled, true)
     assert.equal(row.unit, 1)
     assert.deepEqual(row.details, put.details)
@@ -327,22 +387,9 @@ test('MySQL deployment refuses partial history, recovers externally, and serves 
     assert.equal((await fn('list', { offset: 0 }, beta)).body.value[0].id, 'C')
     assert.deepEqual((await fn('rename', { id: 'C', label: 'Cross tenant' })).body.value, [])
     assert.equal((await fn('rename', { id: 'A', label: 'Edited' })).body.value[0].label, 'Edited')
-    // Ordinary HTTP functions are not automatically transactional. Use the
-    // public transaction boundary, just as an internal caller would.
-    await assert.rejects(
-      adapter.tx((tx) =>
-        callFn(
-          'inventory.fail',
-          { id: 'A' },
-          {
-            adapter: tx,
-            manifest: server!.manifest,
-            scope: { company: 'alpha', branches: null },
-          },
-        ),
-      ),
-      /database-backed sequences is not supported/,
-    )
+    const failed = await fn('fail', { id: 'A' })
+    assert.equal(failed.status, 400)
+    assert.match(JSON.stringify(failed.body), /database-backed sequences is not supported/)
     const afterFail = (await fn('list', { offset: 0 })).body.value[0]
     assert.equal(afterFail.label, 'Edited')
     assert.equal(afterFail.enabled, true)

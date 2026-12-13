@@ -19,7 +19,9 @@ adapter. Run schema changes independently of application transactions.
 The schema uses InnoDB and case-, accent- and trailing-space-sensitive
 `utf8mb4_0900_bin` for identifiers, references and text values. IDs and
 references and framework-injected company and branch keys allow 191 Unicode characters, and TEXT allows 65,535 UTF-8 bytes.
-Integers are signed BIGINT with safe-integer application inputs. DECIMAL(65,30)
+Integers are signed BIGINT with safe-integer application inputs. Float fields
+use DOUBLE and accept finite JavaScript numbers. For exact large integer
+parameters in raw adapter SQL, pass a `bigint` or a string. DECIMAL(65,30)
 holds a fixed-scale exact decimal, passed as text without rounding. Booleans
 are TINYINT(1), JSON values use native JSON, and DATE is a calendar string.
 DATETIME(3) is interpreted in UTC and returned as an ISO timestamp. MySQL
@@ -67,20 +69,28 @@ at a time. MySQL DDL commits independently, so a failed batch can leave a
 partial schema. Resolve that catalog against the committed SQL or restore a
 backup before retrying status. Status compares model tables, engine and
 collations, columns, primary keys and index definitions against the committed
-schemas. It reports the latest matching artifact and does not write migration
-history. Run schema changes while application writers and other schema
+schemas and rejects partitions and unexpected triggers. Because MySQL hides
+trigger metadata from accounts without `TRIGGER`, the catalog account must
+have a direct database-wide `TRIGGER` grant. An unrestricted direct global
+`TRIGGER` grant also works when MySQL partial revokes are disabled.
+Give the grant to the account used for deployment readiness at boot and to
+the account used by `serve.openReadStore` for `ket migrate status`. Status
+reports the latest matching artifact without writing migration history.
+Run schema changes while application writers and other schema
 operators are stopped. The datastore must be dedicated to the deployment's
 committed models and the supported KetJS session store.
 
 Only additive model migrations are supported. MySQL does not support this
 package's auto-apply, legacy migration, baseline or manual transaction
-callback paths. The database session store is supported and can initialize its
-complete table in one statement at boot if configured. Its table is verified
+callback paths. Use `ket migrate generate --dialect mysql` for SQL output.
+The legacy `renderSql` API rejects MySQL adapters. The database session store
+can initialize its complete table in one statement at boot. Its table is verified
 before accepting session traffic. Database-backed jobs, schedules,
 idempotency, rate limits, sequences and the database stream store are not
 supported. Functions that require KetJS transactional idempotency are not
-supported. For an in-process unit of work, use the public adapter transaction
-boundary. Ordinary HTTP functions do not run in an implicit transaction.
+supported. Use the public adapter transaction boundary for an in-process unit
+of work. Use `ctx.tx` in HTTP function handlers when a later failure must roll
+back earlier writes. Ordinary HTTP functions do not run in an implicit transaction.
 A deployment can configure an explicit custom stream store. Grouped
 queries, temporal buckets, non-null JSON predicates and indexes over TEXT or
 JSON fields are not supported. Foreign keys and constraints not declared by the

@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { compose, defineModule, eq, ilike, likeLiteral, mysqlDialect, Query, table } from '@faifoapp/ketjs'
+import {
+  compose,
+  defineModule,
+  eq,
+  ilike,
+  likeLiteral,
+  mysqlDialect,
+  Query,
+  renderSql,
+  table,
+} from '@faifoapp/ketjs'
 import { mysqlAdapter } from '@faifoapp/ketjs-mysql'
 import { mysqlStoreValue } from '../packages/ketjs/src/data/mysql-dialect.ts'
 
@@ -43,6 +53,17 @@ test('MySQL quoting and scalar mapping preserve exact values and reject loss', (
   assert.equal(mysqlStoreValue('date', '2028-02-29', 'day'), '2028-02-29')
   assert.throws(() => mysqlStoreValue('date', '0999-12-31', 'day'), /1000-01-01/)
   assert.equal(mysqlStoreValue('datetime', '2028-02-29T08:01:02.003+07:00', 'at'), '2028-02-29 01:01:02.003')
+})
+
+test('MySQL rejects the public legacy SQL renderer in favor of artifacts', () => {
+  assert.throws(
+    () =>
+      renderSql(
+        [{ op: 'DROP_INDEX', table: 'inventory_item', name: 'unit', destructive: true }],
+        mysqlAdapter(),
+      ),
+    /renderSql is not supported on MySQL 8\.4.*ket migrate generate --dialect mysql/,
+  )
 })
 
 const model = 'sample.Item'

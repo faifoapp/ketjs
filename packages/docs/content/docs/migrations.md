@@ -70,10 +70,14 @@ application writers and other schema operators stopped during the change. MySQL 
 implicitly commits, so if a statement fails, inspect the live catalog and complete
 only the missing statements, or restore from backup. Do not replay an entire partially
 applied file. Run `ket migrate status` through `serve.openReadStore` after each artifact
-to verify the current catalog. Status identifies a matching artifact without writing or
-claiming an execution history. It rejects an incomplete artifact or drift and will not
-start the deployment until the catalog matches the release tip. `ket migrate apply`,
-`ket migrate baseline` and the legacy migration writer refuse MySQL before issuing DDL.
+to verify the current catalog. Status and deployment readiness require a direct
+database-wide `TRIGGER` grant so MySQL exposes all trigger metadata. A direct global
+grant also works with partial revokes disabled. Status identifies a matching artifact
+without writing or claiming an execution history. It rejects incomplete artifacts,
+partitioned tables, unexpected triggers and other catalog drift. Deployment startup
+requires the catalog to match the release tip. `ket migrate apply`, `ket migrate baseline`
+and the legacy migration writer refuse MySQL before issuing DDL. The public `renderSql`
+API also rejects MySQL adapters.
 
 ### Starting from an existing database
 

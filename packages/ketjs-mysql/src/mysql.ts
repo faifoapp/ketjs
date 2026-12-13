@@ -61,7 +61,6 @@ function poolOptions(url: string, options: MysqlOptions): PoolOptions {
     charset: 'utf8mb4_0900_bin',
     timezone: 'Z',
     multipleStatements: false,
-    resetOnRelease: true,
     supportBigNumbers: true,
     bigNumberStrings: true,
     decimalNumbers: false,
@@ -94,13 +93,8 @@ function bind(value: unknown): ExecuteValues {
   )
     return value
   if (typeof value === 'bigint') return value.toString()
-  if (
-    typeof value === 'number' &&
-    Number.isFinite(value) &&
-    (!Number.isInteger(value) || Number.isSafeInteger(value))
-  )
-    return value
-  throw new TypeError('unsupported MySQL parameter: use finite safe scalars, Date, Buffer or encoded JSON')
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  throw new TypeError('unsupported MySQL parameter: use finite scalars, Date, Buffer or encoded JSON')
 }
 
 // An InnoDB statement can be atomic without participating in the enclosing
@@ -115,6 +109,16 @@ const configure = async (connection: PoolConnection): Promise<void> => {
     SESSION sql_mode = 'STRICT_ALL_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION,ONLY_FULL_GROUP_BY'`)
 }
 
+async function releaseConnection(connection: PoolConnection): Promise<void> {
+  try {
+    // Finish the reset before close() can end the pool with a reset in flight.
+    await connection.reset()
+    connection.release()
+  } catch {
+    connection.destroy()
+  }
+}
+
 async function withConnection<T>(
   pool: Pool,
   operation: (connection: PoolConnection) => Promise<T>,
@@ -124,7 +128,7 @@ async function withConnection<T>(
     await configure(connection)
     return await operation(connection)
   } finally {
-    connection.release()
+    await releaseConnection(connection)
   }
 }
 
@@ -308,7 +312,7 @@ export function mysqlAdapter(url = process.env.KET_MYSQL_URL ?? '', options: Mys
         throw error
       } finally {
         active = false
-        if (!destroyed) connection.release()
+        if (!destroyed) await releaseConnection(connection)
       }
       for (const callback of callbacks) callback()
       return result

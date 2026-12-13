@@ -116,6 +116,7 @@ type Catalog = {
   indexes: Map<string, Row[]>
   constraints: Map<string, Row[]>
   triggers: Map<string, Row[]>
+  partitioned: Set<string>
 }
 
 function grouped(rows: Row[]): Map<string, Row[]> {
@@ -129,7 +130,41 @@ function grouped(rows: Row[]): Map<string, Row[]> {
   return map
 }
 
+async function requireMysqlCatalogVisibility(tx: Adapter): Promise<void> {
+  const [identity] = await tx.all('SELECT CURRENT_USER() AS account')
+  const account = String(identity?.account ?? '')
+  const separator = account.lastIndexOf('@')
+  if (separator > 0) {
+    const grantee = `'${account.slice(0, separator)}'@'${account.slice(separator + 1)}'`
+    // TRIGGERS silently hides rows without TRIGGER on the table. A direct
+    // database-wide grant covers even tables missing from the model manifest.
+    const grants = await tx.all(
+      `SELECT TABLE_SCHEMA AS scope, PRIVILEGE_TYPE AS privilege
+       FROM information_schema.SCHEMA_PRIVILEGES
+       WHERE CAST(GRANTEE AS BINARY) = CAST(? AS BINARY)
+         AND IF(@@GLOBAL.partial_revokes,
+           CAST(DATABASE() AS BINARY) = CAST(TABLE_SCHEMA AS BINARY),
+           CAST(DATABASE() AS BINARY) LIKE CAST(TABLE_SCHEMA AS BINARY))
+       UNION ALL
+       SELECT NULL AS scope, PRIVILEGE_TYPE AS privilege
+       FROM information_schema.USER_PRIVILEGES
+       WHERE CAST(GRANTEE AS BINARY) = CAST(? AS BINARY)
+         AND PRIVILEGE_TYPE = 'TRIGGER' AND @@GLOBAL.partial_revokes = 0`,
+      [grantee, grantee],
+    )
+    const triggerScopes = new Set(
+      grants.filter((grant) => grant.privilege === 'TRIGGER').map((grant) => grant.scope),
+    )
+    // Overlapping database grant patterns can shadow one another, so every
+    // matching scope must cover TRIGGER unless a global grant proves visibility.
+    if (triggerScopes.has(null) || (grants.length && grants.every((grant) => triggerScopes.has(grant.scope))))
+      return
+  }
+  mysqlMigrationError('MySQL catalog verification requires a direct database-wide TRIGGER grant')
+}
+
 export async function readMysqlCatalog(tx: Adapter): Promise<Catalog> {
+  await requireMysqlCatalogVisibility(tx)
   const relations = await tx.all(
     `SELECT TABLE_NAME AS tableName, TABLE_TYPE AS kind, ENGINE AS engine,
       TABLE_COLLATION AS collation, ROW_FORMAT AS rowFormat
@@ -155,12 +190,17 @@ export async function readMysqlCatalog(tx: Adapter): Promise<Catalog> {
     `SELECT EVENT_OBJECT_TABLE AS tableName, TRIGGER_NAME AS name
       FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE()`,
   )
+  const partitions = await tx.all(
+    `SELECT DISTINCT TABLE_NAME AS tableName FROM information_schema.PARTITIONS
+      WHERE TABLE_SCHEMA = DATABASE() AND PARTITION_NAME IS NOT NULL`,
+  )
   return {
     tables: new Map(relations.map((row) => [String(row.tableName), row])),
     columns: grouped(columns),
     indexes: grouped(indexes),
     constraints: grouped(constraints),
     triggers: grouped(triggers),
+    partitioned: new Set(partitions.map((row) => String(row.tableName))),
   }
 }
 
@@ -172,6 +212,7 @@ function compareTable(
 ): string[] {
   const relation = catalog.tables.get(name)
   if (!relation) return [`table ${name} is missing`]
+  if (catalog.partitioned.has(name)) return [`table ${name} uses unsupported partitioning`]
   if (
     relation.kind !== 'BASE TABLE' ||
     relation.engine !== 'InnoDB' ||
