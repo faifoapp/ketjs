@@ -79,11 +79,19 @@ requires the catalog to match the release tip. `ket migrate apply`, `ket migrate
 and the legacy migration writer refuse MySQL before issuing DDL. The public `renderSql`
 API also rejects MySQL adapters.
 
-After the model artifact chain matches, boot can initialize the missing `ket_sequence`
-system table with one InnoDB `CREATE TABLE`. It does the same for `ket_job` when the
-deployment declares jobs and for `ket_schedule` when a job declares a schedule. This
-step runs before the first request or worker pass for each datastore. Status accepts
-each of these tables whether or not it exists, and checks its shape when it is present.
+After the model artifact chain matches, boot initializes each missing `ket_sequence`,
+`ket_idem` and `ket_rate` system table with one InnoDB `CREATE TABLE` outside any
+transaction. It does the same for `ket_job` when the deployment declares jobs and for
+`ket_schedule` when a job declares a schedule. This step runs before the first request or
+worker pass for each datastore, so the startup account needs `CREATE` the first time.
+Status accepts these tables before they exist and checks each table's shape when it is
+present.
+
+A `text` field that belongs to any model index is generated as `VARCHAR(191)` with
+`utf8mb4_0900_bin`, because InnoDB cannot enforce a unique key over TEXT. Writes longer than
+191 characters fail with `E_MYSQL_FIELD`. Unindexed text stays TEXT. An artifact that would
+index a text field an earlier artifact created as TEXT is rejected, because the change would
+alter the column type. Index a new optional field instead.
 
 ### Starting from an existing database
 

@@ -187,7 +187,14 @@ test('MySQL durable jobs: transactional enqueue, SKIP LOCKED claims, leases and 
     const one = await boot('worker-one')
     // Boot created both framework tables outside any transaction, and the
     // catalog accepts them as infrastructure.
-    assert.deepEqual(await tables(adapter), ['ket_job', 'ket_schedule', 'ket_sequence', 'runs_request'])
+    assert.deepEqual(await tables(adapter), [
+      'ket_idem',
+      'ket_job',
+      'ket_rate',
+      'ket_schedule',
+      'ket_sequence',
+      'runs_request',
+    ])
     assert.deepEqual((await migrationArtifactStatus(adapter, chain)).pending, [])
     const queue = await createQueue(adapter)
     const options = { adapter, manifest }

@@ -19,6 +19,12 @@ adapter. Run schema changes independently of application transactions.
 The schema uses InnoDB and case-, accent- and trailing-space-sensitive
 `utf8mb4_0900_bin` for identifiers, references and text values. IDs and
 references and framework-injected company and branch keys allow 191 Unicode characters, and TEXT allows 65,535 UTF-8 bytes.
+A `text` or `text?` field that appears in any model index, including a framework
+relation or scope index, is stored as `VARCHAR(191)` with `utf8mb4_0900_bin`
+instead of TEXT. Writes of more than 191 Unicode characters to such a field fail
+with `E_MYSQL_FIELD` naming `model.field`. MySQL never truncates them. Text fields
+outside every index remain TEXT. The artifact writer, `ket migrate status` and
+the write path apply the same rule.
 Integers are signed BIGINT with safe-integer application inputs. Float fields
 use DOUBLE and accept finite JavaScript numbers. For exact large integer
 parameters in raw adapter SQL, pass a `bigint` or a string. DECIMAL(65,30)
@@ -78,52 +84,68 @@ the account used by `serve.openReadStore` for `ket migrate status`. Status
 reports the latest matching artifact without writing migration history.
 Run schema changes while application writers and other schema
 operators are stopped. The datastore must be dedicated to the deployment's
-committed models and the KetJS session, sequence, job and schedule tables.
+committed models and the KetJS session, sequence, idempotency, rate limit, job and
+schedule tables.
 
-Only additive model migrations are supported. MySQL does not support this
+Only additive model migrations are supported. Adding an index over a text field
+that an earlier artifact already created as TEXT would change its column type,
+so artifact generation rejects it. Index a new optional text field instead.
+An index key may hold up to 16 columns and 3,072 bytes. Each indexed text field
+uses 764 bytes, so four indexed text fields fit in one key. Indexes over JSON
+fields are rejected.
+
+MySQL does not support this
 package's auto-apply, legacy migration, baseline or manual transaction
 callback paths. Use `ket migrate generate --dialect mysql` for SQL output.
-The legacy `renderSql` API rejects MySQL adapters. KetJS verifies the session
-and document sequence tables before serving traffic. On startup, each datastore
-initializes a missing `ket_sequence` table with a single InnoDB `CREATE TABLE`
-after the model artifact chain matches. The startup account needs `CREATE` for
-the first initialization and the runtime account needs `SELECT`, `INSERT`, and
-`UPDATE` on `ket_sequence`. `ctx.sequence()` uses a company-local counter by
-default and participates in the caller's transaction when there is one.
-For direct sequence API calls inside `adapter.tx`, call `peekSequenceNumber`
-on the same open root adapter before starting the transaction. This verifies
-the existing table or initializes a missing one. A transaction on an
-unprepared adapter rejects sequence calls before accessing the counter.
+The legacy `renderSql` API rejects MySQL adapters. KetJS verifies the session,
+sequence, idempotency and rate limit tables before serving traffic. On startup,
+after the model artifact chain matches, each datastore initializes each missing
+system table with a single InnoDB `CREATE TABLE` outside any transaction and
+verifies its shape. `ket migrate status` accepts these tables whether or not
+they exist yet and checks their structure when they do.
 
-Database-backed idempotency, rate limits and the database stream store are not
-supported. Functions that require KetJS transactional idempotency are not
-supported. Use the public adapter transaction boundary for an in-process unit
-of work. Use `ctx.tx` in HTTP function handlers when a later failure must roll
-back earlier writes. Ordinary HTTP functions do not run in an implicit transaction.
-A deployment can configure an explicit custom stream store. Grouped
-queries, temporal buckets, non-null JSON predicates and indexes over TEXT or
-JSON fields are not supported. Foreign keys and constraints not declared by the
-KetJS model/artifact are outside this catalog contract.
+| Table | Used by | Startup account | Runtime account |
+| --- | --- | --- | --- |
+| `ket_sequence` | `ctx.sequence()` and the sequence APIs | `CREATE` on first start | `SELECT`, `INSERT`, `UPDATE` |
+| `ket_idem` | `Idempotency-Key` on functions and HTTP bindings, `transactional` functions, form actions | `CREATE` on first start | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
+| `ket_rate` | `serve.rateLimit` and `claimRateSlot` | `CREATE` on first start | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
+| `ket_job` | `ctx.jobs.enqueue`, `ket worker` and `ket jobs`, when the deployment declares jobs | `CREATE` on first start | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
+| `ket_schedule` | jobs with a `schedule`, swept by `ket worker` | `CREATE` on first start | `SELECT`, `INSERT`, `UPDATE` |
+
+`ctx.sequence()` uses a company-local counter by default and participates in the
+caller's transaction when there is one. `ket_idem` keys are case-sensitive
+`VARCHAR(191)` primary keys and `created_at` is a UTC `DATETIME(3)`. A replayed key
+returns the stored result, a pending key fails with `E_IDEMPOTENCY_IN_FLIGHT` until
+its five-minute lease expires, and a key reused for different arguments fails with
+`E_IDEMPOTENCY_CONFLICT`. A duplicate claim inside a `transactional` function does
+not end the caller's transaction. `ket_rate` counts each fixed window with one
+`INSERT ... ON DUPLICATE KEY UPDATE` under the row lock. Concurrent requests from
+any replica therefore share one counter and the request after the limit receives
+`429 E_RATE_LIMITED`.
+
+Direct API calls inside `adapter.tx` never create a table. Before starting the
+transaction, prepare the table on the same open root adapter, or boot the
+deployment that owns it. Call `peekSequenceNumber` for sequences, `createIdempotency`
+for idempotency, `claimRateSlot` for rate limits, or `createQueue` for jobs. A transaction on an unprepared
+adapter rejects these calls with `E_MYSQL_MIGRATION` before it accesses the table.
+
+The database stream store is not supported.
+Use the public adapter transaction boundary for an in-process unit of work. Use
+`ctx.tx` in HTTP function handlers when a later failure must roll back earlier
+writes. Ordinary HTTP functions do not run in an implicit transaction. A deployment
+can configure an explicit custom stream store. Grouped queries, temporal buckets
+and non-null JSON predicates are not supported. Foreign keys and constraints not
+declared by the KetJS model/artifact are outside this catalog contract.
 
 ## Durable jobs, schedules and the worker
 
 `ctx.jobs.enqueue`, `runAt`, `uniqueKey`, scheduled jobs and `ket worker` run on
-MySQL 8.4. After the model artifact chain matches, startup initializes a missing
-`ket_job` table when the deployment declares jobs, and a missing `ket_schedule`
-table when a job declares a `schedule`. Each table is one InnoDB
-`CREATE TABLE` issued outside any transaction; status and startup verify the
-shape of a table that already exists, and status accepts either table being
-absent. A transaction on an adapter that has not been prepared rejects enqueue
-before it accesses `ket_job`. Call `createQueue` on the same open root adapter
-before starting an `adapter.tx` that enqueues directly.
-
-| Table | Startup account | Runtime account |
-| --- | --- | --- |
-| `ket_job` | `CREATE` for the first initialization | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
-| `ket_schedule` | `CREATE` for the first initialization | `SELECT`, `INSERT`, `UPDATE` |
-
-`DELETE` on `ket_job` is needed only for `ket jobs prune`. The catalog checks
-above also apply, including the direct database-wide `TRIGGER` grant.
+MySQL 8.4. Startup creates `ket_job` only for a deployment that declares jobs and
+`ket_schedule` only when a job declares a `schedule`; status accepts either table
+being absent. `DELETE` on `ket_job` is needed only for `ket jobs prune`. The
+catalog checks above also apply, including the direct database-wide `TRIGGER`
+grant. A job's `idempotent: true` declares at-least-once delivery and does not
+use `ket_idem`.
 
 An enqueue inside `ctx.tx` joins that InnoDB transaction, so a rollback removes
 the job with the business rows. MySQL has no partial indexes, so `ket_job`
