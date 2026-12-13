@@ -1,4 +1,3 @@
-import { rejectMysql } from '../data/mysql-migrations.ts'
 // Claiming a due tick, which is the one part a queue cannot help with.
 //
 // A schedule does not run anything: it decides that a tick is due and enqueues the
@@ -13,11 +12,13 @@ import { rejectMysql } from '../data/mysql-migrations.ts'
 // enqueued, moved forward with a compare-and-set. Whoever's update changes a row
 // won, and there is no leader to elect.
 
+import { prepareMysqlSchedules } from '../data/mysql-migrations.ts'
 import { tickAt, ticksBetween } from '../kernel/schedule.ts'
 import type { Adapter, JobSchedule, Manifest } from '../types.ts'
 
 // Text columns and no types either adapter spells differently, so one statement
-// serves both — the same reason ket_job stores its timestamps as ISO text.
+// serves SQLite and PostgreSQL — the same reason ket_job stores its timestamps as
+// ISO text. MySQL creates its typed table outside any transaction instead.
 const DDL = `
 CREATE TABLE IF NOT EXISTS ket_schedule (
   job        TEXT PRIMARY KEY,
@@ -28,7 +29,7 @@ CREATE TABLE IF NOT EXISTS ket_schedule (
 const prepared = new WeakSet<Adapter>()
 
 async function prepare(adapter: Adapter): Promise<void> {
-  rejectMysql(adapter, 'database scheduling')
+  if (adapter.name === 'mysql') return prepareMysqlSchedules(adapter)
   if (prepared.has(adapter)) return
   await adapter.run(DDL, [])
   prepared.add(adapter)
@@ -54,7 +55,32 @@ export async function claimDue(
 
   const claims: ScheduleClaim[] = []
   const pg = adapter.name === 'postgres'
+  const mysql = adapter.name === 'mysql'
   const p = (n: number) => (pg ? `$${n}` : '?')
+  // The first sight of a schedule. MySQL has no ON CONFLICT; its primary key
+  // rejects the second replica's row, which counts as "someone got there first".
+  const insert = async (job: string, tick: string, at: string): Promise<number> => {
+    if (!mysql)
+      return (
+        await adapter.run(
+          `INSERT INTO ket_schedule (job, last_tick, updated_at) VALUES (${p(1)}, ${p(2)}, ${p(3)})
+           ON CONFLICT DO NOTHING`,
+          [job, tick, at],
+        )
+      ).changes
+    try {
+      return (
+        await adapter.run('INSERT INTO ket_schedule (job, last_tick, updated_at) VALUES (?, ?, ?)', [
+          job,
+          tick,
+          new Date(at),
+        ])
+      ).changes
+    } catch (error) {
+      if ((error as { code?: unknown } | null)?.code === 'ER_DUP_ENTRY') return 0
+      throw error
+    }
+  }
   for (const [job, meta] of scheduled) {
     const schedule = meta.schedule as JobSchedule
     const tick = tickAt(schedule, o.now, o.timezone)
@@ -63,12 +89,7 @@ export async function claimDue(
     // A schedule seen for the first time does not fire for the tick it happened to
     // start inside: nobody asked for a run at deploy time, and a nightly job that
     // fires the moment it is installed is a surprise at the worst moment.
-    const inserted = await adapter.run(
-      `INSERT INTO ket_schedule (job, last_tick, updated_at) VALUES (${p(1)}, ${p(2)}, ${p(3)})
-       ON CONFLICT DO NOTHING`,
-      [job, tick, at],
-    )
-    if (inserted.changes > 0) continue
+    if ((await insert(job, tick, at)) > 0) continue
 
     const rows = await adapter.all(`SELECT last_tick FROM ket_schedule WHERE job = ${p(1)}`, [job])
     const last = rows[0] === undefined ? null : String((rows[0] as { last_tick: unknown }).last_tick)
@@ -77,7 +98,7 @@ export async function claimDue(
     const moved = await adapter.run(
       `UPDATE ket_schedule SET last_tick = ${p(1)}, updated_at = ${p(2)}
        WHERE job = ${p(3)} AND last_tick = ${p(4)}`,
-      [tick, at, job, last],
+      [tick, mysql ? new Date(at) : at, job, last],
     )
     // Lost the compare-and-set: another replica claimed this tick. That is the
     // whole mutual exclusion, and losing it is the normal case rather than a fault.

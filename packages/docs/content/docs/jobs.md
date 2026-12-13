@@ -80,7 +80,9 @@ functions: {
 ```
 
 If the transaction rolls back, neither the business update nor the durable job remains. PostgreSQL
-publishes its wake-up notification on the same transaction connection and only after commit.
+publishes its wake-up notification on the same transaction connection and only after commit. MySQL
+8.4 inserts the job in the same InnoDB transaction and has no notification; workers find it by
+polling.
 
 ## Scheduling, priority, and uniqueness
 
@@ -100,6 +102,9 @@ await ctx.jobs.enqueue('billing.issueInvoice', { orderId }, {
 - `uniqueKey` coalesces active jobs with the same job name and key in the same company. Companies that
   share a database never coalesce with each other, so a key such as `invoice:${orderId}` cannot hand one
   company the job of another; jobs enqueued without a company, such as schedule fan-out, share one space.
+
+On MySQL 8.4 a `uniqueKey` may hold at most 255 characters, and a repeated active key returns the
+existing job without aborting the caller's transaction.
 
 Queue uniqueness prevents duplicate active delivery; it does not replace business idempotency. A key
 is released after a terminal state, and an at-least-once worker may still retry a handler whose result
@@ -163,7 +168,8 @@ row won, and the others get nothing. The queue's `uniqueKey` is not enough on it
 holds only while a job is live and is released the moment one completes.
 
 The claim happens **before** the enqueue, so a crash between the two loses a tick rather than running
-it twice.
+it twice. On MySQL 8.4 the first row is claimed by its primary key instead of `ON CONFLICT`, and the
+compare-and-set is the same.
 
 ### Missed ticks are skipped, not replayed
 
@@ -252,6 +258,13 @@ Workers:
 
 PostgreSQL `LISTEN/NOTIFY` shortens wake-up latency. Polling and database leases remain the guarantee,
 so lost notifications do not lose jobs.
+
+PostgreSQL and MySQL 8.4 claim with `FOR UPDATE SKIP LOCKED`, so concurrent workers never run the same
+attempt. MySQL has no notification: an idle worker doubles its wait from `pollMinMs` (default 100 ms)
+to `pollMaxMs` (default 2,000 ms), returns to the minimum after a pass that claims work, and polls
+again as soon as one of its own jobs finishes. Lower `pollMaxMs` when a MySQL deployment needs new jobs
+picked up sooner. The MySQL tables, their grants and the boot-time `CREATE TABLE` are described in the
+[MySQL adapter guide](https://github.com/faifoapp/ketjs/tree/master/packages/ketjs-mysql#readme).
 
 ## Timeouts and cancellation
 

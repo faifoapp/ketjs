@@ -5,9 +5,10 @@
 // This is what makes "the call forgot its context/permission" unrepresentable
 // rather than merely discouraged.
 
-import { tableNameFor } from '../data/migrate.ts'
+import { schemaFromManifest, tableNameFor } from '../data/migrate.ts'
 import {
   mysqlColumnBase,
+  mysqlColumnBases,
   mysqlCompareValue,
   mysqlDecimalType,
   mysqlStoreValue,
@@ -34,7 +35,23 @@ import { streamsOf } from './stream.ts'
 import { checkNotification, notificationHub } from './notify.ts'
 import { tracedAll, tracedRun } from './tracing.ts'
 import type { Writer } from './stream.ts'
-import type { Adapter, Ctx, Manifest, Row, Scope, WriteRecord } from '../types.ts'
+import type { Adapter, Ctx, FieldBase, Manifest, Row, Scope, WriteRecord } from '../types.ts'
+
+// Writes use the storage rule of the artifact schema, including framework indexes.
+const mysqlStorage = new WeakMap<Manifest, Record<string, Record<string, FieldBase>>>()
+function mysqlStorageOf(manifest: Manifest): Record<string, Record<string, FieldBase>> {
+  let held = mysqlStorage.get(manifest)
+  if (!held) {
+    held = Object.fromEntries(
+      Object.values(schemaFromManifest(manifest).tables).map((table) => [
+        table.model,
+        mysqlColumnBases(table),
+      ]),
+    )
+    mysqlStorage.set(manifest, held)
+  }
+  return held
+}
 
 /** What a sensitive value is replaced by everywhere a write record travels. */
 export const SENSITIVE_MASK = '[sensitive]'
@@ -370,11 +387,12 @@ export function createContext(o: {
   const forMysql = (model: string, row: Row, comparison = false): Row => {
     if (!mysql) return row
     const fields = manifest.models[model]?.fields
+    const storage = mysqlStorageOf(manifest)[model]
     return Object.fromEntries(
       Object.entries(row).map(([field, value]) => {
         const spec = fields?.[field]
         if (!spec) return [field, value]
-        const base = mysqlColumnBase(spec)
+        const base = storage?.[field] ?? mysqlColumnBase(spec)
         const label = `${model}.${field}`
         return [
           field,

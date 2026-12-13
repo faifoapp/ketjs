@@ -105,7 +105,10 @@ callbacks pass one statement at a time and leave transaction control to the runn
 SQL artifacts** in `migrations.md` for baseline and manual backfills, and `deployment.md` for packaging.
 MySQL 8.4 instead uses additive SQL applied externally and a read-only catalog status gate.
 Use a catalog account with a direct database-wide `TRIGGER` grant and see the [MySQL migration guide](https://ketjs.dev/ketjs/migrations/#mysql-84-external-apply).
-Use artifact generation for MySQL SQL output.
+Use artifact generation for MySQL SQL output. On MySQL an indexed `text` field is `VARCHAR(191)`, so
+longer writes fail with `E_MYSQL_FIELD`, and a field that already shipped as TEXT cannot join a new
+index. Boot needs `CREATE` once for the `ket_sequence`, `ket_idem` and `ket_rate` system tables, and
+for `ket_job` and `ket_schedule` when the deployment declares jobs and schedules.
 
 ## 1. One helper per need, per consumer
 
@@ -242,6 +245,8 @@ For a domain refusal that is not a conflict (a rule says no), write it one way:
   re-enqueues itself with its own `uniqueKey` is merged into itself and the chain stops. Use a schedule
   for recurring work.
 - Queue uniqueness prevents duplicate delivery; it does not replace business idempotency.
+- MySQL 8.4 runs jobs, schedules and the worker. A `uniqueKey` there holds at most 255 characters, and
+  workers poll (`worker.pollMinMs`/`pollMaxMs`) because MySQL has no notification. See `jobs.md`.
 - A sweep job states which records it covers. When you add a new kind of record, check that the sweep
   sees it.
 

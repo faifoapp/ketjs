@@ -1,9 +1,9 @@
-import { rejectMysql } from '../data/mysql-migrations.ts'
-// Durable jobs. PostgreSQL/SQLite are the source of truth; notifications merely
-// shorten the time between commit and claim. Nothing here assumes the worker is
-// in the same process as the code that enqueued the job.
+// Durable jobs. PostgreSQL, MySQL and SQLite are the source of truth; notifications
+// merely shorten the time between commit and claim. Nothing here assumes the worker
+// is in the same process as the code that enqueued the job.
 
 import { randomUUID } from 'node:crypto'
+import { mysqlJobUniqueKeyChars, prepareMysqlJobs } from '../data/mysql-migrations.ts'
 import { KetError } from '../kernel/errors.ts'
 import { isDateText, parseType } from '../kernel/types.ts'
 import type { Adapter, JobEnqueueOptions, JobEnqueueResult, Manifest, Row, Scope } from '../types.ts'
@@ -266,8 +266,7 @@ export function validateJobInput(job: string, manifest: Manifest, args: Record<s
     })
 }
 
-const ensureSchema = oncePerDatabase(async (target) => {
-  rejectMysql(target, 'the durable job queue')
+const ensurePortableSchema = oncePerDatabase(async (target) => {
   const before = await target.introspect()
   let migrateLegacy = false
   if (before.ket_job && !before.ket_job.job) {
@@ -304,6 +303,14 @@ const ensureSchema = oncePerDatabase(async (target) => {
   }
 })
 
+// MySQL DDL commits the caller's transaction, so ket_job is created by its own
+// statement on the root adapter (at boot) and a cold transaction is refused.
+const ensureSchema = (target: Adapter): Promise<void> =>
+  target.name === 'mysql' ? prepareMysqlJobs(target) : ensurePortableSchema(target)
+
+const isDuplicateKey = (error: unknown): boolean =>
+  (error as { code?: unknown } | null)?.code === 'ER_DUP_ENTRY'
+
 const workerGuard = (pg: boolean, parameter: number, workerId?: string | null) => {
   if (workerId === undefined) return { sql: '', params: [] }
   if (workerId === null) return { sql: ' AND worker_id IS NULL', params: [] }
@@ -321,7 +328,11 @@ export async function createQueue(
 function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean }): Queue {
   const now = options.now ?? (() => new Date())
   const pg = adapter.name === 'postgres'
+  const mysql = adapter.name === 'mysql'
   const p = (n: number) => (pg ? `$${n}` : '?')
+  // ISO text for SQLite/PostgreSQL. MySQL DATETIME(3) columns bind a Date, which
+  // the adapter writes as UTC in a UTC session.
+  const t = (date: Date): string | Date => (mysql ? date : date.toISOString())
 
   const get = async (id: string): Promise<DurableJob | null> => {
     const rows = await adapter.all(`SELECT * FROM ket_job WHERE id = ${p(1)}`, [id])
@@ -346,14 +357,14 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
     workerId?: string | null,
     known?: DurableJob,
   ): Promise<boolean> => {
-    const at = now().toISOString()
+    const at = t(now())
     const errors = await errorHistory(id, error, known)
     const guard = workerGuard(pg, 5, workerId)
     const result = await adapter.run(
       `UPDATE ket_job SET state = 'retryable', scheduled_at = ${p(1)}, errors = ${p(2)},
        lease_until = NULL, worker_id = NULL, updated_at = ${p(3)}
        WHERE id = ${p(4)} AND state = 'executing'${guard.sql}`,
-      [runAt.toISOString(), errors, at, id, ...guard.params],
+      [t(runAt), errors, at, id, ...guard.params],
     )
     return result.changes === 1
   }
@@ -364,7 +375,7 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
     workerId?: string | null,
     known?: DurableJob,
   ): Promise<boolean> => {
-    const at = now().toISOString()
+    const at = t(now())
     const errors = await errorHistory(id, error, known)
     const guard = workerGuard(pg, 5, workerId)
     const result = await adapter.run(
@@ -388,6 +399,8 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
       const state: JobState = runAt.getTime() > at.getTime() ? 'scheduled' : 'available'
       const id = nextJobId(at)
       const scope = o.scope ?? { company: null }
+      if (mysql && o.uniqueKey && [...o.uniqueKey].length > mysqlJobUniqueKeyChars)
+        throw new Error(`job uniqueKey must be at most ${mysqlJobUniqueKeyChars} characters on MySQL`)
       const values = [
         id,
         job,
@@ -396,7 +409,7 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
         state,
         o.priority ?? 0,
         o.maxAttempts ?? 20,
-        runAt.toISOString(),
+        t(runAt),
         o.actor ?? null,
         currentTraceparent(),
         scope.company,
@@ -404,18 +417,31 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
         scope.branch ?? null,
         scope.branches == null ? null : encode(scope.branches),
         o.uniqueKey ?? null,
-        at.toISOString(),
-        at.toISOString(),
+        t(at),
+        t(at),
       ]
       const placeholders = values.map((_, index) => p(index + 1)).join(', ')
-      const insert = () =>
-        adapter.run(
-          `INSERT INTO ket_job
-           (id, job, queue, args, state, priority, max_attempts, scheduled_at, actor, traceparent,
-            company_id, companies, branch, branches, unique_key, inserted_at, updated_at)
-           VALUES (${placeholders}) ON CONFLICT DO NOTHING`,
-          values,
-        )
+      const columns = `(id, job, queue, args, state, priority, max_attempts, scheduled_at, actor, traceparent,
+            company_id, companies, branch, branches, unique_key, inserted_at, updated_at`
+      const insert = async (): Promise<{ changes: number }> => {
+        if (!mysql)
+          return adapter.run(
+            `INSERT INTO ket_job ${columns}) VALUES (${placeholders}) ON CONFLICT DO NOTHING`,
+            values,
+          )
+        // MySQL has no ON CONFLICT, and INSERT IGNORE would also downgrade strict
+        // data errors. A duplicate key rolls back only its own statement, so the
+        // caller's transaction stays usable exactly as it does on PostgreSQL.
+        try {
+          return await adapter.run(
+            `INSERT INTO ket_job ${columns}, attempt, errors) VALUES (${placeholders}, 0, '[]')`,
+            values,
+          )
+        } catch (error) {
+          if (isDuplicateKey(error)) return { changes: 0 }
+          throw error
+        }
+      }
       let inserted = await insert()
       let existing = false
       let actualId: string = id
@@ -424,11 +450,14 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
         // SELECT, releasing the partial unique key. Retry the insert in that
         // window instead of returning no job (or throwing) for valid work.
         for (let attempt = 0; inserted.changes === 0 && attempt < 3; attempt++) {
+          // A locking read sees the latest committed row. A plain read in a MySQL
+          // REPEATABLE READ transaction would see the caller's older snapshot and
+          // miss the very job whose key just conflicted.
           const rows = await adapter.all(
             `SELECT id FROM ket_job
              WHERE job = ${p(1)} AND unique_key = ${p(2)} AND COALESCE(company_id, '') = ${p(3)}
                AND state IN ('available', 'scheduled', 'executing', 'retryable')
-             LIMIT 1`,
+             LIMIT 1${mysql ? ' FOR SHARE' : ''}`,
             [job, o.uniqueKey, scope.company ?? ''],
           )
           if (rows[0]) {
@@ -458,7 +487,7 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
     async claimBatch(name, o) {
       const at = now()
       const until = new Date(at.getTime() + (o.leaseMs ?? 60_000)).toISOString()
-      const limit = Math.max(1, Math.min(100, o.limit ?? 10))
+      const limit = Math.max(1, Math.min(100, Math.floor(o.limit ?? 10)))
       if (pg) {
         const rows = await adapter.all(
           `WITH picked AS (
@@ -477,6 +506,44 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
           [name, at.toISOString(), limit, o.workerId, until],
         )
         return rows.map(toJob)
+      }
+      if (mysql) {
+        // The candidate read takes no locks. Locking it with ORDER BY/LIMIT would
+        // make REPEATABLE READ lock every row and gap it scanned; locking the chosen
+        // primary keys holds exactly the rows this worker takes. SKIP LOCKED leaves
+        // a row another worker is claiming to that worker, and the locking read
+        // re-checks the state against the latest committed version.
+        const candidates = await adapter.all(
+          `SELECT id FROM ket_job
+           WHERE queue = ? AND fetch_ready = 1 AND scheduled_at <= ?
+           ORDER BY priority, scheduled_at, id LIMIT ${limit}`,
+          [name, at],
+        )
+        if (!candidates.length) return []
+        const listed = candidates.map((row) => String(row.id))
+        return adapter.tx(async (tx) => {
+          const marks = listed.map(() => '?').join(', ')
+          const locked = await tx.all(
+            `SELECT id FROM ket_job
+             WHERE id IN (${marks}) AND fetch_ready = 1 AND scheduled_at <= ?
+             FOR UPDATE SKIP LOCKED`,
+            [...listed, at],
+          )
+          if (!locked.length) return []
+          const ids = locked.map((row) => String(row.id))
+          const held = ids.map(() => '?').join(', ')
+          await tx.run(
+            `UPDATE ket_job SET state = 'executing', attempt = attempt + 1, attempted_at = ?,
+             worker_id = ?, lease_until = ?, updated_at = ?
+             WHERE id IN (${held})`,
+            [at, o.workerId, new Date(until), at, ...ids],
+          )
+          const rows = await tx.all(
+            `SELECT * FROM ket_job WHERE id IN (${held}) ORDER BY priority, scheduled_at, id`,
+            ids,
+          )
+          return rows.map(toJob)
+        })
       }
       return adapter.tx(async (tx) => {
         const ids = await tx.all(
@@ -506,13 +573,13 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
       const result = await adapter.run(
         `UPDATE ket_job SET lease_until = ${p(1)}, updated_at = ${p(2)}
          WHERE id = ${p(3)} AND state = 'executing' AND worker_id = ${p(4)}`,
-        [new Date(at.getTime() + leaseMs).toISOString(), at.toISOString(), id, workerId],
+        [t(new Date(at.getTime() + leaseMs)), t(at), id, workerId],
       )
       return result.changes === 1
     },
 
     async complete(id, workerId) {
-      const at = now().toISOString()
+      const at = t(now())
       const guard = workerGuard(pg, 4, workerId)
       const result = await adapter.run(
         `UPDATE ket_job SET state = 'completed', completed_at = ${p(1)}, lease_until = NULL,
@@ -531,7 +598,7 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
     },
 
     async cancel(id) {
-      const at = now().toISOString()
+      const at = t(now())
       const result = await adapter.run(
         `UPDATE ket_job SET state = 'cancelled', completed_at = ${p(1)}, updated_at = ${p(2)}
          WHERE id = ${p(3)} AND state NOT IN ('completed', 'discarded', 'cancelled')`,
@@ -541,7 +608,7 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
     },
 
     async retryNow(id) {
-      const at = now().toISOString()
+      const at = t(now())
       const result = await adapter.run(
         `UPDATE ket_job SET state = 'available', scheduled_at = ${p(1)}, completed_at = NULL,
          worker_id = NULL, lease_until = NULL,
@@ -557,12 +624,12 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
 
     async rescue(o = {}) {
       const at = now()
-      const limit = Math.max(1, Math.min(1_000, o.limit ?? 100))
+      const limit = Math.max(1, Math.min(1_000, Math.floor(o.limit ?? 100)))
       const rows = await adapter.all(
         `SELECT * FROM ket_job
          WHERE state = 'executing' AND lease_until < ${p(1)}
-         ORDER BY lease_until, id LIMIT ${p(2)}`,
-        [at.toISOString(), limit],
+         ORDER BY lease_until, id LIMIT ${mysql ? limit : p(2)}`,
+        mysql ? [t(at)] : [t(at), limit],
       )
       let retried = 0
       let discarded = 0
@@ -593,18 +660,19 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
         params.push(o.queue)
         conditions.push(`queue = ${p(params.length)}`)
       }
-      params.push(Math.max(1, Math.min(1_000, o.limit ?? 100)))
+      const limit = Math.max(1, Math.min(1_000, Math.floor(o.limit ?? 100)))
+      if (!mysql) params.push(limit)
       const rows = await adapter.all(
         `SELECT * FROM ket_job${conditions.length ? ` WHERE ${conditions.join(' AND ')}` : ''}
-         ORDER BY inserted_at DESC LIMIT ${p(params.length)}`,
+         ORDER BY inserted_at DESC LIMIT ${mysql ? limit : p(params.length)}`,
         params,
       )
       return rows.map(toJob)
     },
 
     async prune(o = {}) {
-      const completed = (o.completedBefore ?? new Date(now().getTime() - 7 * 86_400_000)).toISOString()
-      const discarded = (o.discardedBefore ?? new Date(now().getTime() - 30 * 86_400_000)).toISOString()
+      const completed = t(o.completedBefore ?? new Date(now().getTime() - 7 * 86_400_000))
+      const discarded = t(o.discardedBefore ?? new Date(now().getTime() - 30 * 86_400_000))
       const result = await adapter.run(
         `DELETE FROM ket_job
          WHERE (state IN ('completed', 'cancelled') AND completed_at < ${p(1)})
@@ -628,7 +696,7 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
     },
 
     async release(id) {
-      const at = now().toISOString()
+      const at = t(now())
       await adapter.run(
         `UPDATE ket_job SET state = 'available', scheduled_at = ${p(1)}, worker_id = NULL,
          lease_until = NULL, updated_at = ${p(2)} WHERE id = ${p(3)} AND state = 'executing'`,
