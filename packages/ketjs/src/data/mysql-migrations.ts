@@ -180,7 +180,8 @@ export async function readMysqlCatalog(tx: Adapter): Promise<Catalog> {
   )
   const columns = await tx.all(
     `SELECT TABLE_NAME AS tableName, COLUMN_NAME AS name, COLUMN_TYPE AS type,
-      IS_NULLABLE AS nullable, COLLATION_NAME AS collation, COLUMN_DEFAULT AS defaultValue, EXTRA AS extra
+      IS_NULLABLE AS nullable, COLLATION_NAME AS collation, COLUMN_DEFAULT AS defaultValue, EXTRA AS extra,
+      GENERATION_EXPRESSION AS generation
       FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()`,
   )
   const indexes = await tx.all(
@@ -212,6 +213,15 @@ export async function readMysqlCatalog(tx: Adapter): Promise<Catalog> {
   }
 }
 
+// information_schema returns a generated column's expression re-rendered with
+// quoted identifiers, charset introducers and extra parentheses; compare the tokens.
+function generationText(expression: unknown): string {
+  return String(expression ?? '')
+    .replace(/_utf8mb4\\?'/g, "'")
+    .replace(/[\s`()\\]/g, '')
+    .toLowerCase()
+}
+
 function compareTable(
   catalog: Catalog,
   name: string,
@@ -221,6 +231,8 @@ function compareTable(
     by?: string
     optional: boolean
     physical?: { type: string; collation: string | null }
+    /** A STORED generated column and the expression it must compute. */
+    generated?: string
   }>,
   indexes: ReadonlyArray<{ name: string; fields: string[]; unique: boolean }>,
 ): string[] {
@@ -259,7 +271,9 @@ function compareTable(
       actual.type !== type ||
       actual.collation !== collation ||
       actual.nullable !== (column.optional ? 'YES' : 'NO') ||
-      actual.extra !== '' ||
+      actual.extra !== (column.generated === undefined ? '' : 'STORED GENERATED') ||
+      (column.generated !== undefined &&
+        generationText(actual.generation) !== generationText(column.generated)) ||
       actual.defaultValue !== null
     )
       issues.push(`column ${path} has unexpected type, collation, nullability, default or generation`)
@@ -357,32 +371,179 @@ function sequenceIssues(catalog: Catalog): string[] {
   )
 }
 
-const preparedMysqlSequences = new WeakSet<object>()
+// Framework tables that are not part of the model schema. Each is created by its
+// own atomic CREATE outside any transaction once the artifact chain matches, and
+// `ket migrate status` accepts it, present or absent, when its shape matches.
+type MysqlSystemTable = {
+  name: string
+  ddl: string
+  issues: (catalog: Catalog) => string[]
+  /** Refusal for a cold transaction, where DDL would commit the caller's work. */
+  unprepared: string
+}
 
-export async function prepareMysqlSequences(adapter: Adapter): Promise<void> {
+const mysqlSystemTables = new Map<string, MysqlSystemTable>()
+function systemTable(table: MysqlSystemTable): MysqlSystemTable {
+  mysqlSystemTables.set(table.name, table)
+  return table
+}
+
+const SYSTEM_TEXT = `CHARACTER SET utf8mb4 COLLATE ${mysqlCollation}`
+type SystemColumn = {
+  name: string
+  base: FieldBase
+  optional: boolean
+  physical: { type: string; collation: string | null }
+  generated?: string
+}
+const systemColumn = (name: string, type: string, optional: boolean, generated?: string): SystemColumn => ({
+  name,
+  base: 'text',
+  optional,
+  physical: {
+    type: type.toLowerCase(),
+    collation: /char|text/i.test(type) ? mysqlCollation : null,
+  },
+  ...(generated === undefined ? {} : { generated }),
+})
+const columnSql = (c: SystemColumn): string =>
+  `${c.name} ${c.physical.type.toUpperCase()}${c.physical.collation ? ` ${SYSTEM_TEXT}` : ''}${
+    c.generated === undefined ? '' : ` GENERATED ALWAYS AS (${c.generated}) STORED`
+  }${c.optional ? '' : ' NOT NULL'}`
+
+const ACTIVE_JOB_STATES = `'available', 'scheduled', 'executing', 'retryable'`
+const READY_JOB_STATES = `'available', 'scheduled', 'retryable'`
+/** InnoDB keys hold 3,072 bytes; a unique key shares one with job and company. */
+export const mysqlJobUniqueKeyChars = 255
+
+const jobColumns: SystemColumn[] = [
+  systemColumn('id', 'VARCHAR(191)', false),
+  systemColumn('job', 'VARCHAR(191)', false),
+  systemColumn('queue', 'VARCHAR(191)', false),
+  systemColumn('args', 'MEDIUMTEXT', false),
+  systemColumn('state', 'VARCHAR(16)', false),
+  systemColumn('priority', 'INT', false),
+  systemColumn('attempt', 'INT', false),
+  systemColumn('max_attempts', 'INT', false),
+  systemColumn('scheduled_at', 'DATETIME(3)', false),
+  systemColumn('attempted_at', 'DATETIME(3)', true),
+  systemColumn('completed_at', 'DATETIME(3)', true),
+  systemColumn('worker_id', 'VARCHAR(191)', true),
+  systemColumn('lease_until', 'DATETIME(3)', true),
+  systemColumn('actor', 'TEXT', true),
+  systemColumn('traceparent', 'TEXT', true),
+  systemColumn('company_id', 'VARCHAR(191)', true),
+  systemColumn('companies', 'TEXT', true),
+  systemColumn('branch', 'VARCHAR(191)', true),
+  systemColumn('branches', 'TEXT', true),
+  systemColumn('unique_key', `VARCHAR(${mysqlJobUniqueKeyChars})`, true),
+  systemColumn('errors', 'MEDIUMTEXT', false),
+  systemColumn('inserted_at', 'DATETIME(3)', false),
+  systemColumn('updated_at', 'DATETIME(3)', false),
+  // MySQL has no partial indexes. A NULL key part never conflicts, so these
+  // columns are NULL outside the states PostgreSQL's partial indexes cover.
+  systemColumn('fetch_ready', 'TINYINT', true, `IF(state IN (${READY_JOB_STATES}), 1, NULL)`),
+  systemColumn(
+    'unique_scope',
+    'VARCHAR(191)',
+    true,
+    `IF(unique_key IS NOT NULL AND state IN (${ACTIVE_JOB_STATES}), COALESCE(company_id, ''), NULL)`,
+  ),
+]
+const jobIndexes = [
+  { name: 'PRIMARY', fields: ['id'], unique: true },
+  {
+    name: 'ket_job_fetch_active',
+    fields: ['queue', 'fetch_ready', 'priority', 'scheduled_at', 'id'],
+    unique: false,
+  },
+  { name: 'ket_job_rescue', fields: ['state', 'lease_until'], unique: false },
+  { name: 'ket_job_unique_company', fields: ['job', 'unique_key', 'unique_scope'], unique: true },
+]
+
+const systemDdl = (name: string, columns: SystemColumn[], indexes: typeof jobIndexes): string => {
+  const keys = indexes.map(({ name, fields, unique }) =>
+    name === 'PRIMARY'
+      ? `PRIMARY KEY (${fields.join(', ')})`
+      : `${unique ? 'UNIQUE ' : ''}INDEX ${name} (${fields.join(', ')})`,
+  )
+  return `CREATE TABLE IF NOT EXISTS ${name} (\n  ${[...columns.map(columnSql), ...keys].join(',\n  ')}\n) ${ddlOptions}`
+}
+
+const scheduleColumns: SystemColumn[] = [
+  systemColumn('job', 'VARCHAR(191)', false),
+  systemColumn('last_tick', 'VARCHAR(64)', false),
+  systemColumn('updated_at', 'DATETIME(3)', false),
+]
+const scheduleIndexes = [{ name: 'PRIMARY', fields: ['job'], unique: true }]
+
+systemTable({
+  name: SESSION_TABLE,
+  ddl: mysqlSessionDdl,
+  issues: sessionIssues,
+  unprepared: 'MySQL session table has not been prepared for this adapter',
+})
+const sequenceTable = systemTable({
+  name: SEQUENCE_TABLE,
+  ddl: mysqlSequenceDdl,
+  issues: sequenceIssues,
+  unprepared:
+    'MySQL sequence table has not been prepared for this adapter; call peekSequenceNumber on the root adapter before starting a transaction',
+})
+const jobTable = systemTable({
+  name: 'ket_job',
+  ddl: systemDdl('ket_job', jobColumns, jobIndexes),
+  issues: (catalog) => compareTable(catalog, 'ket_job', jobColumns, jobIndexes),
+  unprepared:
+    'MySQL job table has not been prepared for this adapter; boot the deployment or call createQueue on the root adapter before starting a transaction',
+})
+const scheduleTable = systemTable({
+  name: 'ket_schedule',
+  ddl: systemDdl('ket_schedule', scheduleColumns, scheduleIndexes),
+  issues: (catalog) => compareTable(catalog, 'ket_schedule', scheduleColumns, scheduleIndexes),
+  unprepared:
+    'MySQL schedule table has not been prepared for this adapter; claim schedules on the root adapter',
+})
+
+const preparedMysqlTables = new WeakMap<object, Set<string>>()
+
+async function prepareMysqlSystemTable(adapter: Adapter, table: MysqlSystemTable): Promise<void> {
   const identity = adapter.databaseIdentity ?? adapter
-  if (preparedMysqlSequences.has(identity)) return
+  const prepared = preparedMysqlTables.get(identity) ?? new Set<string>()
+  if (prepared.has(table.name)) return
   // Prepare on the root because MySQL DDL would commit the caller's transaction.
-  if (adapter.transaction)
-    mysqlMigrationError(
-      'MySQL sequence table has not been prepared for this adapter; call peekSequenceNumber on the root adapter before starting a transaction',
-    )
+  if (adapter.transaction) mysqlMigrationError(table.unprepared)
   const inspect = () => adapter.tx(readMysqlCatalog)
   let catalog = await inspect()
-  if (!catalog.tables.has(SEQUENCE_TABLE)) {
-    await adapter.exec(mysqlSequenceDdl)
+  if (!catalog.tables.has(table.name)) {
+    await adapter.exec(table.ddl)
     catalog = await inspect()
   }
-  const issues = sequenceIssues(catalog)
-  if (issues.length) mysqlMigrationError(`MySQL sequence schema drift:\n  - ${issues.join('\n  - ')}`)
-  preparedMysqlSequences.add(identity)
+  const issues = table.issues(catalog)
+  if (issues.length) mysqlMigrationError(`MySQL ${table.name} schema drift:\n  - ${issues.join('\n  - ')}`)
+  prepared.add(table.name)
+  preparedMysqlTables.set(identity, prepared)
+}
+
+export function prepareMysqlSequences(adapter: Adapter): Promise<void> {
+  return prepareMysqlSystemTable(adapter, sequenceTable)
+}
+
+/** ket_job for the durable queue; refused inside a transaction until prepared. */
+export function prepareMysqlJobs(adapter: Adapter): Promise<void> {
+  return prepareMysqlSystemTable(adapter, jobTable)
+}
+
+/** ket_schedule for durable schedule claims. */
+export function prepareMysqlSchedules(adapter: Adapter): Promise<void> {
+  return prepareMysqlSystemTable(adapter, scheduleTable)
 }
 
 export function mysqlCatalogIssues(catalog: Catalog, expected: Schema): string[] {
   const issues: string[] = []
   for (const name of catalog.tables.keys()) {
-    if (name === SESSION_TABLE) issues.push(...sessionIssues(catalog))
-    else if (name === SEQUENCE_TABLE) issues.push(...sequenceIssues(catalog))
+    const system = mysqlSystemTables.get(name)
+    if (system) issues.push(...system.issues(catalog))
     else if (!Object.hasOwn(expected.tables, name)) issues.push(`unexpected database object ${name}`)
   }
   for (const [name, table] of Object.entries(expected.tables)) {
