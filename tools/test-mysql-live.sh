@@ -47,16 +47,19 @@ done
 SELECT VERSION();
 CREATE DATABASE ket_adapter CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 CREATE DATABASE ket_deployment CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
+CREATE DATABASE ket_jobs CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 CREATE USER 'ket_test'@'127.0.0.1' IDENTIFIED BY 'isolated-test-only' REQUIRE SSL;
 CREATE USER 'ket_read'@'127.0.0.1' IDENTIFIED BY 'isolated-test-only' REQUIRE SSL;
 GRANT ALL ON ket_adapter.* TO 'ket_test'@'127.0.0.1';
 GRANT ALL ON ket_deployment.* TO 'ket_test'@'127.0.0.1';
+GRANT ALL ON ket_jobs.* TO 'ket_test'@'127.0.0.1';
 GRANT SELECT ON ket_deployment.* TO 'ket_read'@'127.0.0.1';
 SQL
 
-# Run only the native MySQL adapter and deployment tests.
+# Run only the native MySQL adapter, deployment and durable job tests.
 export KET_TEST_MYSQL="mysql://ket_test:isolated-test-only@localhost:$MYSQL_PORT/ket_adapter"
 export KET_TEST_MYSQL_DEPLOYMENT="mysql://ket_test:isolated-test-only@localhost:$MYSQL_PORT/ket_deployment"
 export KET_TEST_MYSQL_DEPLOYMENT_READ_ONLY="mysql://ket_read:isolated-test-only@localhost:$MYSQL_PORT/ket_deployment"
+export KET_TEST_MYSQL_JOBS="mysql://ket_test:isolated-test-only@localhost:$MYSQL_PORT/ket_jobs"
 export KET_TEST_MYSQL_CA="$SCRATCH/ca.pem"
-npm run test:one -- test/mysql-adapter.test.ts test/mysql-deployment.test.ts
+npm run test:one -- test/mysql-adapter.test.ts test/mysql-deployment.test.ts test/mysql-jobs.test.ts
