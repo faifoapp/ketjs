@@ -80,8 +80,10 @@ and the legacy migration writer refuse MySQL before issuing DDL. The public `ren
 API also rejects MySQL adapters.
 
 After the model artifact chain matches, boot can initialize the missing `ket_sequence`
-system table with one InnoDB `CREATE TABLE`. This step runs before the first request
-for each datastore. Status checks the table's shape when it is present.
+system table with one InnoDB `CREATE TABLE`. It does the same for `ket_job` when the
+deployment declares jobs and for `ket_schedule` when a job declares a schedule. This
+step runs before the first request or worker pass for each datastore. Status accepts
+each of these tables whether or not it exists, and checks its shape when it is present.
 
 ### Starting from an existing database
 

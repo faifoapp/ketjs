@@ -242,6 +242,8 @@ For a domain refusal that is not a conflict (a rule says no), write it one way:
   re-enqueues itself with its own `uniqueKey` is merged into itself and the chain stops. Use a schedule
   for recurring work.
 - Queue uniqueness prevents duplicate delivery; it does not replace business idempotency.
+- MySQL 8.4 runs jobs, schedules and the worker. A `uniqueKey` there holds at most 255 characters, and
+  workers poll (`worker.pollMinMs`/`pollMaxMs`) because MySQL has no notification. See `jobs.md`.
 - A sweep job states which records it covers. When you add a new kind of record, check that the sweep
   sees it.
 

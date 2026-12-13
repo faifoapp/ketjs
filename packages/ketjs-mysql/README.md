@@ -78,7 +78,7 @@ the account used by `serve.openReadStore` for `ket migrate status`. Status
 reports the latest matching artifact without writing migration history.
 Run schema changes while application writers and other schema
 operators are stopped. The datastore must be dedicated to the deployment's
-committed models and the KetJS session and sequence stores.
+committed models and the KetJS session, sequence, job and schedule tables.
 
 Only additive model migrations are supported. MySQL does not support this
 package's auto-apply, legacy migration, baseline or manual transaction
@@ -95,7 +95,7 @@ on the same open root adapter before starting the transaction. This verifies
 the existing table or initializes a missing one. A transaction on an
 unprepared adapter rejects sequence calls before accessing the counter.
 
-Database-backed jobs, schedules, idempotency, rate limits and the database stream store are not
+Database-backed idempotency, rate limits and the database stream store are not
 supported. Functions that require KetJS transactional idempotency are not
 supported. Use the public adapter transaction boundary for an in-process unit
 of work. Use `ctx.tx` in HTTP function handlers when a later failure must roll
@@ -105,10 +105,80 @@ queries, temporal buckets, non-null JSON predicates and indexes over TEXT or
 JSON fields are not supported. Foreign keys and constraints not declared by the
 KetJS model/artifact are outside this catalog contract.
 
+## Durable jobs, schedules and the worker
+
+`ctx.jobs.enqueue`, `runAt`, `uniqueKey`, scheduled jobs and `ket worker` run on
+MySQL 8.4. After the model artifact chain matches, startup initializes a missing
+`ket_job` table when the deployment declares jobs, and a missing `ket_schedule`
+table when a job declares a `schedule`. Each table is one InnoDB
+`CREATE TABLE` issued outside any transaction; status and startup verify the
+shape of a table that already exists, and status accepts either table being
+absent. A transaction on an adapter that has not been prepared rejects enqueue
+before it accesses `ket_job`. Call `createQueue` on the same open root adapter
+before starting an `adapter.tx` that enqueues directly.
+
+| Table | Startup account | Runtime account |
+| --- | --- | --- |
+| `ket_job` | `CREATE` for the first initialization | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
+| `ket_schedule` | `CREATE` for the first initialization | `SELECT`, `INSERT`, `UPDATE` |
+
+`DELETE` on `ket_job` is needed only for `ket jobs prune`. The catalog checks
+above also apply, including the direct database-wide `TRIGGER` grant.
+
+An enqueue inside `ctx.tx` joins that InnoDB transaction, so a rollback removes
+the job with the business rows. MySQL has no partial indexes, so `ket_job`
+holds two stored generated columns, `fetch_ready` and `unique_scope`, that are
+`NULL` outside the states the queue indexes. A repeated active `uniqueKey`
+fails one statement with a duplicate key, which leaves the caller's transaction
+usable and returns the existing job. A `uniqueKey` may hold at most 255
+characters. Timestamps are `DATETIME(3)` in UTC.
+
+Workers read the due candidates without locks, then lock the chosen primary
+keys with `SELECT ... FOR UPDATE SKIP LOCKED`, so concurrent workers never
+claim the same job and never lock rows they do not take. Leases, heartbeats,
+retries with backoff, timeouts, rescue after an expired lease and the
+per-queue concurrency in `worker.queues` behave as on PostgreSQL. A schedule
+tick is claimed by inserting its row under the primary key or moving it
+forward with a compare-and-set update, so one tick runs once however many
+workers sweep it.
+
+MySQL has no `LISTEN/NOTIFY`. Workers poll: each idle pass doubles the wait
+from `worker.pollMinMs` (default 100 ms) up to `worker.pollMaxMs` (default
+2,000 ms), a pass that claims work returns to the minimum, and a worker polls
+again as soon as one of its own jobs finishes. Lower `pollMaxMs` to shorten the
+delay before an idle worker sees a new job, at the cost of one candidate query
+per configured queue on every pass.
+
+```ts
+// File: example-app/ket.workspace.ts
+export const deployment = defineDeployment({
+  name: 'inventory',
+  datastore: 'main',
+  modules: [inventory],
+  headless: true,
+  companies: true,
+  migration: { mode: 'artifact', dialect: 'mysql', directory: 'migrations/main/mysql' },
+  serve: { openStore: openMySql, openReadStore: openMySql },
+  worker: {
+    queues: { default: 1, mail: 4 },
+    pollMinMs: 100,
+    pollMaxMs: 1_000,
+  },
+})
+```
+
+Run the worker as its own process role:
+
+```bash
+# Run from: example-app
+ket worker --workspace dist/ket.workspace.js --deployment inventory
+```
+
 ## Focused live tests
 
-With MySQL 8.4 server and client binaries installed, run the adapter and HTTP
-deployment tests against disposable databases and ephemeral verified TLS.
+With MySQL 8.4 server and client binaries installed, run the adapter, HTTP
+deployment and durable job tests against disposable databases and ephemeral
+verified TLS.
 
 ```bash
 # Run from: ketjs
