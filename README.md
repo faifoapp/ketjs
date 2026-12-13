@@ -19,7 +19,7 @@ change has a commit with a `Version-Reason` trailer and executable documentation
 [CHANGE_LOG](CHANGE_LOG). See [Publishing packages](https://ketjs.dev/docs/releasing/) for the workflow.
 
 The active repository is [faifoapp/ketjs](https://github.com/faifoapp/ketjs). Framework packages
-use the `@faifoapp` npm scope; the current release is `1.0.0-rc.2` under the `next` tag.
+use the `@faifoapp` npm scope; the current release is `1.1.0-rc.2` under the `next` tag.
 Install `@faifoapp/ketjs@next`, and pin companion packages to the same exact version.
 The standalone persisted-upgrade fixture retains its frozen dependencies and runs outside the
 current workspace compilation. The private documentation site bridges its legacy design-system
