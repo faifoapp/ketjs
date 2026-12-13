@@ -10,6 +10,7 @@
 // "S00001" or "POS/00042" is the domain's, and a framework that decided it would
 // be deciding an invoice format for a tax authority it has never heard of.
 
+import { mysqlSequenceKeyBytes, prepareMysqlSequences } from '../data/mysql-migrations.ts'
 import { KetError } from '../kernel/errors.ts'
 import type { Adapter, Scope } from '../types.ts'
 
@@ -47,14 +48,77 @@ const NAME = /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/
 export const sequenceKey = (name: string, scope: Scope, shared: boolean): string =>
   shared ? `-\n${name}` : `${scope.company ?? '-'}\n${name}`
 
+function mysqlSequenceKey(name: string, scope: Scope, shared: boolean): Buffer {
+  const key = Buffer.from(JSON.stringify([shared ? null : (scope.company ?? null), name]))
+  if (key.length > mysqlSequenceKeyBytes)
+    throw new KetError({
+      code: 'E_SEQUENCE_NAME',
+      message: `MySQL sequence key exceeds ${mysqlSequenceKeyBytes} bytes`,
+    })
+  return key
+}
+
+function mysqlSequenceValue(raw: unknown): number {
+  const value = Number(raw)
+  if (!Number.isSafeInteger(value) || value < 1)
+    throw new KetError({
+      code: 'E_SEQUENCE_RANGE',
+      message: 'MySQL sequence number must be a positive safe integer',
+    })
+  return value
+}
+
+async function peekMysqlSequence(adapter: Adapter, key: Buffer, start: number): Promise<number> {
+  await prepareMysqlSequences(adapter)
+  const [row] = await adapter.all('SELECT next FROM ket_sequence WHERE id = ?', [key])
+  return mysqlSequenceValue(row ? row.next : start)
+}
+
+function sequenceContended(name: string): never {
+  throw new KetError({
+    code: 'E_SEQUENCE_CONTENDED',
+    message: `sequence "${name}" did not settle after 64 concurrent updates`,
+    hint: 'one row is carrying more concurrent allocation than it can; split the sequence',
+  })
+}
+
+async function takeMysqlSequence(
+  adapter: Adapter,
+  name: string,
+  key: Buffer,
+  start: number,
+): Promise<number> {
+  await prepareMysqlSequences(adapter)
+  const take = async (tx: Adapter) => {
+    // Lock an existing row or create the sequence before taking a locking
+    // read. A compare-and-set also guards calls sharing the same transaction.
+    await tx.run('INSERT INTO ket_sequence (id, next) VALUES (?, ?) ON DUPLICATE KEY UPDATE next = next', [
+      key,
+      mysqlSequenceValue(start),
+    ])
+    for (let attempt = 0; attempt < 64; attempt += 1) {
+      const [row] = await tx.all('SELECT next FROM ket_sequence WHERE id = ? FOR UPDATE', [key])
+      const current = mysqlSequenceValue(row?.next)
+      const moved = await tx.run('UPDATE ket_sequence SET next = ? WHERE id = ? AND next = ?', [
+        BigInt(current) + 1n,
+        key,
+        current,
+      ])
+      if (moved.changes > 0) return current
+    }
+    return sequenceContended(name)
+  }
+  return adapter.transaction ? take(adapter) : adapter.tx(take)
+}
+
 /**
  * Take the next number in a named sequence.
  *
- * The read and the compare-and-set are retried with jittered backoff, because
+ * SQLite and PostgreSQL retry a compare-and-set with jittered backoff, because
  * every document of one kind funnels through one row: a bulk import is a stampede
  * by design, and losing the race there is normal rather than exceptional. What must
  * not happen is giving up while the row is live, which would turn a perfectly good
- * order into a spurious failure.
+ * order into a spurious failure. MySQL serializes allocations with a row lock.
  *
  * Whether the numbers are gapless is decided by the caller, not here. Taken inside
  * the transaction that writes the document, a rollback takes the number back with
@@ -74,6 +138,10 @@ export async function nextSequenceNumber(
     })
   }
   const start = Math.max(1, Math.floor(o.start ?? 1))
+  if (adapter.name === 'mysql') {
+    const key = mysqlSequenceKey(name, o.scope, o.shared === true)
+    return o.dryRun ? peekMysqlSequence(adapter, key, start) : takeMysqlSequence(adapter, name, key, start)
+  }
   const id = sequenceKey(name, o.scope, o.shared === true)
   await prepare(adapter)
 
@@ -110,11 +178,7 @@ export async function nextSequenceNumber(
       await new Promise((resolve) => setTimeout(resolve, ceiling * (0.5 + random())))
     }
   }
-  throw new KetError({
-    code: 'E_SEQUENCE_CONTENDED',
-    message: `sequence "${name}" did not settle after 64 concurrent updates`,
-    hint: 'one row is carrying more concurrent allocation than it can; split the sequence',
-  })
+  return sequenceContended(name)
 }
 
 /** What a sequence stands at, without taking a number. */
@@ -123,6 +187,12 @@ export async function peekSequenceNumber(
   name: string,
   o: { scope: Scope; shared?: boolean; start?: number },
 ): Promise<number> {
+  if (adapter.name === 'mysql')
+    return peekMysqlSequence(
+      adapter,
+      mysqlSequenceKey(name, o.scope, o.shared === true),
+      Math.max(1, Math.floor(o.start ?? 1)),
+    )
   await prepare(adapter)
   const pg = adapter.name === 'postgres'
   const rows = await adapter.all(`SELECT next FROM ket_sequence WHERE id = ${pg ? '$1' : '?'}`, [

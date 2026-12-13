@@ -1,3 +1,4 @@
+import { mysqlMigrationError } from '../data/mysql-migrations.ts'
 // Where stream chunks live.
 //
 // The earlier design put them in the same append-only table as jobs and
@@ -135,6 +136,22 @@ CREATE INDEX IF NOT EXISTS ket_stream_ended ON ket_stream (ended, created_at);
 const STREAM_CHANNEL = 'ket_stream'
 
 export function dbStreamStore(adapter: Adapter, o: { now?: () => string } = {}): StreamStore {
+  if (adapter.name === 'mysql') {
+    const unavailable = () => mysqlMigrationError('the database stream store is not supported on MySQL 8.4')
+    const reject = async () => unavailable()
+    // HTTP constructs the store at boot, but a deployment may never stream.
+    // Every stream operation fails explicitly instead of falling back to RAM.
+    return {
+      name: 'db:mysql (unsupported)',
+      init: reject,
+      append: reject,
+      markEnd: reject,
+      since: reject,
+      head: reject,
+      subscribe: unavailable,
+      sweep: reject,
+    }
+  }
   const now = o.now ?? (() => new Date().toISOString())
   const pg = adapter.name === 'postgres'
   const p = (n: number) => (pg ? `$${n}` : '?')

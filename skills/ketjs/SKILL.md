@@ -103,6 +103,9 @@ not use baseline to bypass physical drift in model columns, primary keys, or nam
 call the legacy model migration writer against artifact history or edit markers. Manual backfill
 callbacks pass one statement at a time and leave transaction control to the runner. Read **Committed
 SQL artifacts** in `migrations.md` for baseline and manual backfills, and `deployment.md` for packaging.
+MySQL 8.4 instead uses additive SQL applied externally and a read-only catalog status gate.
+Use a catalog account with a direct database-wide `TRIGGER` grant and see the [MySQL migration guide](https://ketjs.dev/ketjs/migrations/#mysql-84-external-apply).
+Use artifact generation for MySQL SQL output.
 
 ## 1. One helper per need, per consumer
 

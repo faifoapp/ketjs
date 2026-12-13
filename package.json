@@ -12,7 +12,8 @@
     "packages/ketjs-view-tools",
     "packages/create-view",
     "packages/ketjs",
-    "packages/ketjs-postgres"
+    "packages/ketjs-postgres",
+    "packages/ketjs-mysql"
   ],
   "scripts": {
     "prepare": "git config core.hooksPath .githooks",

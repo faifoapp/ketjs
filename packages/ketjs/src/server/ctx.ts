@@ -6,6 +6,12 @@
 // rather than merely discouraged.
 
 import { tableNameFor } from '../data/migrate.ts'
+import {
+  mysqlColumnBase,
+  mysqlCompareValue,
+  mysqlDecimalType,
+  mysqlStoreValue,
+} from '../data/mysql-dialect.ts'
 import { table, type Query } from '../data/query.ts'
 import { eq, inArray, makeCol } from '../data/expr.ts'
 import { from } from '../data/query.ts'
@@ -199,7 +205,8 @@ export function createContext(o: {
     for (const model of q.touches) need(q.effect, model)
     for (const { name } of q.preloads) need('read', relationOf(q.model, name).target)
   }
-  const dialect = adapter.name === 'postgres' ? 'postgres' : 'sqlite'
+  const mysql = adapter.name === 'mysql'
+  const dialect = mysql ? 'mysql' : adapter.name === 'postgres' ? 'postgres' : 'sqlite'
 
   // ── row-level scope ────────────────────────────────────────────────────────
   //
@@ -360,6 +367,23 @@ export function createContext(o: {
     for (const field of decimalsOf(model)) if (row[field] != null) normalizeDecimal(model, field, row[field])
   }
 
+  const forMysql = (model: string, row: Row, comparison = false): Row => {
+    if (!mysql) return row
+    const fields = manifest.models[model]?.fields
+    return Object.fromEntries(
+      Object.entries(row).map(([field, value]) => {
+        const spec = fields?.[field]
+        if (!spec) return [field, value]
+        const base = mysqlColumnBase(spec)
+        const label = `${model}.${field}`
+        return [
+          field,
+          comparison ? mysqlCompareValue(base, value, label) : mysqlStoreValue(base, value, label),
+        ]
+      }),
+    )
+  }
+
   const decodeRows = (model: string, rows: Row[]): Row[] => {
     const bools = booleansOf(model)
     const json = dialect === 'sqlite' ? jsonOf(model) : []
@@ -367,8 +391,14 @@ export function createContext(o: {
     // "3" so it cannot lose digits; SQLite hands the same field back as 3. A client
     // that decodes an integer broke on Postgres alone. Only a value a number holds
     // exactly is converted: a larger one stays text rather than being rounded.
-    const ints = dialect === 'postgres' ? intsOf(model) : []
-    for (const row of rows) for (const c of bools) if (row[c] != null) row[c] = Boolean(row[c])
+    const ints = dialect !== 'sqlite' ? intsOf(model) : []
+    for (const row of rows)
+      for (const c of bools) {
+        if (row[c] == null) continue
+        if (mysql && row[c] !== 0 && row[c] !== 1)
+          throw new KetError({ code: 'E_MYSQL_FIELD', message: `${model}.${c} is not 0 or 1 in MySQL` })
+        row[c] = Boolean(row[c])
+      }
     for (const row of rows)
       for (const c of ints)
         if (typeof row[c] === 'string' && Number.isSafeInteger(Number(row[c]))) row[c] = Number(row[c])
@@ -524,9 +554,11 @@ export function createContext(o: {
     const column = adapter.quoteIdent(field)
     if (value === null) return `${column} IS NULL`
     const placeholder = ph()
-    return dialect === 'sqlite' && manifest.models[model]?.fields[field]?.base === 'decimal'
-      ? `ket_decimal_cmp(${column}, ${placeholder}) = 0`
-      : `${column} = ${placeholder}`
+    if (manifest.models[model]?.fields[field]?.base === 'decimal') {
+      if (dialect === 'sqlite') return `ket_decimal_cmp(${column}, ${placeholder}) = 0`
+      if (mysql) return `${column} = CAST(${placeholder} AS ${mysqlDecimalType})`
+    }
+    return `${column} = ${placeholder}`
   }
 
   /**
@@ -682,15 +714,16 @@ export function createContext(o: {
       const t = adapter.quoteIdent(tableNameFor(model))
       const kind = scopeOf(model)
       const open = kind === 'shared' || operation.crossCompany
-      const keys = Object.keys(where)
+      const predicate = forMysql(model, where, true)
+      const keys = Object.keys(predicate)
       fresh()
-      const conds = keys.map((k) => equalPredicate(model, k, where[k]))
+      const conds = keys.map((k) => equalPredicate(model, k, predicate[k]))
       const params: unknown[] = keys
-        .filter((k) => where[k] !== null)
+        .filter((k) => predicate[k] !== null)
         .map((k) =>
-          manifest.models[model]?.fields[k]?.base === 'decimal'
-            ? normalizeDecimal(model, k, where[k])
-            : where[k],
+          !mysql && manifest.models[model]?.fields[k]?.base === 'decimal'
+            ? normalizeDecimal(model, k, predicate[k])
+            : predicate[k],
         )
       if (!open) {
         // A set, not a value: this is the one place the convenience path has to
@@ -722,17 +755,18 @@ export function createContext(o: {
         })
       }
       const stamped = encodeRow(model, stamp(model, timestamped(model, row, 'insert')))
+      const bound = forMysql(model, stamped)
       await refuseCrossCompanyReferences(model, row)
       record({ op: 'insert', model, row: stamped })
       if (dryRun) return { dryRun: true }
-      const ks = Object.keys(stamped)
+      const ks = Object.keys(bound)
       fresh()
       const sql = `INSERT INTO ${adapter.quoteIdent(tableNameFor(model))} (${ks.map((k) => adapter.quoteIdent(k)).join(', ')}) VALUES (${ks.map(() => ph()).join(', ')})`
       return tracedRun(
         adapter,
         fnKey,
         sql,
-        ks.map((k) => stamped[k]),
+        ks.map((k) => bound[k]),
       )
     },
     async insertIfAbsent(model, row) {
@@ -747,19 +781,26 @@ export function createContext(o: {
         })
       }
       const stamped = encodeRow(model, stamp(model, timestamped(model, row, 'insert')))
+      const bound = forMysql(model, stamped)
       await refuseCrossCompanyReferences(model, row)
       record({ op: 'insert', model, row: stamped })
       if (dryRun) return { dryRun: true }
-      const ks = Object.keys(stamped)
+      const ks = Object.keys(bound)
       fresh()
-      const sql = `INSERT INTO ${adapter.quoteIdent(tableNameFor(model))} (${ks.map((k) => adapter.quoteIdent(k)).join(', ')}) VALUES (${ks.map(() => ph()).join(', ')}) ON CONFLICT DO NOTHING`
-      const result = await tracedRun(
-        adapter,
-        fnKey,
-        sql,
-        ks.map((k) => stamped[k]),
-      )
-      return { changes: result.changes, inserted: result.changes === 1 }
+      const insert = `INSERT INTO ${adapter.quoteIdent(tableNameFor(model))} (${ks.map((k) => adapter.quoteIdent(k)).join(', ')}) VALUES (${ks.map(() => ph()).join(', ')})`
+      try {
+        const result = await tracedRun(
+          adapter,
+          fnKey,
+          mysql ? insert : `${insert} ON CONFLICT DO NOTHING`,
+          ks.map((k) => bound[k]),
+        )
+        return { changes: result.changes, inserted: result.changes === 1 }
+      } catch (error) {
+        if (mysql && (error as { code?: string } | null)?.code === 'ER_DUP_ENTRY')
+          return { changes: 0, inserted: false }
+        throw error
+      }
     },
     async update(model, where, patch) {
       // compareAndSet and an updating changeset both land here, so this is the
@@ -780,13 +821,19 @@ export function createContext(o: {
       // must reject values a real call could not store.
       validateDecimalRow(model, where)
       validateDecimalRow(model, patch)
+      forMysql(model, where, true)
+      forMysql(model, patch)
       await refuseCrossCompanyReferences(model, patch)
       record({ op: 'update', model, where, patch })
       if (dryRun) return { dryRun: true }
       const kind = scopeOf(model)
       const open = kind === 'shared' || operation.crossCompany
-      const where3 = encodeRow(model, open ? where : { ...where, companyId: requireCompany(model) })
-      const patch2 = encodeRow(model, timestamped(model, patch, 'update'))
+      const where3 = forMysql(
+        model,
+        encodeRow(model, open ? where : { ...where, companyId: requireCompany(model) }),
+        true,
+      )
+      const patch2 = forMysql(model, encodeRow(model, timestamped(model, patch, 'update')))
       const pk = Object.keys(patch2),
         wk = Object.keys(where3)
       fresh()

@@ -32,6 +32,7 @@ const workspaces = [
   // Keep a measured ceiling above that fixed payload while still catching accidental package growth.
   { name: '@faifoapp/ketjs', dir: 'packages/ketjs', maxPackedBytes: 1_250_000 },
   { name: '@faifoapp/ketjs-postgres', dir: 'packages/ketjs-postgres', maxPackedBytes: 50_000 },
+  { name: '@faifoapp/ketjs-mysql', dir: 'packages/ketjs-mysql', maxPackedBytes: 50_000 },
 ]
 
 /** @param {string} message @returns {never} */
@@ -265,7 +266,7 @@ const smoke = async (tarballs, version, parent) => {
     [
       '--input-type=module',
       '--eval',
-      `await Promise.all([import('@faifoapp/ketjs-view'), import('@faifoapp/ketjs-view-tools'), import('@faifoapp/create-view'), import('@faifoapp/ketjs'), import('@faifoapp/ketjs/theme'), import('@faifoapp/ketjs/testing'), import('@faifoapp/ketjs-postgres')])`,
+      `await Promise.all([import('@faifoapp/ketjs-view'), import('@faifoapp/ketjs-view-tools'), import('@faifoapp/create-view'), import('@faifoapp/ketjs'), import('@faifoapp/ketjs/theme'), import('@faifoapp/ketjs/testing'), import('@faifoapp/ketjs-postgres'), import('@faifoapp/ketjs-mysql')])`,
     ],
     { cwd: consumer },
   )

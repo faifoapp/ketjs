@@ -5,13 +5,14 @@ group: Project evolution
 order: 6
 ---
 
-ketjs releases five public packages with one version:
+KetJS coordinates the following packages under one version. MySQL joins the inventory after RC6:
 
 1. `@faifoapp/ketjs-view`
 2. `@faifoapp/ketjs-view-tools`
 3. `@faifoapp/create-view`
 4. `@faifoapp/ketjs`
 5. `@faifoapp/ketjs-postgres`
+6. `@faifoapp/ketjs-mysql`
 
 The KetSuite packages (`design-system`, `ketsuite`, `flow-ui`, `flow-client`, `website-client` and `ketspec`) are
 released from the KetSuite source, not from this repository.
@@ -49,7 +50,7 @@ deployment. Keep the hook URL out of source because it authorizes a build.
 
 ## Prepare a version
 
-Edit the root `VERSION` file only. It is the authoritative version for the five framework packages,
+Edit the root `VERSION` file only. It is the authoritative version for the framework packages,
 scaffolds, documentation runtime and learning labs. Manifests, npm locks and the browser-safe docs constant
 are generated mirrors. The checker rejects drift rather than silently repairing it in CI.
 Use a SemVer prerelease suffix for a release candidate, for example `1.0.0-rc.1`. Stable and prerelease
@@ -62,7 +63,7 @@ npm run version:sync
 npm run version:check
 ```
 
-Synchronization builds the five producers and resolves private consumer locks against their exact npm
+Synchronization builds the framework producers and resolves private consumer locks against their exact npm
 tarballs, including versions that do not exist on npm yet. Committed locks retain public registry URLs and
 the actual candidate SHA-512 integrity; temporary file dependencies never enter the published downloads.
 Packing normalizes staged file permissions (0644, with executable CLI entries at 0755), so a developer's
@@ -177,7 +178,7 @@ No publish command is part of either local script.
 4. Create and publish GitHub release `v{{VERSION}}` at that exact `master` commit. For a version with a
    prerelease suffix, select **Set as a pre-release** before publishing the GitHub release.
 5. Approve the protected `npm` environment when prompted.
-6. Confirm all five packages and provenance attestations on npm.
+6. Confirm all framework packages and provenance attestations on npm.
    The workflow repeats docs/lab/download verification against the public registry after publishing, then
    rebuilds ketjs.dev through the documentation Deploy Hook. The build of the merge commit fails because it
    ran before publishing; confirm that the rebuilt site shows `{{VERSION}}`.
@@ -200,7 +201,7 @@ The workflow also supports manual dispatch for an existing tag. It refuses a tag
 the coordinated package version. Both entry points require a published GitHub release whose prerelease
 flag matches `VERSION`.
 
-Prereleases publish all five packages to npm under `next`, leaving the stable `latest` tag in place.
+Prereleases publish all framework packages to npm under `next`, leaving the stable `latest` tag in place.
 Verify both dist-tags after publishing. Consumers can opt in with `@next` or pin the exact prerelease
 version across their ketjs dependencies. Stable releases continue to use npm's default `latest` tag.
 The documentation and learning downloads follow the coordinated version deployed from `master`, which

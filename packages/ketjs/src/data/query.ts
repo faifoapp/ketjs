@@ -12,7 +12,9 @@ import { assertGroupInterval, assertTimezone } from './time.ts'
 import type { GroupInterval } from './time.ts'
 import { DECIMAL_MAX_CHARS, parseDecimal } from './changeset.ts'
 
-export type Dialect = 'sqlite' | 'postgres'
+import { mysqlCompareValue, mysqlDecimalType, mysqlDialect } from './mysql-dialect.ts'
+
+export type Dialect = 'sqlite' | 'postgres' | 'mysql'
 export type Sql = { text: string; params: unknown[]; touches: string[] }
 export type Order = { col: Col; dir: 'asc' | 'desc' }
 export type GroupSpec = { col: Col; interval?: GroupInterval; timezone?: string }
@@ -194,8 +196,17 @@ export class Query {
   }
 
   toSQL(dialect: Dialect = 'sqlite'): Sql {
+    const mysql = dialect === 'mysql'
+    const unsupportedMysql = (feature: string): never => {
+      throw new KetError({
+        code: 'E_MYSQL_QUERY',
+        message: `${feature} is not supported by the MySQL dialect`,
+      })
+    }
+    if (mysql && this.kind === 'group') unsupportedMysql('Grouped queries')
+    if (mysql && this.kind === 'delete' && this.offsetN != null) unsupportedMysql('DELETE with OFFSET')
     const params: unknown[] = []
-    const q = (s: string) => `"${s.replace(/"/g, '""')}"`
+    const q = mysql ? mysqlDialect.quoteIdent : (s: string) => `"${s.replace(/"/g, '""')}"`
     const ph = () => (dialect === 'postgres' ? `$${params.length}` : '?')
     const bind = (v: unknown) => {
       params.push(v)
@@ -208,9 +219,16 @@ export class Query {
     const isDecimal = (c: Col): boolean => assertCol(c).base === 'decimal'
     const isSqliteDecimal = (c: Col): boolean => dialect === 'sqlite' && isDecimal(c)
     const nulls = (dir: 'asc' | 'desc'): 'FIRST' | 'LAST' => (dir === 'asc' ? 'LAST' : 'FIRST')
-    const orderTerm = (sql: string, dir: 'asc' | 'desc'): string =>
-      `${sql} ${assertDirection(dir).toUpperCase()} NULLS ${nulls(dir)}`
+    const orderTerm = (sql: string, dir: 'asc' | 'desc'): string => {
+      const direction = assertDirection(dir).toUpperCase()
+      if (mysql) return `(${sql} IS NULL) ${direction}, ${sql} ${direction}`
+      return `${sql} ${direction} NULLS ${nulls(dir)}`
+    }
     const bindDecimal = (c: Col, value: unknown): string => {
+      if (mysql) {
+        const marker = bind(mysqlCompareValue(assertCol(c).base, value, `${c.model}.${c.name}`))
+        return isDecimal(c) && value != null ? `CAST(${marker} AS ${mysqlDecimalType})` : marker
+      }
       if (!isDecimal(c) || value === null) return bind(value)
       const parsed = parseDecimal(value)
       if (!parsed.ok)
@@ -249,6 +267,7 @@ export class Query {
       if (e.op === 'not') return `NOT (${render(e.expr)})`
       if (e.op === 'null') return `${colSql(e.col)} IS ${e.negated ? 'NOT ' : ''}NULL`
       if (e.op === 'bucket') {
+        if (mysql) unsupportedMysql('Date-bucket predicates')
         const column = colSql(e.col)
         // Interpolated into DATE_TRUNC below, so it must be a member of the closed
         // set and nothing else — the value reaches here straight from JSON.
@@ -266,6 +285,13 @@ export class Query {
         }
         return `ket_date_bucket(${column}, ${bind(interval)}, ${bind(e.timezone)}) = ${bind(e.value)}`
       }
+      if (e.op === 'like' && mysql) {
+        const column = colSql(e.col)
+        const base = assertCol(e.col).base
+        if (base !== 'id' && base !== 'ref' && base !== 'text') unsupportedMysql('LIKE over non-text columns')
+        const lhs = e.insensitive ? `${column} COLLATE utf8mb4_0900_as_ci` : column
+        return `${lhs} LIKE ${bind(e.value)} ESCAPE ${e.escape ? "X'5C'" : "''"}`
+      }
       if (e.op === 'like')
         return `${colSql(e.col)} ${e.insensitive && dialect === 'postgres' ? 'ILIKE' : 'LIKE'} ${bind(e.value)}${e.escape ? ` ESCAPE '\\'` : ''}`
       if (e.op === 'in') {
@@ -277,6 +303,8 @@ export class Query {
       // Checked where it is written into SQL as well as where it was built: an Expr
       // is a plain object, and a hand-made one never went through numericCompare().
       assertComparison(e.cmp)
+      if (mysql && e.numeric && !['decimal', 'int', 'float'].includes(assertCol(e.col).base))
+        unsupportedMysql('Numeric comparison over non-numeric columns')
       if (isSqliteDecimal(e.col))
         return `ket_decimal_cmp(${colSql(e.col)}, ${bindDecimal(e.col, e.value)}) ${e.cmp} 0`
       const compared = e.numeric && dialect === 'sqlite' ? `CAST(${colSql(e.col)} AS REAL)` : colSql(e.col)
@@ -393,8 +421,17 @@ export class Query {
       text += ` ORDER BY ${this.order
         .map((o) => (isSqliteDecimal(o.col) ? decimalOrder(o.col, o.dir) : orderTerm(colSql(o.col), o.dir)))
         .join(', ')}`
-    if (this.limitN != null) text += ` LIMIT ${bind(this.limitN)}`
-    if (this.offsetN != null) text += ` OFFSET ${bind(this.offsetN)}`
+    const mysqlPageNumber = (value: number): string => {
+      if (!Number.isSafeInteger(value) || value < 0)
+        throw new KetError({
+          code: 'E_MYSQL_QUERY',
+          message: 'MySQL pagination requires non-negative safe integers',
+        })
+      return String(value)
+    }
+    if (this.limitN != null) text += ` LIMIT ${mysql ? mysqlPageNumber(this.limitN) : bind(this.limitN)}`
+    else if (mysql && this.offsetN != null) text += ' LIMIT 18446744073709551615'
+    if (this.offsetN != null) text += ` OFFSET ${mysql ? mysqlPageNumber(this.offsetN) : bind(this.offsetN)}`
 
     return { text, params, touches: this.touches }
   }
