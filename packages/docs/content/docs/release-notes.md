@@ -1,6 +1,6 @@
 ---
 title: Release notes
-description: ketjs {{VERSION}} release notes, 1.0 upgrade changes and earlier package releases.
+description: ketjs {{VERSION}} release notes, upgrade changes and earlier package releases.
 group: Project evolution
 order: 1
 ---
@@ -17,18 +17,65 @@ Use [npm](https://www.npmjs.com/package/@faifoapp/ketjs) and the [{{VERSION}} Gi
 
 ## What {{VERSION}} changes
 
-This release candidate coordinates all six ketjs packages. Pin every ketjs package you use to the same exact candidate version. The stable npm tag stays at the latest stable release. The third 1.1 candidate lets MySQL 8.4 deployments use indexed text fields, idempotency keys, rate limits, durable jobs, schedules and the worker. It carries the same changes prepared as 1.1.0-rc.2, which was tagged but never published to npm because the release check refused the `@faifoapp/ketjs` tarball above its packed-size budget; the version audit now enforces those budgets before a release is tagged. Applications that stay on SQLite or PostgreSQL need no changes beyond the 1.0 candidates. See [Changes in 1.0](/docs/upgrading/#changes-in-1-0) for the migration checklist.
+This release candidate collects everything planned for 1.1.0, the first stable ketjs release; there will be no separate stable 1.0.0. All six packages share this version, published under npm's `next` tag, and `latest` stays unchanged. Stable 1.x releases follow the [support policy](/docs/support-policy/).
 
+Upgrading from 0.9.0 needs application changes: work through [Changes in 1.0](/docs/upgrading/#changes-in-1-0) on a staging copy first. Then apply [Changes in 1.1.0-rc.4](/docs/upgrading/#changes-in-1-1-0-rc-4), which also covers applications that already run a release candidate.
+
+### Fixed since 1.1.0-rc.3
+
+A full review of the framework before the stable release found the problems below. Some fixes refuse input that earlier releases accepted or change a result an application may depend on, so work through [Changes in 1.1.0-rc.4](/docs/upgrading/#changes-in-1-1-0-rc-4) first.
+
+**Data and workers**
+
+- A PostgreSQL transaction stays on one session and reports what really happened. Before, losing the connection halfway could store only the later writes and still report success. See [transactions](/docs/data/#transactions) for the error codes and what each means for a retry.
+- A job keeps running when one heartbeat fails, and stops only when its lease expires. Rescue leaves a job alone when its worker has renewed the lease.
+- One failing tenant no longer stops a worker from serving the others. A schedule tick and its job commit together, so a failed enqueue is tried again. A second stop signal no longer cuts a worker's drain short.
+- SQLite waits up to five seconds for another connection's lock instead of failing at once.
+- `ctx.db.group()` returns the same types on SQLite and PostgreSQL, and datetime values in queries and list filters follow the same rules as writes.
+- PostgreSQL stores a JSON array that starts with a boolean, and sequences use a 64-bit counter.
+- MySQL accepts a model change that needs no DDL, and `ket migrate baseline` accepts a database whose queue came from an early release.
+
+**HTTP and streams**
+
+- A malformed request, such as `GET //x`, can no longer stop the server. It always gets a JSON `400`.
+- A rate limit on `/auth/login` also covers `/auth/%6Cogin`. Deployment callbacks see one spelling of the path. See [Rate limiting](/docs/http/#rate-limiting).
+- A stream client that reconnects gets exactly the chunks after the last event it received, also through `Last-Event-ID`. A failed background write reaches the code that ends the stream instead of leaving a gap. See [Resumable streams](/docs/integrations/#resumable-streams).
+- A session cookie lasts for the absolute session lifetime, and the server still enforces the idle limit.
+- Service RPC verifies credentials before it reserves a slot or reads the body. An S3 request that makes no progress for 60 seconds fails. A call that lost its idempotency claim cannot change the newer one.
+- `ket serve` fails at boot when its port is taken.
+
+**Composition and CLI**
+
+- Composition refuses function types it cannot parse, references to models that do not exist, and unknown effects. Before, a misspelt type was accepted and never checked.
+- A module route that omits `anonymous` answers `401` when the deployment configures no authentication. It was public before. See [Anonymous routes](/docs/http/#anonymous-routes).
+- `ket` commands refuse options they do not know before doing anything, and every command accepts `--help`.
+- `ket diff` also reports changed or newly required job and function inputs, changed outputs, removed routes, and routes that became anonymous. `ket types` types each output by its declared `returns`.
+- A server or worker that fails to boot closes what it opened. `ket dev` works from a path that contains a space, and `ket permissions --role` reads the deployment's own database.
+
+**Views and forms**
+
+- `value`, `checked` and `selected` bindings update a control the user has already changed. See [Form controls](/docs/rendering/#form-controls).
+- An island nested inside a preserved island stays in place during fragment navigation.
+- `attachForm` shows held values in radios, checkbox groups and multi-selects, and `createForm().errors()` is reactive.
+- A view that throws while it shows the result no longer turns a committed write into a failed one or sends it again. [Mirror](/docs/view-mirror/) reloads an entry when overlapping writes left it uncertain.
+- Character references such as `&copy;` render the same on the server and in the browser. A template that never closes a tag or a comment fails with its source instead of hanging.
+
+**Themes, reports and static sites**
+
+- KTL checks the whole value of a URL attribute, so a `javascript:` address split over conditions, loops or several outputs is caught. Filter chains run from left to right. See [Output and expressions](/docs/themes/#output-and-expressions).
+- A region inside a loop sees the loop's variables, and a page keeps the sections of a module that is switched off.
+- PDF reports repeat a heading only for the table that continues, print Vietnamese text typed with separate accents, and show grayscale and CMYK JPEGs in their own colors.
+- A static page loads only the built script and stylesheet, whatever else is in `public/assets/`.
+
+### MySQL 8.4
+
+- **MySQL 8.4 adapter.** The new optional `@faifoapp/ketjs-mysql` package supports MySQL 8.4 LTS through `mysql2`, installed by the application as an optional peer. It uses InnoDB with `utf8mb4_0900_bin`, verified TLS and one reserved connection per transaction. Document sequences prepare on boot. Schema changes use committed SQL artifacts generated with `ket migrate generate --dialect mysql` and applied externally; `ket migrate status` verifies the catalog, and startup requires it to match the release tip. MariaDB is not supported. See the [MySQL adapter guide](https://github.com/faifoapp/ketjs/tree/master/packages/ketjs-mysql#readme) and [MySQL 8.4 external apply](/docs/migrations/#mysql-8-4-external-apply).
 - **Indexed text on MySQL.** A `text` field used in a model index, including scope and relation indexes, is stored as `VARCHAR(191)` with `utf8mb4_0900_bin`. Unindexed text stays `TEXT`. A write longer than 191 characters fails with `E_MYSQL_FIELD` and names the field; MySQL never truncates it. MySQL artifacts stay additive, so artifact generation rejects a new index over a text field that an earlier artifact created as `TEXT`. Index a new optional field instead. Index keys keep the InnoDB limits of 16 columns and 3,072 bytes, which fits four indexed text fields. See [MySQL 8.4 external apply](/docs/migrations/#mysql-8-4-external-apply).
 - **Idempotency and rate limits on MySQL.** `Idempotency-Key` on form actions, function calls and HTTP bindings, `transactional` functions and `serve.rateLimit` now run on MySQL with the same replay, `E_IDEMPOTENCY_IN_FLIGHT`, `E_IDEMPOTENCY_CONFLICT` and `429 E_RATE_LIMITED` behavior as PostgreSQL. Idempotency keys are case-sensitive. A duplicate claim leaves the calling transaction usable. Replicas share one rate counter per window. See [Rate limiting](/docs/http/#rate-limiting).
 - **Durable jobs, schedules and the worker on MySQL.** `ctx.jobs.enqueue` with `runAt` and `uniqueKey`, scheduled jobs and `ket worker` run on MySQL. An enqueue inside `ctx.tx` joins the InnoDB transaction. Workers claim with `FOR UPDATE SKIP LOCKED`, and one schedule tick runs once across workers. MySQL has no `LISTEN/NOTIFY`, so idle workers poll between `worker.pollMinMs` and `worker.pollMaxMs`. A `uniqueKey` may hold at most 255 characters on MySQL. See [Configure the worker](/docs/jobs/#configure-the-worker).
 - **MySQL framework tables at startup.** After the model artifact chain matches, startup creates each missing `ket_idem`, `ket_rate`, `ket_job` and `ket_schedule` table with one `CREATE TABLE` outside any transaction, as it already did for `ket_sequence`. It creates `ket_job` only when the deployment declares jobs and `ket_schedule` only when a job declares a schedule. `ket migrate status` accepts each table whether or not it exists yet and checks its shape when it does. Before upgrading a 1.1.0-rc.1 MySQL deployment, keep `CREATE` on the startup account and grant the runtime account the per-table privileges listed in the [MySQL adapter guide](https://github.com/faifoapp/ketjs/tree/master/packages/ketjs-mysql#readme). The database stream store is still not supported on MySQL.
 
-## Earlier changes in 1.1.0-rc.1
-
-- **MySQL 8.4 adapter.** The new optional `@faifoapp/ketjs-mysql` package supports MySQL 8.4 LTS through `mysql2`, installed by the application as an optional peer. It uses InnoDB with `utf8mb4_0900_bin`, verified TLS and one reserved connection per transaction. Document sequences prepare on boot. Schema changes use committed SQL artifacts generated with `ket migrate generate --dialect mysql` and applied externally; `ket migrate status` verifies the catalog, and startup requires it to match the release tip. MariaDB is not supported. See the [MySQL adapter guide](https://github.com/faifoapp/ketjs/tree/master/packages/ketjs-mysql#readme) and [MySQL 8.4 external apply](/docs/migrations/#mysql-8-4-external-apply).
-
-## Earlier changes in the 1.0 release candidates
+### Also new since 0.9.0
 
 - **Service RPC (Experiment).** Deployments can opt in to authenticated unary HTTP/JSON calls for explicitly published operations. A separate Node adapter supports Connect and native gRPC with caller-authored Protobuf contracts and optional dependencies. Neither transport changes native routes, forms, HTTP function bindings or the browser function endpoint. The experimental APIs and wire formats are not stable. See [Service RPC](/docs/service-rpc/).
 - **Lantern, released separately.** The OpenAPI reference adds inline operation details and a try-it console, expandable schema trees, a language menu and light and dark themes. Schema rendering bounds recursive references and keeps response examples and translated constraint hints in the reference. The package has its own release workflow and continues to use published renderer and server contracts. See the [Lantern package guide](https://github.com/faifoapp/ketjs/tree/integration/packages/lantern#readme).
@@ -43,7 +90,7 @@ This release candidate coordinates all six ketjs packages. Pin every ketjs packa
 
 ## 1.0 behavior changes
 
-See [Changes in 1.0](/docs/upgrading/#changes-in-1-0) for the release candidate's compatibility
+See [Changes in 1.0](/docs/upgrading/#changes-in-1-0) for the compatibility
 changes, new deployment defaults and datastore upgrade steps.
 
 - **HTTP diagnostics are development-only.** In production, `/_ket/agent` and `/_ket/manifest` return 404, and `/_ket/health` returns only `{ "ok": true }`. Use `ket agent` and `ket manifest` to inspect the workspace and use `/_ket/health/live` and `/_ket/health/ready` for platform probes. See [Framework diagnostics](/docs/http/#framework-diagnostics).
@@ -52,19 +99,19 @@ changes, new deployment defaults and datastore upgrade steps.
 
 ## Previous release 0.9.0
 
-- **Source development from ketjs.** The generated `npm run dev` runs `ket dev --source`, checks TypeScript incrementally, and keeps the running server on a failed check or island build. A cold island build error still permits the server to render HTML. See [Development islands](/ketjs/quick-start/#development-islands). ([#717](https://github.com/faifoapp/ketjs/pull/717), [#720](https://github.com/faifoapp/ketjs/pull/720))
-- **Selective island builds.** View Tools reads `ket.dev.json` and keeps a separate dependency graph per island. An edit rebuilds the affected entries. Browser-only edits remount affected islands in place; server and shared-source edits restart the runtime. `ket-view islands` writes the production bundles. ([#717](https://github.com/faifoapp/ketjs/pull/717))
-- **Runtime startup.** `ket serve` and `ket worker` reuse the composed deployment manifest from workspace validation. ([#716](https://github.com/faifoapp/ketjs/pull/716))
+- **Source development from ketjs.** The generated `npm run dev` runs `ket dev --source`, checks TypeScript incrementally, and keeps the running server on a failed check or island build. A cold island build error still permits the server to render HTML. See [Development islands](/ketjs/quick-start/#development-islands).
+- **Selective island builds.** View Tools reads `ket.dev.json` and keeps a separate dependency graph per island. An edit rebuilds the affected entries. Browser-only edits remount affected islands in place; server and shared-source edits restart the runtime. `ket-view islands` writes the production bundles.
+- **Runtime startup.** `ket serve` and `ket worker` reuse the composed deployment manifest from workspace validation.
 
 <span id="current-release-0-8-2"></span>
 <span id="what-0-8-2-fixes"></span>
 
 ## Previous release: 0.8.2
 
-- **Catalogue translation for static sites and islands.** Import `translator`, `missingMessages` and the pseudo-locale from `@faifoapp/ketjs-view/i18n`. It uses message catalogues directly and keeps the manifest-based server API available. See [Menus and localization](/docs/menus-i18n/#catalogues-for-static-sites). ([#709](https://github.com/faifoapp/ketjs/pull/709))
-- **WebSocket message limits.** `maxMessageBytes` is enforced per message, including its fragments. Receiving one complete message resets the byte budget for the next. ([#708](https://github.com/faifoapp/ketjs/pull/708))
-- **OpenAPI multipart contracts.** A handwritten route can declare `bodyMediaType: 'multipart/form-data'` and `maxBodyBytes` with its body schema. The generated OpenAPI document records the media type and size limit for clients and documentation. See [Streaming request contracts](/docs/openapi/#streaming-request-contracts). ([#707](https://github.com/faifoapp/ketjs/pull/707))
-- **Node.js security floor.** Run Node.js 24.22.3 or later on 24.x, or 26.13.1 or later. Both project scaffolds declare this range and the repository pins 26.13.1. ([#711](https://github.com/faifoapp/ketjs/pull/711))
+- **Catalogue translation for static sites and islands.** Import `translator`, `missingMessages` and the pseudo-locale from `@faifoapp/ketjs-view/i18n`. It uses message catalogues directly and keeps the manifest-based server API available. See [Menus and localization](/docs/menus-i18n/#catalogues-for-static-sites).
+- **WebSocket message limits.** `maxMessageBytes` is enforced per message, including its fragments. Receiving one complete message resets the byte budget for the next.
+- **OpenAPI multipart contracts.** A handwritten route can declare `bodyMediaType: 'multipart/form-data'` and `maxBodyBytes` with its body schema. The generated OpenAPI document records the media type and size limit for clients and documentation. See [Streaming request contracts](/docs/openapi/#streaming-request-contracts).
+- **Node.js security floor.** Run Node.js 24.22.3 or later on 24.x, or 26.13.1 or later. Both project scaffolds declare this range and the repository pins 26.13.1.
 
 <span id="current-release-0-8-1"></span>
 <span id="what-0-8-1-fixes"></span>
@@ -177,12 +224,12 @@ Server markup must be hydrated by the same ketjs-view version and the same JSX b
 
 <span id="preview-stability"></span>
 
-## Release candidate stability
+## Stability
 
-The 1.0 release candidate is a prerelease for verifying application and deployment compatibility.
-Pin the same exact candidate version across the framework packages you use. Review the
-[upgrade guide](/docs/upgrading/) and rehearse application and datastore changes in staging.
-See the [support policy](/docs/support-policy/) for the compatibility commitments of stable 1.x releases.
+Stable 1.x releases follow Semantic Versioning. Install the same exact version of every framework
+package you use. Review the [upgrade guide](/docs/upgrading/) and rehearse application and datastore
+changes in staging. Exports marked `@experimental` can change in a minor release; see the
+[support policy](/docs/support-policy/) and the [compatibility policy](/docs/api/#compatibility-policy).
 
 ## Track changes
 

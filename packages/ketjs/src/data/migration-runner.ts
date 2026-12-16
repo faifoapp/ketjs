@@ -39,9 +39,8 @@ async function withHistory<T>(
 ): Promise<T> {
   if (adapter.transaction)
     invalidArtifact('pass an open root adapter; the artifact runner owns the transaction')
-  // SQLite transactions are deferred. A concurrent writer that commits after our
-  // snapshot makes the write upgrade fail with SQLITE_BUSY rather than allowing
-  // stale validation to commit. In either case a retry reads the new history.
+  // SQLite transactions take the write lock before they read, so the history
+  // validated here cannot change before this transaction commits.
   return adapter.tx(async (tx) => {
     if (tx.name === 'postgres') {
       if (write) await tx.all(`SELECT pg_catalog.pg_advisory_xact_lock(${SCHEMA_MIGRATION_LOCK})`)

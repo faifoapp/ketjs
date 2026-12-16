@@ -212,8 +212,8 @@ const hotel = defineModule({
   functions: {
     listRooms: { effects: [], handler: () => [] },
     listProperties: { effects: [], handler: () => [] },
-    saveProperty: { effects: ['write'], handler: () => [] },
-    completeCleaning: { effects: ['write'], handler: () => [] },
+    saveProperty: { effects: [], handler: () => [] },
+    completeCleaning: { effects: [], handler: () => [] },
   },
   menus: {
     hotel: { label: 'Hotel' },

@@ -434,6 +434,58 @@ test('wire deadlines interrupt partial uploads before dispatch and free the sole
   assert.equal(dispatches, 2)
 })
 
+test('Connect refuses an unauthenticated upload at its headers without taking the sole slot', async (t) => {
+  const { receiver } = rpcFixture({ serviceRpc: { maxInFlight: 1 } })
+  const running = await bootDeployment(receiver, { env, port: 0 })
+  const http = createServer(
+    createServiceRpcConnect({ experiment: true, dispatcher: running.serviceRpc!, bindings }),
+  )
+  const origin = `http://${await listen(http)}`
+  t.after(async () => {
+    http.closeAllConnections()
+    await Promise.all([new Promise<void>((done) => http.close(() => done())), running.close()])
+  })
+  /** One byte of a two-byte body, and then nothing. */
+  const unfinished = (credential: string) => {
+    const upload = request(origin + prefix + 'ListItems', {
+      method: 'POST',
+      headers: {
+        ...bearer(credential),
+        'connect-protocol-version': '1',
+        'content-type': 'application/json',
+        'content-length': '2',
+      },
+    })
+    t.after(() => upload.destroy())
+    const status = new Promise<number | undefined>((resolve, reject) => {
+      upload.once('response', (response) => {
+        response.resume()
+        resolve(response.statusCode)
+      })
+      upload.once('error', reject)
+      upload.setTimeout(2_000, () => upload.destroy(new Error('no answer before the body arrived')))
+    })
+    upload.write('{')
+    return { upload, status }
+  }
+  assert.equal(await unfinished('not-a-credential').status, 401)
+
+  const client = createClient(Inventory, createConnectTransport({ baseUrl: origin, httpVersion: '1.1' }))
+  const held = unfinished(tokens.north)
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  await assert.rejects(
+    client.listItems({}, { headers: bearer('not-a-credential') }),
+    connectCode(Code.Unauthenticated),
+  )
+  await assert.rejects(
+    client.listItems({}, { headers: bearer(tokens.north) }),
+    connectCode(Code.ResourceExhausted),
+  )
+  held.upload.end('}')
+  assert.equal(await held.status, 200)
+  assert.equal((await client.listItems({}, { headers: bearer(tokens.north) })).items.length, 0)
+})
+
 test('a partial HTTP/1.1 upload does not change the connection behavior of later 415 responses', async (t) => {
   const { receiver } = rpcFixture()
   const running = await bootDeployment(receiver, { env, port: 0 })

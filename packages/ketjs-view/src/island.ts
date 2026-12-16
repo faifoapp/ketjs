@@ -243,6 +243,14 @@ const childrenOf = (root: IslandElement): IslandElement[] => [
   ...(root.childNodes ?? (root.children as Iterable<IslandElement> | undefined) ?? []),
 ]
 
+const parentOf = (element: IslandElement): IslandElement | null =>
+  element.parentNode ?? (element.parent as IslandElement | null | undefined) ?? null
+
+const within = (element: IslandElement, matches: (parent: IslandElement) => boolean): boolean => {
+  for (let parent = parentOf(element); parent; parent = parentOf(parent)) if (matches(parent)) return true
+  return false
+}
+
 const parsedProps = (name: string, element: IslandElement): { props: IslandProps; raw: string } => {
   const raw = element.getAttribute('data-props')
   try {
@@ -384,30 +392,48 @@ export function createIslandManager(
       console.warn(
         `island "${identity.name}" has duplicate key ${identity.key}; remounting ambiguous instances`,
       )
-    const preserved = new Set<IslandElement>()
-
+    const kept = new Map<IslandElement, IslandElement>()
     for (const [id, nextElement] of nextById) {
       const currentElement = currentById.get(id)
       const managed = currentElement ? instances.get(currentElement) : undefined
       if (!currentElement || !managed) continue
+      const { name } = identityOf(nextElement) as { name: string }
+      if (managed.rawProps === parsedProps(name, nextElement).raw || managed.controller.update)
+        kept.set(currentElement, nextElement)
+    }
+    // A kept island owns what it nests, in its live host and in the markup that host replaces.
+    const incoming = new Set(kept.values())
+    for (const [currentElement, nextElement] of [...kept])
+      if (
+        within(currentElement, (parent) => kept.has(parent)) ||
+        within(nextElement, (parent) => incoming.has(parent))
+      ) {
+        kept.delete(currentElement)
+        incoming.delete(nextElement)
+      }
+    const preserved = new Set<IslandElement>()
+
+    for (const [currentElement, nextElement] of kept) {
+      const managed = instances.get(currentElement) as ManagedIsland
       const identity = identityOf(nextElement) as { name: string; key: string; id: string }
       const parsed = parsedProps(identity.name, nextElement)
       if (managed.rawProps !== parsed.raw) {
-        if (!managed.controller.update) continue
-        managed.controller.update(parsed.props)
+        managed.controller.update?.(parsed.props)
         managed.rawProps = parsed.raw
         managed.live.props = parsed.props
         currentElement.setAttribute?.('data-props', parsed.raw)
         currentElement.setAttribute?.('data-key', identity.key)
       }
-      const parent = nextElement.parentNode ?? (nextElement.parent as IslandElement | null)
+      const parent = parentOf(nextElement)
       if (!parent) continue
       host.insert(parent, currentElement, nextElement)
       host.remove(nextElement)
       preserved.add(currentElement)
     }
 
-    for (const element of current) if (!preserved.has(element)) disposeElement(element)
+    for (const element of current)
+      if (!preserved.has(element) && !within(element, (parent) => preserved.has(parent)))
+        disposeElement(element)
     for (const child of childrenOf(slot)) host.remove(child)
     for (const child of childrenOf(nextContent)) host.insert(slot, child, null)
     return hydrate(slot)

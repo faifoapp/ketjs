@@ -163,6 +163,11 @@ and timeout limits to match the application. Receiver defaults are `maxBodyBytes
 `maxInFlight` of 32, and `maxTimeoutMs` of 30 seconds. The client bounds response reads to 1 MiB by
 default with `maxResponseBytes`, and defaults to a 10-second call deadline.
 
+The receiver calls `authenticate` before it reads the body or counts the call against `maxInFlight`, so
+callers without a valid credential cannot keep services out by uploading slowly. That also means
+`maxInFlight` does not limit concurrent `authenticate` calls: keep the hook cheap, honor its signal, and
+limit anonymous traffic at the ingress.
+
 HTTP/JSON uses the same listener and readiness lifecycle as [the deployment](/docs/deployment/).
 During shutdown the receiver stops accepting RPC dispatches. The HTTP grace still bounds sockets,
 but a started command retains its datastore lease until it finishes or the process is terminated.
@@ -280,12 +285,14 @@ Use TLS with ALPN and preserve HTTP/2 and its trailers across gRPC hops. A proxy
 trusted cleartext HTTP/2 upstream, but must not downgrade gRPC to HTTP/1.1. Preserve the path and
 wire metadata, avoid retrying commands implicitly, and set proxy header, body, idle, and request
 timeouts. The adapter applies the deployment's `maxBodyBytes` per incoming message and
-`maxInFlight` at admission, and the dispatcher still limits active operations across listeners.
+`maxInFlight` at admission, after `authenticate` has accepted the caller and before the body is read.
+This order needs the booted deployment's own dispatcher: a wrapper around it authenticates only once the
+body has been read. The dispatcher still limits active operations across listeners.
 Set a proxy body limit too because a per-message limit is not a total HTTP/2 stream budget.
 Connect uses `Connect-Timeout-Ms` and gRPC uses `grpc-timeout`. Out-of-range client timeouts are
 rejected by Connect for Node. The deadline also stops a pending body read and frees its admission
 slot before dispatch. Without a wire deadline, the deployment's `maxTimeoutMs` applies from
-admission. The dispatcher receives the remaining deadline and disconnect signal. Neither
+the start of authentication. The dispatcher receives the remaining deadline and disconnect signal. Neither
 cancellation nor a transport timeout implies rollback.
 
 Withdraw the listener from readiness and stop admitting connections on shutdown. Close HTTP/2

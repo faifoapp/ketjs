@@ -3,7 +3,7 @@
 `@faifoapp/ketjs-mysql` is the explicit MySQL 8.4 LTS adapter for KetJS. It
 uses `mysql2` via an optional peer that applications using MySQL must install
 alongside the adapter. Neither KetJS core nor the SQLite/PostgreSQL adapters
-load the MySQL driver. The package is first released with KetJS 1.1.0-rc.1 and shares the framework version.
+load the MySQL driver. The package shares the framework version.
 
 The adapter takes a single-database `mysql://` URL, defaults to
 `KET_MYSQL_URL`, and rejects URL query options. Supply `{ tls: true }` for
@@ -35,7 +35,7 @@ temporal fields support years 1000 through 9999.
 
 ## Deployment and schema
 
-After the adapter is released, install it with `mysql2`. Configure the workspace
+Install the adapter with `mysql2`. Configure the workspace
 to use the same opened adapter for runtime and read-only migration inspection.
 
 ```ts

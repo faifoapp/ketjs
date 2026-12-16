@@ -1,6 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { compose, composeWorkspace, defineDeployment, defineModule } from '@faifoapp/ketjs'
+import {
+  callFn,
+  compose,
+  composeWorkspace,
+  defineDeployment,
+  defineModule,
+  sqliteAdapter,
+} from '@faifoapp/ketjs'
 import type { KetModule, ModuleSpec } from '@faifoapp/ketjs'
 
 /**
@@ -99,4 +106,82 @@ test('compose validation: two deployments cannot share a name', () => {
     codes(() => composeWorkspace([deployment, deployment])),
     ['E_DEPLOYMENT_DUPLICATE'],
   )
+})
+
+test('compose validation: every unparsable function type is refused in one error', () => {
+  const violations = (spec: ModuleSpec): string[] => {
+    try {
+      compose([defineModule(spec)], { headless: true })
+      return []
+    } catch (error) {
+      return (error as { items: Array<{ code: string; message: string }> }).items.map(
+        (item) => `${item.code} ${item.message}`,
+      )
+    }
+  }
+  const models = { Order: { scope: 'shared' as const, fields: { id: 'id' } } }
+  assert.deepEqual(
+    violations({
+      name: 'shop',
+      models,
+      functions: {
+        place: {
+          input: { qty: 'integer', order: 'ref:shop.Ordr', buyer: 'ref:party.Party?' },
+          output: { total: 'money' },
+          handler: () => null,
+        },
+      },
+    }),
+    [
+      'E_BAD_TYPE shop.place input qty: unknown type "integer"',
+      'E_BAD_TYPE shop.place input order: "ref:shop.Ordr" references unknown model "shop.Ordr"',
+      'E_BAD_TYPE shop.place input buyer: "ref:party.Party?" references unknown model "party.Party"',
+      'E_BAD_TYPE shop.place output total: unknown type "money"',
+    ],
+  )
+  assert.deepEqual(
+    violations({
+      name: 'shop',
+      optional: ['party'],
+      models,
+      functions: {
+        place: { input: { order: 'ref:shop.Order', buyer: 'ref:party.Party?' }, handler: () => null },
+      },
+    }),
+    [],
+    'a reference into an absent optional module is a soft integration',
+  )
+})
+
+test('compose validation: a function effect outside the vocabulary is refused', () => {
+  const effects = (...list: string[]) =>
+    one({
+      name: 'shop',
+      models: { Order: { scope: 'shared', fields: { id: 'id' } } },
+      functions: { place: { effects: list, handler: () => null } },
+    })
+  for (const effect of ['raed:shop.Order', 'shop.Order', 'storage:raed', 'transport:recieve', 'read', ''])
+    assert.deepEqual(effects(effect), ['E_FN_EFFECT'], JSON.stringify(effect))
+  assert.deepEqual(
+    effects('read:shop.Order', 'write:shop.Order', 'storage:read', 'transport:send'),
+    [],
+    'the documented vocabulary',
+  )
+})
+
+test('compose validation: a manifest with an unparsable input type fails closed at call time', async () => {
+  const manifest = compose(
+    [
+      defineModule({
+        name: 'shop',
+        functions: { place: { input: { qty: 'int?' }, handler: () => assert.fail('reached the handler') } },
+      }),
+    ],
+    { headless: true },
+  )
+  manifest.functions['shop.place']!.input.qty = 'integer'
+  for (const args of [{}, { qty: { evil: 1 } }])
+    await assert.rejects(callFn('shop.place', args, { adapter: sqliteAdapter(), manifest }), {
+      code: 'E_BAD_TYPE',
+    })
 })

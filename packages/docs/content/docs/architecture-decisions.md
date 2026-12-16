@@ -23,8 +23,6 @@ the others:
 | KetSuite domain | D25, D26, D34, D45, D49, D51, D52, D56–D65 | A decision about KetSuite modules, kept as history. KetSuite owns and documents those modules; none of it is a ketjs contract. |
 | Accepted, not built | D79 | The contracts are decided and no code exists yet. [Plan: installing modules](/docs/module-installation-plan/) tracks the phases. |
 | Accepted, not built | D80 | The split is decided; `ket check --strict` exists, the rule pack and `ket lint` do not yet. |
-| Accepted, unreleased | D81 | `@faifoapp/ketjs-view/mirror` is built and first ships in 0.8.0. |
-| Accepted, unreleased | D82 | `@faifoapp/ketjs-view/store` is built and first ships in 0.8.0. |
 | Proposed | D83 | Under review; nothing is built. [Plan: calling functions from Mirror](/docs/view-functions-plan/) tracks the phases. |
 
 Numbers identify an entry and are not chronological. D40 and D55 were never recorded.
@@ -2264,9 +2262,9 @@ the whole feature is small; the only genuinely new problem is mutual exclusion.
 holds only while a job is live and is released the moment one completes, so a tick that finished an
 hour ago would be enqueued again. Instead one row per job per tenant holds the last tick anybody
 claimed, moved forward with a compare-and-set. Every replica sweeps, one update changes a row, the
-rest get nothing, and there is no election to get wrong. **The claim happens before the enqueue**, so a
-crash between them loses a tick rather than running it twice — the right way round for anything that
-touches money.
+rest get nothing, and there is no election to get wrong. **The claim and the enqueue commit in one
+transaction**, so a failure between them neither loses the tick nor runs it twice. Until 1.1.0-rc.4 the
+claim committed first, and a failed enqueue lost the tick.
 
 **Missed ticks are skipped and counted, never replayed.** Three days of downtime produce one run. A
 job that needs to know what it missed can read its own ledger, which is more truthful than three
@@ -2510,7 +2508,9 @@ deployment cannot ship with development identity switched on in its source.
 **Without it, a caller is a stranger.** The same stranger D36 defined for a deployment with sessions:
 only `anonymous: true` functions, and the company is the one the operator configured in
 `KET_COMPANY`, never one the request names. A public, read-only deployment keeps working unchanged
-when its operations are declared anonymous; everything else answers `403 E_FN_NOT_PERMITTED`.
+when its operations are declared anonymous; everything else answers `403 E_FN_NOT_PERMITTED`. Module
+routes follow the same rule: one that omits `anonymous` answers `401`, because D36 left a deployment
+without sessions alone only while the header shim was its identity.
 
 **Not decided by the bind address.** Refusing to listen beyond loopback would miss the commonest
 production shape — a proxy on the same host forwarding to `127.0.0.1` — and would also refuse a

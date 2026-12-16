@@ -22,7 +22,7 @@ jobs:
   publish:
     # npm provenance requires a GitHub-hosted runner.
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 50
     environment: npm
     steps:
       - uses: actions/checkout@v4
@@ -76,6 +76,10 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_PUBLISH_TOKEN }}
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
 
+      # npm accepts a package minutes before it serves it, so wait for anonymous downloads.
+      - name: wait until npm serves every package publicly
+        run: node tools/release.mjs wait-public
+
       - name: verify documentation and labs with the published npm packages
         run: npm run version:consumers -- --published
 
@@ -85,6 +89,9 @@ jobs:
         env:
           DOCS_DEPLOY_HOOK: ${{ secrets.KETJS_DOCS_DEPLOY_HOOK }}
         run: bash .github/scripts/trigger-docs-deploy.sh
+
+      - name: verify that ketjs.dev serves the released version
+        run: bash .github/scripts/verify-docs-deploy.sh
 
       - name: retain release consumer evidence
         if: always()

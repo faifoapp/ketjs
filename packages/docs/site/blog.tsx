@@ -42,8 +42,8 @@ const ContractDiagram = () => (
 const ReleaseContext = () => (
   <div class="blog-release-context">
     <Text as="p" variant="bodySm" tone="muted">
-      ketjs is in active review. APIs may change before 1.0. These articles explain the current contracts and
-      their limits.
+      These articles explain ketjs contracts and their limits. An article written for an earlier release says
+      so; the documentation describes the current one.
     </Text>
   </div>
 )

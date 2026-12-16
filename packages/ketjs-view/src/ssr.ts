@@ -133,7 +133,10 @@ function compile(nodes: readonly TplNode[], raw: boolean, hydrate: boolean, host
   }
   const emit = (node: TplNode, raw: boolean, hydrate: boolean, host: boolean | null): void => {
     if (node.type === 'text') {
-      chunk += node.value
+      // The parser decoded it, so `<` and `&` are characters here and go back to references.
+      chunk += node.code
+        ? node.value
+        : node.value.replace(/[&<]/g, (character) => (character === '&' ? '&amp;' : '&lt;'))
       return
     }
     if (node.type === 'hole') {

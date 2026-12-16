@@ -52,13 +52,13 @@ indexes and `404/index.html` for missing routes.
 
 ## Cloudflare deployment
 
-Production at **ketjs.dev** is the Cloudflare Worker `ketjs-docs`, built by Workers Builds from this
+Production at **ketjs.dev** is the Cloudflare Worker `ketjs`, built by Workers Builds from this
 repository with `master` as its production branch, so the site follows released code. A documentation
 update does not require a framework version bump, npm publication or GitHub release. Land docs and
 deploy workflow changes in `develop`, then promote the verified `develop` head to `master` through a
 `fix/release-*` pull request. Do not back-merge `master` into `develop` for a docs deployment.
 
-Every build reports a `Workers Builds: ketjs-docs` check on the commit it built; to see what the site
+Every build reports a `Workers Builds: ketjs` check on the commit it built; to see what the site
 serves, look for that check rather than at a branch. The build uses root directory `packages/docs`,
 build command `npm ci --ignore-scripts && npm run build`, and serves `dist`. It needs Node.js 24.24.0 or
 later on 24.x, or 26.15.0 or later (set `NODE_VERSION` when the build image's default is older). All dependencies are public; the
@@ -73,7 +73,9 @@ Worker's production branch in Branch control. The hook branch must match the pro
 
 A release merge can introduce npm versions that are not public yet. After publishing and verifying
 those packages, `release.yml` calls the same hook again. The workflows log the build ID when
-Cloudflare accepts a request. Check that ID in Cloudflare's build history for the deployment result.
+Cloudflare accepts a request. The release workflow then waits until ketjs.dev serves the released version and
+fails when it does not. Check the build ID in Cloudflare's build history, fix the cause and run **Deploy
+documentation** by hand to rebuild.
 
 ## Content and rendering
 

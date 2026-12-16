@@ -1,7 +1,17 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { connect } from 'node:net'
 import { setImmediate } from 'node:timers/promises'
-import { bootDeployment, defineDeployment, defineModule, json } from '@faifoapp/ketjs'
+import {
+  bootDeployment,
+  compose,
+  createKetServer,
+  defineDeployment,
+  defineModule,
+  json,
+  sqliteAdapter,
+} from '@faifoapp/ketjs'
 import { createReadiness } from '../packages/ketjs/src/server/health.ts'
 
 const probeEnv = { KET_SQLITE: ':memory:', KET_LOG: 'null' }
@@ -212,4 +222,111 @@ test('http shutdown: an open event stream is ended rather than waited for', asyn
   )
   assert.equal(await within(3_000, booted.close()), true, 'close() did not wait for the stream')
   assert.equal(await body, 'ended')
+})
+
+const upgradeHeaders =
+  'connection: upgrade\r\nupgrade: websocket\r\nsec-websocket-version: 13\r\n' +
+  'sec-websocket-key: dGhlIHNhbXBsZSBub25jZQ==\r\n'
+
+/** Send bytes a client library would not, and read until the first answer arrives. */
+const raw = async (port: number, bytes: string): Promise<string> => {
+  const socket = connect(port, '127.0.0.1')
+  socket.setEncoding('latin1')
+  await once(socket, 'connect')
+  socket.write(bytes)
+  const [answer] = await once(socket, 'data', { signal: AbortSignal.timeout(3_000) })
+  socket.destroy()
+  return answer as string
+}
+
+test('http listener: a malformed request from a browser is a 400 and the server keeps running', async (t) => {
+  const booted = await bootDeployment(
+    defineDeployment({ name: 'malformed', modules: [slow], headless: true }),
+    {
+      env: { KET_SQLITE: ':memory:', KET_LOG: 'null' },
+      port: 0,
+    },
+  )
+  t.after(() => booted.close())
+  for (const [target, host] of [
+    ['//x', 'localhost'],
+    ['/', 'a@b'],
+    ['/', ''],
+    ['http://other.example/', 'localhost'],
+  ]) {
+    const head = `GET ${target} HTTP/1.1\r\nhost: ${host}\r\naccept: text/html\r\n`
+    for (const extra of ['', upgradeHeaders]) {
+      const answer = await raw(booted.port, `${head}${extra}\r\n`)
+      assert.match(answer, /^HTTP\/1\.1 400 /, `${target} with host "${host}"`)
+      assert.match(answer, /E_INVALID_REQUEST_URL/)
+    }
+  }
+  assert.equal((await fetch(`http://127.0.0.1:${booted.port}${livePath}`)).status, 200)
+})
+
+test('http listener: an error page that throws before it returns a promise still answers', async (t) => {
+  const adapter = sqliteAdapter(':memory:')
+  await adapter.open()
+  const server = await createKetServer({
+    adapter,
+    manifest: compose([slow]),
+    renderErrorPage: () => {
+      throw new Error('the page is broken too')
+    },
+  })
+  const port = await server.listen(0, '127.0.0.1')
+  t.after(async () => {
+    await server.close()
+    await adapter.close()
+  })
+  const response = await fetch(`http://127.0.0.1:${port}/missing%`, { headers: { accept: 'text/html' } })
+  assert.equal(response.status, 404)
+  assert.match(response.headers.get('content-type') ?? '', /application\/json/)
+  assert.equal((await fetch(`http://127.0.0.1:${port}${livePath}`)).status, 200)
+})
+
+test('http listener: a port that is taken rejects instead of crashing the process', async (t) => {
+  const adapter = sqliteAdapter(':memory:')
+  await adapter.open()
+  const manifest = compose([slow])
+  const first = await createKetServer({ adapter, manifest })
+  const second = await createKetServer({ adapter, manifest })
+  t.after(async () => {
+    await Promise.all([first.close(), second.close()])
+    await adapter.close()
+  })
+  const port = await first.listen(0, '127.0.0.1')
+  await assert.rejects(second.listen(port, '127.0.0.1'), { code: 'EADDRINUSE' })
+  // The refusal is not final: the same server can take another port.
+  assert.ok((await second.listen(0, '127.0.0.1')) > 0)
+  await assert.rejects(
+    bootDeployment(defineDeployment({ name: 'taken', modules: [slow], headless: true }), {
+      env: probeEnv,
+      port,
+    }),
+    { code: 'EADDRINUSE' },
+  )
+})
+
+test('http shutdown: sockets of refused upgrades do not outlive the grace period', async (t) => {
+  const booted = await bootDeployment(
+    defineDeployment({ name: 'refused', modules: [slow], headless: true, serve: { shutdownGraceMs: 200 } }),
+    { env: probeEnv, port: 0 },
+  )
+  const sockets = await Promise.all(
+    Array.from({ length: 5 }, async () => {
+      // allowHalfOpen: the client never answers the server's FIN with its own.
+      const socket = connect({ port: booted.port, host: '127.0.0.1', allowHalfOpen: true })
+      socket.on('error', () => {})
+      await once(socket, 'connect')
+      socket.write(`GET /nope HTTP/1.1\r\nhost: localhost\r\n${upgradeHeaders}\r\n`)
+      const [answer] = await once(socket, 'data')
+      assert.match(String(answer), /^HTTP\/1\.1 404 /)
+      return socket
+    }),
+  )
+  t.after(() => {
+    for (const socket of sockets) socket.destroy()
+  })
+  assert.equal(await within(2_000, booted.close()), true, 'close() waited for refused upgrades')
 })

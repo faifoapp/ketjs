@@ -33,8 +33,8 @@ without `--against` set that flag. It is read from the environment only and cann
 `serve.defaults`.
 
 Any other runtime without authentication, including `npm start` and `ket serve`, ignores these headers.
-Every caller is anonymous and may call only functions declared `anonymous: true`; other functions
-answer `403 E_FN_NOT_PERMITTED`. With `companies: true` the caller acts in the `KET_COMPANY` company. Production applications should
+Every caller is anonymous and may reach only module routes and functions declared `anonymous: true`;
+other module routes answer `401` and other functions `403 E_FN_NOT_PERMITTED`. With `companies: true` the caller acts in the `KET_COMPANY` company. Production applications should
 configure sessions and resolve current account state.
 
 ## Enable sessions
@@ -64,6 +64,10 @@ Set a stable signing key in every environment:
 # Run from: /path/to/example-app
 KET_SECRET='a-long-random-deployment-secret' ket serve
 ```
+
+Use at least 32 random bytes, for example the output of `openssl rand -base64 32`. The key is the only
+thing that stops someone from signing a cookie of their own, and a short or guessable one can be found
+offline from a single cookie. ketjs does not check its length.
 
 Outside local development, boot refuses a deployment with sessions and neither `KET_SECRET` nor
 `sessions.secret` (`E_SESSION_SECRET_REQUIRED`). A generated key would sign every user out on restart
@@ -100,8 +104,8 @@ Tenant session facades preserve this policy across pool eviction and reject a re
 with a different policy. Switching an existing datastore back to company-required sessions rejects
 stored companyless cookies rather than giving them an implicit company.
 
-If the secret is absent, ketjs generates an ephemeral value and reports it in the banner. That is
-acceptable for an isolated test, not a multi-pod deployment or restart-stable login.
+If the secret is absent, boot refuses with `E_SESSION_SECRET_REQUIRED`. Only `KET_DEV=1` makes ketjs
+generate an ephemeral value instead and report it in the banner.
 
 ## Start and end sessions
 
@@ -134,7 +138,9 @@ invalidate all sessions for a user with `endUser()` or every session except the 
 The cookie is signed, `HttpOnly`, `SameSite=Lax` and path-wide. It is `Secure` unless `KET_DEV=1`,
 whatever address the process binds: a server on `127.0.0.1` behind a TLS-terminating proxy is still
 public. Set `sessions.secure: false` only for a deployment that is deliberately served over plain HTTP.
-Sessions have an idle deadline refreshed during use plus an absolute, non-refreshable deadline.
+Sessions have an idle deadline refreshed during use plus an absolute, non-refreshable deadline. The
+server enforces both. The cookie's `Max-Age` is the absolute lifetime, because the cookie is not sent
+again when the idle deadline moves, so a browser may still hold the cookie of a session that has ended.
 
 ## Revalidate live identity
 
@@ -259,9 +265,9 @@ missing SQLite tenant into an empty database.
 
 Per-tenant session handles are lease-safe facades rather than captured database connections. If an
 idle adapter is evicted, the next session operation leases the replacement and rebuilds its database
-store before reading the cookie. Tenant deployments without an explicit signing secret generate one
-stable key for the lifetime of the booted process; the startup banner still warns that those sessions
-cannot survive a restart or span multiple pods.
+store before reading the cookie. Tenant deployments need an explicit signing secret like any other, or
+boot refuses. With `KET_DEV=1` they generate one key for the lifetime of the booted process, and the
+startup banner warns that those sessions cannot survive a restart or span multiple pods.
 
 For one tenant key, every replacement session manager must keep the backing store identity, tenant
 binding, signing-secret provenance, cookie policy, and anonymous scope unchanged. ketjs compares that
@@ -300,7 +306,7 @@ anonymous scope is not unrestricted access.
 
 ## Operational checklist
 
-- Configure one stable `KET_SECRET` across pods.
+- Configure one stable `KET_SECRET` of at least 32 random bytes across pods.
 - Keep password verification in an internal function behind a dedicated login route.
 - Revalidate disabled users, memberships, and security versions.
 - Rotate or invalidate sessions after security-sensitive changes.

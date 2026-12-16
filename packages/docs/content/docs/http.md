@@ -50,7 +50,11 @@ and the OpenAPI generator.
 
 ## Anonymous routes
 
-Routes default to requiring a session. Public endpoints must opt in:
+Module routes default to requiring an identity: a session, or the one `serve.resolveIdentity` returns.
+Without it a browser is sent to `/login` and every other client gets `401`. The default holds when the
+deployment configures no authentication at all: nobody can sign in, so the route answers `401` to every
+caller. Only the development identity (`KET_DEV=1` without authentication) opens it. Public endpoints
+must opt in:
 
 ```tsx
 // File: src/modules/order/routes.tsx
@@ -101,6 +105,10 @@ const app = defineDeployment({
   },
 })
 ```
+
+An application route has no such default: it is reachable by every caller, and its handler checks
+`ctx.requestIdentityOf(url, req)` when it needs an identity. Functions it calls through `ctx.call` still
+enforce their own exposure.
 
 Prefer module routes when install state should control availability. Keep application-level
 orchestration in `serve.routes`.
@@ -155,6 +163,8 @@ Route factories receive live runtime services:
 | Member | Use |
 | --- | --- |
 | `manifest` | Full manifest shipped by the deployment. |
+| `deploymentName`, `config` | The deployment's name and its resolved runtime configuration. `config` holds credentials; never send it to a client. |
+| `clientCompatibility` | The `serve.clientCompatibility` policy (minimum and recommended mobile versions, maintenance), or `null`. ketjs does not enforce it; a route publishes it to the client. |
 | `live(request)` | Manifest restricted to modules enabled for this request's tenant. |
 | `reportsOf(url, request, target)` | Installed reports for a model whose source the viewer may call. |
 | `appsOf(request)` | Installed/available module information for this tenant. |
@@ -162,15 +172,19 @@ Route factories receive live runtime services:
 | `requestIdentityOf(url, request)` | The identity the request runs as, or `null`: user, companies, branches and `origin` — `session` for a cookie session, `request` for an identity `resolveIdentity` asserted. Read the viewer from here, not from `sessionsOf(...).of(request)`, which sees only cookies. |
 | `signOutPath` | Where a viewer with a `request` identity signs out (`serve.signOutPath`), or `null`. A cookie session signs out through `POST /logout`; a gateway login must end at the gateway so its upstream login ends too. |
 | `call(name, input, url, request)` | Function call carrying tenant, session, permissions, actor, and scope. |
+| `allows(name, url, request)` | Whether this request may call one function, such as to hide a button. `call` still checks. |
 | `callUnchecked(...)` | Internal authorization bootstrap only; deliberately easy to audit by name. |
 | `callUncheckedForVerifiedCompany(...)` | Exact-company function dispatch after an external credential has cryptographically authenticated that company. |
 | `sessionsOf(url, request)` | Session manager for the request's tenant, or `null`. |
 | `storageOf(url, request)` | Tenant-namespaced blob storage. |
+| `localeOf(url, request)` | The locale this request renders in. |
 | `translate(locale)` | Translator for the composed message catalogue. |
 | `logger` | The deployment's operational log, for a route that answers a failure generically and must still record it. Event names follow the [event catalogue](/ketjs/logging/#the-event-catalogue). |
 | `document(...)`, `styles(request)` | Safe document shell and composed module styles. |
 | `joint(...)`, `jointShows(...)` | Installed extension-point output. |
 | `menu(url, request)` | Navigation filtered by install state and function permissions. |
+| `navigation` | The deployment's `navigation` declaration, or `null`. |
+| `resolveSectionData(layout, siteId, url, request)` | Data for a layout's sections that declare `resolve`, keyed by placement id, for a route that renders a layout itself. It resolves at most 20 sections. |
 | `subscribe(channel, onMessage, onReady?, request?)` | Listen for `ctx.notify(channel, …)`. One database listener per channel per database per process. A deployment with a database per tenant passes `{ url, request }` to listen to that request's tenant. |
 | `tenantKeyOf(url, request)` | The request's tenant key, or `''` with one datastore. Key per-tenant listener state by it. |
 
@@ -373,12 +387,14 @@ written back as that HTTP response and the connection closes.
 | --- | --- | --- |
 | `protocols` | none | Subprotocols, preferred first. A client offering none of them gets `400` before the upgrade. |
 | `maxMessageBytes` | 64 KiB | Largest reassembled message; larger closes with `1009`. |
-| `maxBufferedBytes` | 1 MiB | Outgoing bytes queued for a peer that stopped reading; beyond it the socket is dropped (`1013`). |
+| `maxBufferedBytes` | 1 MiB | Outgoing bytes, including answers to pings, queued for a peer that stopped reading; beyond it the socket is dropped (`1013`). |
 | `pingIntervalMs` | 25 000 | Server ping cadence. A peer silent for a whole interval is dropped. `0` disables. |
 
 Text and binary messages, fragmentation and the closing handshake are handled; no extension
 (including `permessage-deflate`) is negotiated. `close()` on the server sends `1001` to every
-open socket.
+open socket. A peer that does not finish a closing handshake, or does not hang up after its upgrade
+was refused, is disconnected after five seconds, and any socket still open when `shutdownGraceMs`
+ends is destroyed.
 
 Send hints, not data. Publish with `ctx.notify(channel, payload)` from a function: inside `tx`
 it is delivered on commit and dropped on rollback. PostgreSQL carries it to every process
@@ -428,6 +444,20 @@ serve: {
 A refusal is answered `429` with `retry-after`, before the route runs — refusing after doing the work
 is a limit that costs what it was meant to save. Each refusal leaves a `rate_limited` record.
 
+Compare `url.pathname`, not `req.url`. Every deployment callback that receives a `URL` gets the same
+path the router matches, in one spelling: dot segments are resolved, percent-encoded letters, digits
+and `-`, `.`, `_`, `~` are decoded, and other escapes keep their encoding in upper case. So
+`/api/%74oken` arrives as `/api/token` and is limited with it. The rest stays as the client sent it:
+
+- A reserved character is not decoded, so `%2F` never becomes a path separator. The router still
+  matches a decoded segment. If a route's own text contains such a character, as in `/@me`, decode the
+  segment before comparing it, because `/%40me` reaches that route too.
+- Duplicate slashes, a trailing slash, another letter case and double encoding such as `%2574` are
+  different paths. They do not match the route either.
+
+A policy whose `limit` or `windowMs` is `NaN` is a mistake, often an unset variable passed to
+`Number()`. The request is refused with `500` and logged rather than served without a limit.
+
 **Return null for almost everything.** The check is durable, which means a database round trip, so
 pointing it at all traffic hands an attacker a lever rather than taking one away. Name the routes where
 *repetition by one identified caller* is the abuse — signing in, refreshing a token, an expensive
@@ -458,7 +488,7 @@ exception into a successful JSON body.
 
 Malformed request URLs, `Host` headers, percent encoding, and JSON bodies are client errors. ketjs
 answers them with HTTP `400` inside the normal JSON error boundary; they never escape from the async
-server listener. As an origin server, ketjs accepts only origin-form request targets (`/path?...`) and
+server listener, and they stay JSON even when the deployment renders HTML error pages. As an origin server, ketjs accepts only origin-form request targets (`/path?...`) and
 a `Host` authority without userinfo, path, query, fragment, encoded delimiters, or whitespace. Absolute
 and scheme-relative request targets are rejected before tenant resolution. Function bodies must be
 JSON objects rather than arrays or scalar values.

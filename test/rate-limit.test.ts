@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { request } from 'node:http'
 import { test, type TestContext } from 'node:test'
 import {
   claimRateSlot,
@@ -152,4 +153,72 @@ test('a route with no policy is not charged for the limiter', async (t) => {
     const tables = await tenant.adapter.introspect()
     assert.equal(tables.ket_rate, undefined)
   })
+})
+
+test('a policy sees the path the router matches, however the request spells it', async (t) => {
+  const seen: string[] = []
+  const spec = defineDeployment({
+    name: 'spelled_app',
+    headless: true,
+    modules: [],
+    serve: {
+      routes: () => ({
+        '/auth/login': async (url) => text(url.pathname),
+        '/files/{name}': async (_url, _req, params) => text(params.name ?? ''),
+      }),
+      rateLimit: (_ctx, url) => {
+        seen.push(url.pathname)
+        return url.pathname === '/auth/login'
+          ? { action: 'auth.login', key: 'one caller', limit: 2, windowMs: 60_000 }
+          : null
+      },
+    },
+  })
+  const deployment = await createTestDeployment(spec, { worker: false })
+  t.after(() => deployment.close())
+  // fetch() would normalise some of these, so the request line is written by hand.
+  const port = Number(new URL(deployment.baseUrl).port)
+  const get = (path: string) =>
+    new Promise<{ status: number; body: string }>((resolve, reject) => {
+      request({ host: '127.0.0.1', port, path }, (response) => {
+        let body = ''
+        response.setEncoding('utf8')
+        response.on('data', (chunk: string) => {
+          body += chunk
+        })
+        response.on('end', () => resolve({ status: response.statusCode ?? 0, body }))
+      })
+        .on('error', reject)
+        .end()
+    })
+
+  const spellings = ['/auth/%6Cogin', '/%61uth/login', '/auth/%6c%6f%67%69%6e', '/x/%2E%2e/auth/log%69n']
+  const answers = []
+  for (const path of spellings) answers.push((await get(path)).status)
+  assert.deepEqual(answers, [200, 200, 429, 429])
+  assert.deepEqual(new Set(seen), new Set(['/auth/login']))
+
+  // What is not an unreserved character keeps its encoding: it can change what a path means.
+  seen.length = 0
+  assert.equal((await get('/auth%2flogin')).status, 404)
+  assert.equal((await get('/auth/%256Cogin')).status, 404)
+  assert.equal((await get('/files/a%2fb%2E%7etxt')).body, 'a/b.~txt')
+  assert.equal((await get('/files/%252e%252e')).body, '%2e%2e')
+  assert.deepEqual(seen, ['/auth%2Flogin', '/auth/%256Cogin', '/files/a%2Fb.~txt', '/files/%252e%252e'])
+  // A different path is not the limited route, so there is nothing to bypass.
+  for (const path of ['/auth//login', '/auth/login/', '/AUTH/login'])
+    assert.equal((await get(path)).status, 404)
+  assert.equal((await get('/auth/%zz')).status, 400)
+})
+
+test('a policy that is not a number is refused rather than never enforced', async (t) => {
+  const adapter = await openDatabase(t)
+  const fromEnvironment = Number('five')
+  await assert.rejects(claimRateSlot(adapter, { ...policy, limit: fromEnvironment }), /limit/)
+  await assert.rejects(claimRateSlot(adapter, { ...policy, windowMs: fromEnvironment }), /windowMs/)
+  await assert.rejects(
+    claimRateSlot(adapter, { ...policy, limit: undefined as unknown as number }),
+    RangeError,
+  )
+  assert.equal((await claimRateSlot(adapter, { ...policy, limit: Number.POSITIVE_INFINITY })).ok, true)
 })

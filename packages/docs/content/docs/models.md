@@ -381,4 +381,6 @@ ket types --deployment backoffice --workspace dist/ket.workspace.js
 ```
 
 The output under `.ket/types.<deployment>.d.ts` includes the composed fields and contribution provenance.
+`KetFunctions` types each function's output by its declared `returns`: `many` is an array, `optional` adds `null`,
+`none` is `null`, and `one` or no declaration is a single object.
 Run it after composition changes; do not maintain a parallel handwritten model registry.

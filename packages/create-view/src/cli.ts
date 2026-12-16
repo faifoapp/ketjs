@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 
+import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { scaffoldView } from './index.ts'
 
-const VERSION = '0.3.0'
+const { version: VERSION } = createRequire(import.meta.url)('../package.json') as { version: string }
 const HELP = `Create ketjs-view ${VERSION}
 
 Usage:
-  npm create @faifoapp/view@next PROJECT [-- --dir DIR]
+  npm create @faifoapp/view@latest PROJECT [-- --dir DIR]
 
 Creates a static HTML project with TypeScript, CSS and explicit client islands.`
 

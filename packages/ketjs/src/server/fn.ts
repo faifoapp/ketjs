@@ -60,13 +60,19 @@ export function validateInput(fnKey: string, manifest: Manifest, args: Record<st
   }
   for (const [name, tspec] of Object.entries(sig)) {
     const t = parseType(tspec)
+    // compose() refuses this; a manifest from anywhere else must not turn the check off.
+    if (!t.ok)
+      throw new KetError({
+        code: 'E_BAD_TYPE',
+        message: `${fnKey} input ${name}: ${t.reason}`,
+        hint: 'compose the manifest again; compose() refuses a signature it cannot check',
+      })
     const v = args?.[name]
     if (v == null) {
-      if (t.ok && !t.optional)
+      if (!t.optional)
         add(name, 'required', `missing required input "${name}" (${tspec})`, { expected: tspec })
       continue
     }
-    if (!t.ok) continue
     const want = JS_OF[t.base]
     if (want && typeof v !== want) {
       add(name, 'type', `input "${name}" expects ${t.base} (${want}), got ${typeof v}`, {
@@ -397,14 +403,15 @@ async function runFn(
       if (existing?.digest && existing.digest !== idemDigest) {
         throw new KetError({
           code: 'E_IDEMPOTENCY_CONFLICT',
-          message: `idempotency key "${o.idempotencyKey}" was already used with a different request`,
+          // The key stays out of both messages: they are logged, and it is the client's.
+          message: 'the idempotency key was already used with a different request',
           hint: 'reuse a key only when retrying the exact same command',
         })
       }
       if (existing?.state === 'done') return replay(existing.result)
       throw new KetError({
         code: 'E_IDEMPOTENCY_IN_FLIGHT',
-        message: `"${fnKey}" is already running with idempotency key "${o.idempotencyKey}"`,
+        message: `"${fnKey}" is already running with this idempotency key`,
         hint: 'retry shortly; the first call has not finished yet',
       })
     }

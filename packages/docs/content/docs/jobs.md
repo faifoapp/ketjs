@@ -42,6 +42,10 @@ export const sales = defineModule({
 `idempotent: true` is mandatory because delivery is at least once. The queue defaults to `default`;
 declare operationally meaningful queues when workloads need different concurrency.
 
+A `decimal` input accepts an exact string such as `'12.50'` or a finite number, as a function input
+does, and the handler receives the value as it was sent. Prefer the string: a job's input is stored as
+JSON, and a number keeps only the digits a JavaScript number can hold.
+
 The job context extends the normal function context with:
 
 - `job`: execution ID, key, queue, current attempt, and maximum attempts;
@@ -167,8 +171,11 @@ and a tick is claimed by moving that row forward with a compare-and-set: whoever
 row won, and the others get nothing. The queue's `uniqueKey` is not enough on its own, because it
 holds only while a job is live and is released the moment one completes.
 
-The claim happens **before** the enqueue, so a crash between the two loses a tick rather than running
-it twice. On MySQL 8.4 the first row is claimed by its primary key instead of `ON CONFLICT`, and the
+The claim and the enqueue commit in one transaction per scheduled job. A failure between the two
+leaves the tick unclaimed and the next sweep takes it; it is never enqueued twice. One job that cannot
+be enqueued is logged as `schedule_error` and does not hold up the others. Code that calls `claimDue`
+itself gets the same guarantee by passing a transaction: claimed on its own, a tick whose enqueue then
+fails is lost. On MySQL 8.4 the first row is claimed by its primary key instead of `ON CONFLICT`, and the
 compare-and-set is the same.
 
 ### Missed ticks are skipped, not replayed
@@ -181,8 +188,8 @@ silent, and a job that needs to know what it missed can read its own ledger.
 
 ### Cost
 
-The sweep is one small statement per scheduled job per tenant, every `worker.scheduleSweepMs`
-(default 30s). A deployment with many tenants and a minute of tolerance should raise it.
+The sweep is one small read per tenant, and one short transaction per due tick, every
+`worker.scheduleSweepMs` (default 30s). A deployment with many tenants and a minute of tolerance should raise it.
 
 ## Configure the worker
 
@@ -256,6 +263,15 @@ Workers:
 6. discard after `maxAttempts`;
 7. rescue expired leases after a worker crash.
 
+A heartbeat that cannot be recorded is logged as `job_heartbeat_failed` and tried again at the next
+interval. The lease still holds until its deadline, so the job is aborted only when that passes without
+a successful heartbeat. A heartbeat that finds the lease gone, because the job was cancelled or
+rescued, aborts it at once. Rescue takes a job only while the attempt and the expired lease it saw are
+still current.
+
+With tenants, a database that fails during a poll pass is logged as `worker_tick_error` with its tenant
+and the pass continues with the others.
+
 PostgreSQL `LISTEN/NOTIFY` shortens wake-up latency. Polling and database leases remain the guarantee,
 so lost notifications do not lose jobs.
 
@@ -294,7 +310,8 @@ ket jobs prune
 ```
 
 Tenant applications require `--tenant NAME`. `retry` makes retryable or discarded work available now
-while preserving attempt history. `cancel` applies to nonterminal work. `prune` uses the built-in
+while preserving attempt history. It fails with `E_JOB_UNIQUE_KEY_HELD` when a newer job with the same
+unique key is already live: let that job finish, or cancel it first. `cancel` applies to nonterminal work. `prune` uses the built-in
 retention policy for terminal rows.
 
 ## Testing jobs

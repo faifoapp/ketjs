@@ -13,15 +13,23 @@ export declare function postgresAdapter(url?: string, opts?: PostgresOptions): A
 
 # Referenced workspace declarations
 
+### packages/ketjs-postgres/dist/postgres.d.ts — Answer
+type Answer = unknown[] & {
+    count?: number;
+    command?: string;
+};
+
+### packages/ketjs-postgres/dist/postgres.d.ts — Session
+type Session = {
+    unsafe(text: string, params?: unknown[]): Promise<Answer> & {
+        readonly state?: unknown;
+    };
+};
+
 ### packages/ketjs-postgres/dist/postgres.d.ts — Sql
-type Sql = {
-    unsafe(text: string, params?: unknown[]): Promise<unknown[] & {
-        count?: number;
-        command?: string;
-    }>;
-    reserve(): Promise<Sql & {
-        release(): void;
-    }>;
+type Sql = Session & {
+    typed?(value: unknown, type: number): unknown;
+    begin<T>(fn: (session: Session) => Promise<T>): Promise<T>;
     end(opts?: {
         timeout?: number;
     }): Promise<void>;

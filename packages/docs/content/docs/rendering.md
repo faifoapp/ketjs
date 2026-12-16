@@ -15,7 +15,7 @@ template structure, so updates touch only changed holes.
 
 ```bash
 # Run from: /path/to/example-app
-npm install @faifoapp/ketjs-view
+npm install @faifoapp/ketjs-view@{{VERSION}}
 ```
 
 ```ts
@@ -66,6 +66,17 @@ An entry whose template starts or ends with a hole, such as a fragment around on
 together with what that hole shows at the time of the move, on the server-rendered page as after a
 client render.
 
+### Character references
+
+Static text and static attributes may use HTML character references. The template parser decodes
+them, so the server and the client show the same text: `&copy;`, `&#169;` and `&#xA9;` are all ©. A
+name the parser does not know is refused with `E_TEMPLATE_ENTITY`; write the character itself or its
+number instead. Bound values are data and are never decoded: a string that holds `&lt;` shows exactly
+those four characters.
+
+A template that ends inside a tag, a quoted attribute or a comment is refused with
+`E_TEMPLATE_SYNTAX` and the text where the open part starts.
+
 ## Events
 
 TSX uses event props such as `onClick`:
@@ -81,6 +92,33 @@ const Counter = () => (
 ```
 
 Handlers are not serialized into server HTML. Hydration attaches the listener once and updates its current callback without detach/reattach churn.
+
+## Form controls
+
+The `value`, `checked` and `selected` attributes are only the defaults of a control: a browser ignores
+them once the user has edited it. A changed binding to one of them therefore also sets the live
+property of the `<input>`, `<textarea>`, `<select>` or `<option>`:
+
+```tsx
+// File: src/ui/filter-form.tsx
+const search = signal('')
+const Filter = () => (
+  <form>
+    <input name="q" value={search()} onInput={(event) => search.set(event.target.value)} />
+    <button type="button" onClick={() => search.set('')}>Clear</button>
+  </form>
+)
+```
+
+- The property is written only when the binding changed and the control shows something else, so
+  typing keeps the caret and an IME composition. A binding that did not change leaves the edit alone.
+- A `value` binding on a `<select>` picks the option when the options arrive in the same or a later
+  render, until the user chooses another one. On a `<textarea>` it sets the text.
+- Server HTML has no `value` attribute for `<select>` and `<textarea>`. Such a binding is applied in the
+  browser; where the first paint matters, bind `selected` on the options or write the text as the content
+  of the `<textarea>`.
+- Hydration keeps what the user entered before the script arrived. Read the control on submission, or
+  in `mount()`, when the state behind the binding has to know about it.
 
 ## Signals
 
@@ -110,7 +148,8 @@ total.dispose()
 - `.peek()` reads without subscribing.
 - `computed()` settles before ordinary effects observe the graph.
 - `batch()` coalesces several writes into one flush.
-- `effect()` returns a disposer and may return its own cleanup callback.
+- `effect()` returns a disposer and may return its own cleanup callback. An effect that disposes itself
+  while it runs still runs the cleanup it returns.
 - A failing effect does not stop the others queued by the same write; the writer receives the error after the flush.
 - An effect that runs more than 100 times in one flush is reported as a `signal cycle` instead of hanging the page.
 
@@ -319,6 +358,9 @@ During fragment reconciliation, an island with the same identity and unchanged p
 DOM node, signals, subscriptions, focus, and local state. If props changed, preservation requires an
 `update()` method; otherwise the old instance is disposed and the new server instance is hydrated.
 
+An island nested in a preserved island stays inside it and keeps running. The preserved island owns the
+DOM of its host, so what it nests changes only through its own view, not through the incoming page.
+
 ### Controllers and cleanup
 
 A factory may still return a plain view, or return a lifecycle controller:
@@ -333,14 +375,14 @@ const cartCounter: IslandFactory = (initialProps) => {
   let request: AbortController | null = null
 
   const controller: IslandController = {
-    view: () => <button>Cart {props().initial}</button>,
+    view: () => <button>Cart {String(props().initial)}</button>,
     mount({ root, lifetime }) {
       // DOM, URL, storage, timers, observers, and network start only here. SSR
       // and the browser's first hydration pass therefore produce the same tree.
       request = new AbortController()
       lifetime.addEventListener('abort', () => request?.abort(), { once: true })
       const target = Array.from(root.querySelectorAll('[data-autofocus]'))[0]
-      ;(target as HTMLElement | undefined)?.focus()
+      ;(target as unknown as HTMLElement | undefined)?.focus()
     },
     update(next) {
       props.set(next)
@@ -410,17 +452,20 @@ Framework pages normally load the generated bootstrap. Low-level applications ca
 ```ts
 // File: src/ui/order-page.tsx
 import { createIslandManager, domHost, hydrateIslands } from '@faifoapp/ketjs-view'
+import type { IslandElement } from '@faifoapp/ketjs-view'
 
-const live = hydrateIslands(domHost(document), document.body, registry)
+// Islands use a small element interface, so browser nodes are cast at this boundary.
+const element = (node: Node) => node as unknown as IslandElement
+const live = hydrateIslands(domHost(document), element(document.body), registry)
 
 for (const island of live) {
   console.log(island.name)
 }
 
 const manager = createIslandManager(domHost(document), registry)
-manager.hydrate(document.body)
-manager.reconcile(contentSlot, nextTemplate.content)
-manager.dispose(contentSlot)
+manager.hydrate(element(document.body))
+manager.reconcile(element(contentSlot), element(nextTemplate.content))
+manager.dispose(element(contentSlot))
 ```
 
 Only `<ket-island>` and `<div data-ket-island>` elements hydrate. Headings, layout, and other server
