@@ -113,13 +113,13 @@ const COMMANDS: Record<string, { values?: readonly string[]; flags?: readonly st
   diff: { values: [...WORKSPACE_OPTIONS, 'against'] },
   snapshot: { values: WORKSPACE_OPTIONS },
   serve: { values: RUNTIME_OPTIONS, flags: ['watch'] },
-  worker: { values: RUNTIME_OPTIONS, flags: ['watch'] },
+  worker: { values: WORKSPACE_OPTIONS, flags: ['watch'] },
   // What `ket dev --all` runs under its watcher.
   all: { values: RUNTIME_OPTIONS },
   dev: { values: RUNTIME_OPTIONS, flags: ['all', 'source', 'watch'] },
   call: {
     values: [
-      ...RUNTIME_OPTIONS,
+      ...WORKSPACE_OPTIONS,
       'against',
       'input',
       'company',

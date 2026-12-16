@@ -80,6 +80,15 @@ test('cli options: a misspelt option on a fleet migration changes nothing', () =
     assert.match(applied.stdout, /one/u)
   }))
 
+test('cli options: a command that opens no port of its own refuses --port', () =>
+  inDirectory(single, (_dir, run) => {
+    for (const command of [['worker'], ['call', 'shop.enq']]) {
+      const result = run(...command, '--port', '4100')
+      assert.equal(result.status, 1, command[0])
+      assert.match(result.stderr, /unknown option "--port"/u)
+    }
+  }))
+
 test('cli options: every unknown option is named, and a read-only command refuses them too', () =>
   inDirectory(single, (_dir, run) => {
     const result = run('check', '--stirct', '--deploymnet', 'shop')
@@ -155,7 +164,7 @@ test('cli options: ket call reads the function after --deployment', () =>
   inDirectory(single.replace('effects: []', 'anonymous: true, effects: []'), (_dir, run) => {
     for (const args of [
       ['--deployment', 'shop', 'shop.enq'],
-      ['--port', '0', 'shop.enq'],
+      ['--locale', 'en', 'shop.enq'],
       ['shop.enq', '--deployment', 'shop'],
     ]) {
       const result = run('call', ...args, '--value', '--compact')
