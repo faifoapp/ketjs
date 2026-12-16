@@ -62,7 +62,9 @@ const expand = (r: SinceResult, from: number): Since => {
 
 export async function createStreams(store: StreamStore = memoryStreamStore(), o: StreamOptions = {}) {
   const flushMs = o.flushMs ?? 50
-  const flushEvery = Math.min(BATCH_CHUNKS, o.flushEvery ?? 32)
+  const wanted = o.flushEvery ?? 32
+  // No length reaches NaN, so it would let a batch grow past BATCH_CHUNKS.
+  const flushEvery = Number.isNaN(wanted) ? 32 : Math.min(BATCH_CHUNKS, wanted)
 
   // The table is created on first use, not at construction. An app that never
   // streams should not find a stream table in its database.

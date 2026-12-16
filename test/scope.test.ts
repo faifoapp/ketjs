@@ -306,6 +306,8 @@ test('idempotency: a claim that was taken over can no longer touch the new one',
     assert.equal((await current.read('released'))?.state, 'pending', 'the new claim was deleted')
     await stale.complete('completed', { by: 'stale' })
     assert.equal((await current.read('completed'))?.state, 'pending', 'the new claim was completed')
+    await stale.release('completed')
+    assert.equal((await current.read('completed'))?.state, 'pending', 'a lost claim was forgotten')
 
     await current.complete('completed', { by: 'current' })
     assert.deepEqual((await stale.read('completed'))?.result, { by: 'current' })

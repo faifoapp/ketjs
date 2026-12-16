@@ -55,11 +55,11 @@ export function idempotencyStore(adapter: Adapter, o: { now?: () => string } = {
 
   // A claim can be taken over while its call is still running. The new claim always
   // has a later created_at, so that column already says whose claim a row is, and a
-  // caller that lost it must not complete or delete the one that replaced it.
+  // caller that lost it must not complete or delete the one that replaced it. An
+  // entry goes only with the row it changed: a lost claim stays known as lost.
   const claims = new Map<string, string>()
   const owned = (id: string, from: number): { sql: string; values: string[] } => {
     const claimedAt = claims.get(id)
-    claims.delete(id)
     return claimedAt === undefined
       ? { sql: '', values: [] }
       : { sql: ` AND created_at = ${p(from)}`, values: [claimedAt] }
@@ -125,19 +125,21 @@ export function idempotencyStore(adapter: Adapter, o: { now?: () => string } = {
     async complete(key: string, result: unknown): Promise<void> {
       const id = keyOf(key)
       const owner = owned(id, 3)
-      await adapter.run(
+      const done = await adapter.run(
         `UPDATE ket_idem SET state = 'done', result = ${p(1)} WHERE ${k} = ${p(2)}${owner.sql}`,
         [JSON.stringify(result), id, ...owner.values],
       )
+      if (done.changes) claims.delete(id)
     },
     /** Drop a claim whose call then failed, so a retry is not locked out. */
     async release(key: string): Promise<void> {
       const id = keyOf(key)
       const owner = owned(id, 2)
-      await adapter.run(`DELETE FROM ket_idem WHERE ${k} = ${p(1)} AND state = 'pending'${owner.sql}`, [
-        id,
-        ...owner.values,
-      ])
+      const dropped = await adapter.run(
+        `DELETE FROM ket_idem WHERE ${k} = ${p(1)} AND state = 'pending'${owner.sql}`,
+        [id, ...owner.values],
+      )
+      if (dropped.changes) claims.delete(id)
     },
 
     /**

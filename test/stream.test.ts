@@ -51,16 +51,18 @@ test('streams: a chunk sequence resumes strictly after it, a whole number is the
 })
 
 test('streams: every chunk of a large buffer keeps a sequence of its own', async () => {
-  const streams = await createStreams(memoryStreamStore(), { flushEvery: 5_000, flushMs: 60_000 })
-  const writer = await streams.open('topic')
-  for (let round = 0; round < 2; round++) {
-    for (let index = 0; index < 1_500; index++) writer.write(index)
-    await writer.flush()
+  for (const flushEvery of [5_000, Number.NaN]) {
+    const streams = await createStreams(memoryStreamStore(), { flushEvery, flushMs: 60_000 })
+    const writer = await streams.open('topic')
+    for (let round = 0; round < 2; round++) {
+      for (let index = 0; index < 1_500; index++) writer.write(index)
+      await writer.flush()
+    }
+    await writer.end()
+    const { chunks } = await streams.since('topic')
+    assert.equal(chunks.length, 3_000)
+    assert.equal(new Set(chunks.map((chunk) => chunk.seq)).size, 3_000, `flushEvery ${flushEvery}`)
   }
-  await writer.end()
-  const { chunks } = await streams.since('topic')
-  assert.equal(chunks.length, 3_000)
-  assert.equal(new Set(chunks.map((chunk) => chunk.seq)).size, 3_000)
 })
 
 test('streams: a failed background write is reported by flush and end, and leaves no gap', async () => {
