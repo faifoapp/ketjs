@@ -186,7 +186,7 @@ include `ReportDocument`, `ReportElement`, `ReportNode`, `PdfRenderOptions`, `Tr
 | `makeDrop`, `makeDrops`, `sealScope` | Expose controlled view-model values to KTL. |
 | `tokensToCss`, `scopedCss` | Convert design tokens into layered and scoped CSS. |
 | `checkLayerOrder`, `layerOrderCss`, `layeredStylesheet` | Check a host's cascade layer order, write its `@layer` statement, and import an unlayered stylesheet into a named layer. |
-| `isTokenValue`, `partitionTokens` | Check a token value typed into a form, and split a record into renderable and refused tokens. |
+| `isTokenValue`, `partitionTokens` | Check a token value typed into a form, and split a record into renderable and refused tokens. A value with a comment or an unbalanced bracket is refused, because it would take in the CSS after it. |
 | `renderToString`, `hydrateRoot`, `mount`, `mountHydrated` | Selected `@faifoapp/ketjs-view` rendering helpers. |
 | `defineIsland`, `renderIsland`, `hydrateIslands`, `createIslandManager`, `ISLAND_TAG` | Type, server-render, hydrate, and reconcile named islands. |
 | `BrowserBehavior`, `BrowserBehaviorContext`, `BrowserNavigation` | Document-wide progressive enhancement and the public fragment-navigation service. |
