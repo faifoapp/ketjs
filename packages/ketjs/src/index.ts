@@ -7,6 +7,8 @@ export type {
   DeploymentDeclaration,
   DeploymentSpec,
   NavigationSpec,
+  WorkerSpec,
+  Workspace,
   WorkspaceDeclaration,
 } from './kernel/workspace.ts'
 export type {
@@ -15,41 +17,6 @@ export type {
   ResolvedWorkspace,
   ResolveWorkspaceOptions,
 } from './kernel/modules.ts'
-export type {
-  ContentTypeDef,
-  TaxonomyDef,
-  ComposedContentType,
-  ComposedTaxonomy,
-  RouteEntry,
-  CorsPolicy,
-  HttpRouteContract,
-  HttpMethod,
-  HttpBindingAuth,
-  HttpBindingError,
-  HttpBindingIdentityValue,
-  HttpBindingInput,
-  HttpBindingMeta,
-  HttpBindingSpec,
-  FnReturns,
-  JsonSchema,
-  Manifest,
-  ModulePermissionsDef,
-  PermissionBundleDef,
-  PermissionCatalogue,
-  PermissionExemptionDef,
-  PermissionExemptionReason,
-  PermissionFunctionDef,
-  PermissionLabels,
-  PermissionPosture,
-  PermissionRisk,
-  RoleTemplateDef,
-  CompiledPermissionBundle,
-  CompiledRoleTemplate,
-  BrowserBehaviorDefinition,
-  BrowserBehaviorContext,
-  BrowserBehavior,
-  BrowserNavigation,
-} from './types.ts'
 export { compose } from './kernel/compose.ts'
 export { compilePermissionBundles, permissionDigest } from './kernel/permissions.ts'
 export type { CompilePermissionOptions } from './kernel/permissions.ts'
@@ -77,6 +44,7 @@ export {
 export type { Translator, Message, Catalog, Messages } from './kernel/i18n.ts'
 export type { Placement, LayoutError, IdentifiedPlacement, PlacementChange } from './kernel/layout.ts'
 export { diffManifests, formatDiff } from './kernel/diff.ts'
+export type { DiffItem, Severity } from './kernel/diff.ts'
 export { defineFormAction } from './server/form-action.ts'
 export type { FormActionInput } from './server/form-action.ts'
 export {
@@ -100,6 +68,7 @@ export { KetError, Diagnostics, isDefectError } from './kernel/errors.ts'
 export { isDateText } from './kernel/types.ts'
 
 export { defineFn, callFn } from './server/fn.ts'
+export type { CallOptions, CallResult } from './server/fn.ts'
 export { enforcePolicy } from './server/policy.ts'
 export type { PolicyDecision, PolicyDenialEvidence } from './server/policy.ts'
 export { project } from './server/project.ts'
@@ -130,7 +99,7 @@ export { isSameOriginRequest, createClientAddressResolver } from './server/reque
 export { httpContracts, httpOpenApiDocument } from './kernel/openapi.ts'
 export type { HttpContractEntry, HttpOpenApiOptions } from './kernel/openapi.ts'
 export { createKetServer, statusForError, wantsHtml } from './server/http.ts'
-export type { HttpRouteEntry } from './server/http.ts'
+export type { HttpRouteEntry, ServeOpts } from './server/http.ts'
 export type { ReadinessOptions } from './server/health.ts'
 export { cspNonce } from './server/http-security.ts'
 export type { SecurityHeaders } from './server/http-security.ts'
@@ -150,7 +119,8 @@ export type {
   Route,
 } from './server/boot.ts'
 export { bootRuntime } from './server/runtime.ts'
-export type { BootedRuntime } from './server/runtime.ts'
+export type { BootedRuntime, RuntimeOptions } from './server/runtime.ts'
+export type { Tenants, TenantSpec } from './server/tenants.ts'
 export { bootWorker, serveWorker } from './server/worker.ts'
 export type { BootedWorker, WorkerLog } from './server/worker.ts'
 export { defineJob } from './server/jobs.ts'
@@ -184,6 +154,7 @@ export {
   localStorage,
   s3Storage,
   namespacedStorage,
+  /** @experimental */
   effectStorage,
   withPublicStorage,
 } from './server/storage/index.ts'
@@ -191,6 +162,7 @@ export { signRequest, presignUrl, sha256 } from './server/storage/index.ts'
 export type { Storage, Stored, OpenStorage, S3StorageOptions, StorageEffect } from './server/storage/index.ts'
 export type { SigV4Credentials } from './server/storage/index.ts'
 export {
+  /** @experimental */
   effectTransport,
   memoryTransport,
   unavailableTransport,
@@ -241,8 +213,16 @@ export type {
 } from './server/log/index.ts'
 export { classificationInventory, formatClassification } from './kernel/classification.ts'
 export { MIN_EVERY_MS, parseEvery, tickAt, ticksBetween, validateSchedule } from './kernel/schedule.ts'
-export { claimDue } from './server/schedule.ts'
-export { claimRateSlot, pruneRateSlots } from './server/ratelimit.ts'
+export {
+  /** @experimental */
+  claimDue,
+} from './server/schedule.ts'
+export {
+  /** @experimental */
+  claimRateSlot,
+  /** @experimental */
+  pruneRateSlots,
+} from './server/ratelimit.ts'
 export { auditHash, auditId } from './kernel/audit.ts'
 export { nextSequenceNumber, peekSequenceNumber, sequenceKey } from './server/sequence.ts'
 export type { SequenceOptions } from './server/sequence.ts'
@@ -266,11 +246,14 @@ export type {
   SessionStore,
   SessionRecord,
 } from './server/session.ts'
-export type { StreamStore, Writer } from './server/stream.ts'
+export type { Streams, StreamStore, Writer } from './server/stream.ts'
 export { createQueue, queueFor, JOB_CHANNEL } from './server/queue.ts'
 export type { DurableJob, JobState, Queue, QueueListOptions } from './server/queue.ts'
 export type { TraceEnd, TraceError, TraceSpan } from './server/tracing.ts'
-export { createIdempotency } from './server/idem.ts'
+export {
+  /** @experimental */
+  createIdempotency,
+} from './server/idem.ts'
 export {
   FormValidationError,
   assertForm,
@@ -299,7 +282,10 @@ export type {
 
 export { sqliteAdapter } from './data/sqlite.ts'
 export { assertAdapter, ADAPTER_METHODS } from './data/adapter.ts'
-export { mysqlDialect } from './data/mysql-dialect.ts'
+export {
+  /** @experimental */
+  mysqlDialect,
+} from './data/mysql-dialect.ts'
 export { createAdapterPool } from './data/pool.ts'
 export type { AdapterPool, PoolOptions } from './data/pool.ts'
 export {
@@ -313,7 +299,10 @@ export {
 export type { DeploymentMigrationOptions, MigrationResult, PhysicalSchemaVerification } from './data/fleet.ts'
 export { confirmArtifactMigration } from './data/migration-runner.ts'
 export type { MigrationArtifactLocation, MigrationDialect } from './data/migration-artifacts.ts'
-export { physicalSchemaIssues } from './data/physical.ts'
+export {
+  /** @experimental */
+  physicalSchemaIssues,
+} from './data/physical.ts'
 export { from, deleteFrom, table, asc, desc, Query } from './data/query.ts'
 export type {
   Dialect,
@@ -410,20 +399,26 @@ export {
   html,
   each,
   when,
+  /** @experimental */
   isResult,
+  /** @experimental */
   isEach,
   createRoot,
   hydrateRoot,
+  /** @experimental */
   EVENT_PREFIX,
   mount,
   mountHydrated,
+  /** @experimental */
   countingHost,
   domHost,
   escapeHtml,
   renderToString,
   renderToStaticString,
   HydrationMismatch,
+  /** @experimental */
   HOLE_MARKER,
+  /** @experimental */
   HOLE_OPEN,
   trustedMarkup,
   isMarkup,
@@ -519,4 +514,83 @@ export {
 export { agentTools, agentDescriptor, compositionSchema } from './agent/capabilities.ts'
 export { generateDts } from './codegen/dts.ts'
 
-export type * from './types.ts'
+// Named one by one, so adding a type to the internal file does not make it public.
+export type {
+  RouteEntry,
+  JsonSchema,
+  HttpMethod,
+  CorsPolicy,
+  HttpBindingAuth,
+  HttpBindingIdentityValue,
+  HttpBindingError,
+  HttpBindingSpec,
+  HttpBindingInput,
+  HttpBindingMeta,
+  HttpRouteContract,
+  Scalar,
+  FieldBase,
+  ParsedType,
+  FieldDef,
+  FieldClassification,
+  Field,
+  IndexDef,
+  ComposedIndex,
+  ComposedModel,
+  ModelScope,
+  ModelDef,
+  JointDef,
+  MenuDef,
+  SlotDef,
+  SectionDef,
+  ViewDef,
+  ReportDef,
+  ComposedReport,
+  ContentTypeDef,
+  TaxonomyDef,
+  ComposedContentType,
+  ComposedTaxonomy,
+  RelationDef,
+  ComposedRelation,
+  FnSpec,
+  FnReturns,
+  FnMeta,
+  JobSchedule,
+  JobSpec,
+  JobMeta,
+  JobEnqueueOptions,
+  JobEnqueueResult,
+  JobExecution,
+  ModuleMeta,
+  PermissionRisk,
+  PermissionPosture,
+  PermissionLabels,
+  PermissionBundleDef,
+  PermissionFunctionDef,
+  PermissionExemptionReason,
+  PermissionExemptionDef,
+  ModulePermissionsDef,
+  RoleTemplateDef,
+  CompiledPermissionBundle,
+  CompiledRoleTemplate,
+  PermissionCatalogue,
+  BrowserBehaviorDefinition,
+  BrowserNavigation,
+  BrowserBehaviorContext,
+  BrowserBehavior,
+  StyleEntry,
+  ModuleSpec,
+  KetModule,
+  Manifest,
+  Diagnostic,
+  CompositionWarning,
+  WriteRecord,
+  Row,
+  WriteResult,
+  InsertIfAbsentResult,
+  CompareAndSetResult,
+  Scope,
+  Ctx,
+  JobContext,
+  Adapter,
+  DatabaseNotifications,
+} from './types.ts'

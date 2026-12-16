@@ -236,7 +236,10 @@ function describeEntrypoint(project, entrypoint, workspacePath) {
     .map(({ exported, symbol }) => {
       if (symbol.declarations.length === 0)
         throw new Error(`Cannot resolve ${entrypoint.name} export ${exported.name}`)
-      const experimental = checker.getJsDocTagsOfSymbol(symbol).some(({ name }) => name === 'experimental')
+      // A package may re-export a stable name of another one as experimental, so the tag counts on either.
+      const experimental = [symbol, exported].some((tagged) =>
+        checker.getJsDocTagsOfSymbol(tagged).some(({ name }) => name === 'experimental'),
+      )
       return {
         name: exported.name,
         kind: isValueExport(project, module, exported.name) ? 'value' : 'type',
