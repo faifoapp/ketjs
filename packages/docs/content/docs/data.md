@@ -313,6 +313,15 @@ answer `500 E_INTERNAL`, and the detail stays in the server log:
 Retrying is safe after the first two. After `E_COMMIT_UNKNOWN`, read the data back or use an
 idempotency key before repeating the operation.
 
+SQLite lets one connection write at a time. `ctx.tx` takes the write lock when it begins, and a
+transaction or a single statement that finds the lock held by another connection or process waits up to
+five seconds before it fails with `database is locked`. Reads do not wait for a writer. The wait is
+longer than any transaction should be open: keep provider calls and other slow work outside `ctx.tx`.
+Two cases are not waited out. A script of several statements given to a raw adapter's `exec()` outside
+a transaction fails at once, because its first statements may already have committed; run it inside
+`adapter.tx()`. A transaction that waits for a second adapter on the same file can only time out, since
+it holds the lock the other one needs.
+
 Do not catch a failed statement and carry on. PostgreSQL aborts the whole transaction at the first
 error, while SQLite and MySQL undo only the duplicate insert, so such a body commits on two databases
 and rejects on the third. Use `insertIfAbsent()` instead.
