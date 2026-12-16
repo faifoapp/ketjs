@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { compose, defineModule, diffManifests } from '@faifoapp/ketjs'
+import { compose, defineModule, diffManifests, text } from '@faifoapp/ketjs'
 import type { FnSpec, ModuleSpec } from '@faifoapp/ketjs'
 
 /**
@@ -75,5 +75,58 @@ test('upgrade diff: a new anonymous function and a widened bundle are reported',
   assert.match(
     diffManifests(before, after).find((item) => item.code === 'BUNDLE_WIDENED')?.message ?? '',
     /shop\.view.*shop\.export/,
+  )
+})
+
+test('upgrade diff: a retyped or newly required input and a removed or retyped output are breaking', () => {
+  const was = { input: { qty: 'int', note: 'text?' }, output: { id: 'id', total: 'decimal' } }
+  const base = shop(was)
+  const changed = (fn: Partial<FnSpec>) => codes(base, shop({ ...was, ...fn }))
+  assert.deepEqual(changed({ input: { qty: 'text', note: 'text?' } }), ['breaking:INPUT_TYPE_CHANGED'])
+  assert.deepEqual(changed({ input: { qty: 'int', note: 'text' } }), ['breaking:INPUT_NOW_REQUIRED'])
+  assert.deepEqual(changed({ input: { qty: 'int?', note: 'text?' } }), [], 'accepting less input is safe')
+  assert.deepEqual(changed({ output: { id: 'id' } }), ['breaking:OUTPUT_REMOVED'])
+  assert.deepEqual(changed({ output: { id: 'id', total: 'float' } }), ['breaking:OUTPUT_TYPE_CHANGED'])
+  assert.deepEqual(changed({ output: { id: 'id', total: 'decimal?' } }), ['breaking:OUTPUT_TYPE_CHANGED'])
+  assert.deepEqual(changed({ output: { id: 'id', total: 'decimal', extra: 'text' } }), [])
+  assert.deepEqual(
+    codes(shop({ ...was, output: { id: 'id?' } }), shop({ ...was, output: { id: 'id' } })),
+    [],
+    'an output that is always present satisfies a reader that allowed for null',
+  )
+})
+
+test('upgrade diff: a retyped or newly required job input is breaking', () => {
+  const job = (input: Record<string, string>) =>
+    shop({}, { jobs: { send: { idempotent: true, input, effects: [], handler: async () => {} } } })
+  const base = job({ order: 'id', copies: 'int?' })
+  assert.deepEqual(codes(base, job({ order: 'int', copies: 'int?' })), ['breaking:JOB_INPUT_TYPE_CHANGED'])
+  assert.deepEqual(codes(base, job({ order: 'id', copies: 'int' })), ['breaking:JOB_INPUT_NOW_REQUIRED'])
+  assert.deepEqual(codes(base, job({ order: 'id?', copies: 'int?' })), [])
+})
+
+test('upgrade diff: removed routes and routes open to anonymous callers are reported', () => {
+  const handler = () => async () => text('ok')
+  const site = (routes: ModuleSpec['routes']) => shop({}, { routes })
+  const base = site({ '/': handler, '/orders/{id}': handler })
+  assert.deepEqual(codes(base, site({ '/': handler })), ['breaking:ROUTE_REMOVED'])
+  assert.deepEqual(
+    codes(base, site({ '/': handler, '/orders/{order}': handler })),
+    [],
+    'a renamed parameter still answers the same URLs',
+  )
+  assert.deepEqual(codes(base, site({ '/': handler, '/orders/{order}': { anonymous: true, handler } })), [
+    'risky:ROUTE_ANONYMOUS_GAINED',
+  ])
+  assert.deepEqual(
+    codes(base, site({ '/': handler, '/orders/{id}': handler, '/help': { anonymous: true, handler } })),
+    ['risky:ROUTE_ADDED_ANONYMOUS'],
+  )
+  assert.deepEqual(codes(base, site({ '/': handler, '/orders/{id}': handler, '/new': handler })), [])
+  const { routes: _routes, ...older } = base
+  assert.deepEqual(
+    diffManifests(older as typeof base, site({ '/help': { anonymous: true, handler } })).map((i) => i.code),
+    ['ROUTE_ADDED_ANONYMOUS'],
+    'a snapshot without routes still compares',
   )
 })

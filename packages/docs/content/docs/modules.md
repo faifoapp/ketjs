@@ -228,10 +228,19 @@ ket diff --against .ket/manifest.business.json --workspace dist/ket.workspace.js
 ket types --deployment business --workspace dist/ket.workspace.js
 ```
 
-`ket diff` reports, besides contract breaks, every change that widens access without a grant changing:
-a function that becomes anonymous (`ANONYMOUS_GAINED`), moves from internal to HTTP
-(`FUNCTION_HTTP_EXPOSED`), is offered to agents (`AGENT_GAINED`) or gains a write or enqueue effect
-(`EFFECTS_WIDENED`); a new anonymous function (`FUNCTION_ADDED_ANONYMOUS`); a changed permission risk;
+`ket diff` reports contract breaks as `breaking`:
+
+- a removed function, or an input or output field that is removed (`INPUT_REMOVED`, `OUTPUT_REMOVED`) or
+  changes type (`INPUT_TYPE_CHANGED`, `OUTPUT_TYPE_CHANGED`);
+- an input that is new and required, or was optional and no longer is (`INPUT_ADDED_REQUIRED`,
+  `INPUT_NOW_REQUIRED`), and a changed `returns` (`RETURNS_CHANGED`);
+- the same input changes on a background job (`JOB_INPUT_*`), whose queued records carry the old input;
+- a removed route (`ROUTE_REMOVED`). Renaming a path parameter is not reported, because the URLs stay the same.
+
+It also reports changes that widen access without a grant changing: a function or route that becomes anonymous
+(`ANONYMOUS_GAINED`, `ROUTE_ANONYMOUS_GAINED`) or is new and anonymous (`FUNCTION_ADDED_ANONYMOUS`,
+`ROUTE_ADDED_ANONYMOUS`); a function that moves from internal to HTTP (`FUNCTION_HTTP_EXPOSED`), is offered to
+agents (`AGENT_GAINED`) or gains a write or enqueue effect (`EFFECTS_WIDENED`); a changed permission risk;
 and a bundle or role template that now grants more functions (`BUNDLE_WIDENED`,
 `ROLE_TEMPLATE_WIDENED`). Each is `risky`, for a reviewer to confirm before deploy.
 
