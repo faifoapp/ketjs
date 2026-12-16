@@ -112,9 +112,9 @@ These proofs establish historical source identity only; they do not assert that 
 change published packages or tags. The current version always needs an exact VERSION commit match
 and fresh source, document and consumer evidence, even when a historical proof exists for its version.
 
-Only the scoped `@faifoapp` packages are part of the supported package set. Prereleases follow semantic
-versioning without promising API stability before 1.0. The [support policy](/docs/support-policy/) defines
-the compatibility rules from 1.0. Before promoting the security policy to `develop`,
+Only the scoped `@faifoapp` packages are part of the supported package set. Prereleases use SemVer
+version numbers without promising API stability. The [support policy](/docs/support-policy/) defines
+the compatibility rules for stable releases. Before publishing a stable release,
 [enable private vulnerability reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository)
 on `faifoapp/ketjs` so the form in the [repository security policy](https://github.com/faifoapp/ketjs/security/policy)
 accepts reports.
@@ -128,7 +128,7 @@ as a routine local test command. Documentation-only edits need content and diff 
 Broad verification runs on promotion from `integration` into `develop` and `fix/release-*` pull requests
 into `master`. The `verify` workflow runs formatter, lint, build, dependency and type checks. Its `tests`
 check requires the full Linux framework suite on Node.js 24 and 26, each with a live PostgreSQL 17 service,
-and a macOS development smoke job on Node.js 26 that exercises the development CLI and native SQLite.
+the MySQL adapter, deployment and job suites against a live MySQL 8.4 server on Node.js 26, and a macOS development smoke job on Node.js 26 that exercises the development CLI and native SQLite.
 Pull requests into `master` must come from a `fix/release-*` branch in this repository. The `tests` check
 fails for any other source branch or a fork.
 
@@ -186,7 +186,8 @@ No publish command is part of either local script.
 6. Confirm all framework packages and provenance attestations on npm.
    The workflow repeats docs/lab/download verification against the public registry after publishing, then
    rebuilds ketjs.dev through the documentation Deploy Hook. The build of the merge commit fails because it
-   ran before publishing; confirm that the rebuilt site shows `{{VERSION}}`.
+   ran before publishing. The workflow fails if the rebuilt site does not show `{{VERSION}}`; in that case check
+   the build in Cloudflare and run the **Deploy documentation** workflow again.
 7. Merge `fix/release-<version>` back into `integration` with a pull request, then promote `integration` to
    `develop`. Until then those branches keep the previous `VERSION`, so new work and its documentation still
    describe the previous release.
