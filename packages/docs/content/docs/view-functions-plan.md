@@ -242,7 +242,7 @@ These choices are the recommended defaults and need confirmation in review:
 
 | Question | Recommended |
 | --- | --- |
-| Where the runtime lives | The `@faifoapp/ketjs-view/fn` subpath, not a sixth package |
+| Where the runtime lives | The `@faifoapp/ketjs-view/fn` subpath, not a separate package |
 | Command name | `ket client`, beside `ket types` |
 | Selection | Explicit `--include` patterns; nothing derived from `allowFor` |
 | Default tags | Derived from `read:` and `write:` effects, with `defaultTags: false` to opt out |

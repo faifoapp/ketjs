@@ -352,7 +352,7 @@ for (const kind of ['request', 'function', 'query', 'job']) {
       spans.set(span, tracer.startSpan(`ketjs.${span.kind}`, {}, parent))
     },
     error(message) {
-      const { span, code } = message as TraceError
+      const { span, code } = message as unknown as TraceError
       spans.get(span)?.setStatus({ code: SpanStatusCode.ERROR, message: code })
     },
     end(message) {

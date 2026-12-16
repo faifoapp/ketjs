@@ -12,7 +12,7 @@ ketjs puts model scope, validation and transactional operations into the applica
 
 ## Declare what the data belongs to
 
-Every ketjs model chooses a scope: `shared`, `company`, or `company+branch`. There is no default, because accidentally sharing company data is a serious error.
+A deployment that keeps several companies in one database sets `companies: true`, and its models then choose a scope: `shared`, `company`, or `company+branch`. There is no default there, because accidentally sharing company data is a serious error.
 
 “Shared” has a precise boundary: shared across companies inside one tenant database. It does not mean globally shared across every tenant. A catalogue might belong there, while invoices normally belong to a company. A stock movement may need the additional operational branch boundary.
 

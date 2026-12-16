@@ -35,7 +35,7 @@ temporal fields support years 1000 through 9999.
 
 ## Deployment and schema
 
-After the adapter is released, install it with `mysql2`. Configure the workspace
+Install the adapter with `mysql2`. Configure the workspace
 to use the same opened adapter for runtime and read-only migration inspection.
 
 ```ts

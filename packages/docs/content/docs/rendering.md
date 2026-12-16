@@ -333,14 +333,14 @@ const cartCounter: IslandFactory = (initialProps) => {
   let request: AbortController | null = null
 
   const controller: IslandController = {
-    view: () => <button>Cart {props().initial}</button>,
+    view: () => <button>Cart {String(props().initial)}</button>,
     mount({ root, lifetime }) {
       // DOM, URL, storage, timers, observers, and network start only here. SSR
       // and the browser's first hydration pass therefore produce the same tree.
       request = new AbortController()
       lifetime.addEventListener('abort', () => request?.abort(), { once: true })
       const target = Array.from(root.querySelectorAll('[data-autofocus]'))[0]
-      ;(target as HTMLElement | undefined)?.focus()
+      ;(target as unknown as HTMLElement | undefined)?.focus()
     },
     update(next) {
       props.set(next)
@@ -410,17 +410,20 @@ Framework pages normally load the generated bootstrap. Low-level applications ca
 ```ts
 // File: src/ui/order-page.tsx
 import { createIslandManager, domHost, hydrateIslands } from '@faifoapp/ketjs-view'
+import type { IslandElement } from '@faifoapp/ketjs-view'
 
-const live = hydrateIslands(domHost(document), document.body, registry)
+// Islands use a small element interface, so browser nodes are cast at this boundary.
+const element = (node: Node) => node as unknown as IslandElement
+const live = hydrateIslands(domHost(document), element(document.body), registry)
 
 for (const island of live) {
   console.log(island.name)
 }
 
 const manager = createIslandManager(domHost(document), registry)
-manager.hydrate(document.body)
-manager.reconcile(contentSlot, nextTemplate.content)
-manager.dispose(contentSlot)
+manager.hydrate(element(document.body))
+manager.reconcile(element(contentSlot), element(nextTemplate.content))
+manager.dispose(element(contentSlot))
 ```
 
 Only `<ket-island>` and `<div data-ket-island>` elements hydrate. Headings, layout, and other server

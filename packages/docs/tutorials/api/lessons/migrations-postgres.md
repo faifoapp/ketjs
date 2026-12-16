@@ -17,7 +17,9 @@ Use a copy of the lab database. Add an optional description field to Todo and bu
 # Run from: learn_api
 npm run build
 npx ket migrate --deployment learn_api --workspace dist/ket.workspace.js
-npx ket schema verify --deployment learn_api --workspace dist/ket.workspace.js
+
+# The lab server stores its database in .ket/learn.db
+KET_SQLITE=.ket/learn.db npx ket schema verify --deployment learn_api --workspace dist/ket.workspace.js
 ```
 
 The migration snapshot is planning state. It is not proof that an external database has been updated. Development boot can apply migrations; production should use an explicit migration step and verify the resulting physical schema.
