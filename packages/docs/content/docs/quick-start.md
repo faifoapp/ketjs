@@ -92,15 +92,77 @@ example, the module `notes` points its assets at `modules/notes/assets` and its 
 }
 ```
 
-The dev server keeps one esbuild dependency graph per island. Editing an existing file rebuilds
-only the islands that import it. Adding or removing files, or changing configuration, rechecks
-resolution. List a file or directory in `browserOnly` when the server and worker never import it.
-An edit there updates mounted copies of that island in the open page and starts them from their
-server props. Shared and server changes restart the runtime and refresh an open page using islands.
+The dev server builds every entry in one esbuild graph. Editing an existing file rebuilds the graph
+and refreshes only the islands whose output changed. Adding or removing files, or changing
+configuration, rechecks resolution. List a file or directory in `browserOnly` when the server and
+worker never import it. An edit there updates mounted copies of that island in the open page and
+starts them from their server props. Shared and server changes restart the runtime and refresh an
+open page using islands.
 
-For production, run `npx ket-view islands` before `npm run build` to emit the configured `output`
-files. Those files are normal module assets. Each entry must bundle to a single JavaScript module.
-Projects that already use emitted JavaScript can still run `ket dev` to watch those artifacts.
+### Shared chunks and other browser entries
+
+Declare browser entries that are not islands (a dialog, a shell behavior, a grid) under `clients`,
+with the same `entry` and `output` fields. Islands and clients are bundled together with code
+splitting. Code that two or more entries import, such as a design system, its icons or a Markdown
+parser, is written once to a `ket-chunk-<hash>.mjs` file. Each entry imports it from
+`/_ket/chunk/<name>`, so the browser downloads and caches it a single time. `@faifoapp/ketjs-view`
+and its subpaths stay external and load from `/_ket/view/`.
+
+```jsonc
+// File: shop/ket.dev.json
+{
+  "islands": {
+    "backend.shell": {
+      "entry": "modules/backend/browser/shell.tsx",
+      "output": "modules/backend/assets/shell.mjs"
+    }
+  },
+  "clients": {
+    "product.combo-dialog": {
+      "entry": "modules/product/browser/combo-dialog.tsx",
+      "output": "modules/product/assets/combo-dialog.mjs"
+    }
+  },
+  "chunks": "modules/backend/assets/chunks"
+}
+```
+
+`chunks` is the directory for shared chunks. It must be inside a module's assets directory, so the
+chunks ship with that module. It defaults to the directory of the first entry's `output`. The server
+finds a chunk in any module's assets directory by its name and serves it with
+`cache-control: public, max-age=31536000, immutable`. A production build removes chunks that the
+new build no longer writes. An entry must not import another entry; move the shared code into a
+module that both import. Entries compile to JavaScript only; declare stylesheets in the module's
+`styles`.
+
+For production, run `npx ket-view islands` (or its alias `npx ket-view clients`) before
+`npm run build` to emit the configured `output` files and the chunks. Those files are normal module
+assets. Each entry and chunk gets `.br` and `.gz` copies beside it, which the server sends to browsers
+that accept them. Set `"compress": false` to skip them; the server then compresses each file on its
+first request and keeps the result in memory. Projects that already use emitted JavaScript can still
+run `ket dev` to watch those artifacts.
+
+Build tools can call the same compiler:
+
+```ts
+// File: shop/tools/build-client.ts
+import { createIslandCompiler } from '@faifoapp/ketjs-view-tools/island-build'
+
+const compiler = await createIslandCompiler(process.cwd(), {
+  clients: {
+    'product.combo-dialog': {
+      entry: 'modules/product/browser/combo-dialog.tsx',
+      output: 'modules/product/assets/combo-dialog.mjs',
+    },
+  },
+  chunks: 'modules/backend/assets/chunks',
+}, { production: true })
+try {
+  await compiler.build(new Set())
+} finally {
+  await compiler.close()
+}
+```
 
 ## The module
 

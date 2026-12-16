@@ -15,13 +15,15 @@ Usage:
   ket-view preview [--host HOST] [--port PORT]
   ket-view check
   ket-view islands
+  ket-view clients
 
 Commands:
   dev       build, watch and live-reload the static site
   build     write deployable HTML, CSS and JavaScript to dist
   preview   serve the current dist directory
   check     validate routes, pages and browser bundles without writing dist
-  islands   build a KetJS deployment's browser islands from ket.dev.json`
+  islands   build a KetJS deployment's browser islands and clients from ket.dev.json
+  clients   the same as islands`
 
 const args = process.argv.slice(2)
 const command = args[0]
@@ -48,12 +50,14 @@ try {
   } else if (command === 'check') {
     const result = await checkProject()
     console.log(`checked ${result.pages.length} page(s)`)
-  } else if (command === 'islands') {
+  } else if (command === 'islands' || command === 'clients') {
     const config = JSON.parse(await readFile('ket.dev.json', 'utf8'))
     const compiler = await createIslandCompiler(process.cwd(), config, { production: true })
     try {
       const built = await compiler.build(new Set())
-      console.log(`built ${built.size} island bundle(s)`)
+      console.log(
+        `built ${built.size} client entr${built.size === 1 ? 'y' : 'ies'} and ${compiler.chunks().size} shared chunk(s)`,
+      )
     } finally {
       await compiler.close()
     }

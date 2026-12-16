@@ -1,0 +1,403 @@
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { brotliCompressSync, brotliDecompressSync, gunzipSync } from 'node:zlib'
+import { compose, createKetServer, defineModule, sqliteAdapter } from '@faifoapp/ketjs'
+import { CHUNK_FILE, createIslandCompiler } from '../packages/ketjs-view-tools/src/island-build.ts'
+import { chunkFiles } from '../packages/ketjs/src/server/assets.ts'
+import { negotiateEncoding } from '../packages/ketjs/src/server/static-files.ts'
+
+/** A dependency several entries share, like `marked` in a dialog bundle. */
+const LIBRARY_MARKER = 'fixture-markdown-library-v1'
+const library = [
+  `export const marker = '${LIBRARY_MARKER}'`,
+  // Enough distinct code that a bundler would never inline it by accident.
+  ...Array.from(
+    { length: 60 },
+    (_, index) => `export const rule${index} = (text) => text.replace(/${index}/g, '<${index}>')`,
+  ),
+  `export const render = (text) => [${Array.from({ length: 60 }, (_, index) => `rule${index}`).join(', ')}].reduce((value, rule) => rule(value), marker + text)`,
+].join('\n')
+
+const fixtureApp = async () => {
+  const root = await mkdtemp(join(tmpdir(), 'ket-client-chunks-'))
+  await mkdir(join(root, 'node_modules/fixture-markdown'), { recursive: true })
+  await writeFile(
+    join(root, 'node_modules/fixture-markdown/package.json'),
+    '{"name":"fixture-markdown","type":"module","main":"index.js"}',
+  )
+  await writeFile(join(root, 'node_modules/fixture-markdown/index.js'), library)
+  await mkdir(join(root, 'src'))
+  for (const name of ['shell', 'combo-dialog', 'order-dialog'])
+    await writeFile(
+      join(root, `src/${name}.ts`),
+      `import { render } from 'fixture-markdown'\nimport { signal } from '@faifoapp/ketjs-view'\nimport { createStore } from '@faifoapp/ketjs-view/store'\nexport const ${name.replace('-', '_')} = () => [render('${name}'), signal, createStore]\n`,
+    )
+  return root
+}
+
+test('three client entries that share a library load it from one hashed chunk', async (t) => {
+  const root = await fixtureApp()
+  t.after(() => rm(root, { force: true, recursive: true }))
+  const config = {
+    islands: { 'backend.shell': { entry: 'src/shell.ts', output: 'modules/backend/assets/shell.mjs' } },
+    clients: {
+      'combo-dialog': { entry: 'src/combo-dialog.ts', output: 'modules/product/assets/combo-dialog.mjs' },
+      'order-dialog': { entry: 'src/order-dialog.ts', output: 'modules/sale/assets/order-dialog.mjs' },
+    },
+    chunks: 'modules/backend/assets/chunks',
+  }
+  const compiler = await createIslandCompiler(root, config, { production: true })
+  try {
+    const built = await compiler.build(new Set())
+    assert.deepEqual([...built.keys()], ['backend.shell', 'combo-dialog', 'order-dialog'])
+    const chunks = [...compiler.chunks()]
+    assert.ok(chunks.length >= 1)
+    for (const [file] of chunks) assert.match(file, CHUNK_FILE)
+
+    // The library is in exactly one output, and that output is a chunk.
+    const holding = chunks.filter(([, bytes]) => Buffer.from(bytes).toString().includes(LIBRARY_MARKER))
+    assert.equal(holding.length, 1)
+    const [libraryChunk] = holding[0] as [string, Uint8Array]
+    for (const [name, bytes] of built) {
+      const code = Buffer.from(bytes).toString()
+      assert.ok(!code.includes(LIBRARY_MARKER), `${name} must not copy the library`)
+      assert.ok(code.includes(`"/_ket/chunk/${libraryChunk}"`), `${name} imports the shared chunk by URL`)
+      assert.ok(!code.includes('"./'), `${name} has no relative import`)
+      // The view runtime stays one copy, served by the framework.
+      assert.match(code, /"\/_ket\/view\/index\.js"/u)
+      assert.match(code, /"\/_ket\/view\/store\.js"/u)
+    }
+
+    // Outputs keep their declared paths; chunks land in the chunk directory with compressed copies.
+    for (const output of Object.values({ ...config.islands, ...config.clients }).map((entry) => entry.output))
+      assert.ok((await readFile(join(root, output))).byteLength > 0)
+    const chunkDir = join(root, config.chunks)
+    const written = await readdir(chunkDir)
+    assert.ok(written.includes(libraryChunk))
+    assert.ok(written.includes(`${libraryChunk}.br`))
+    assert.ok(written.includes(`${libraryChunk}.gz`))
+    const raw = await readFile(join(chunkDir, libraryChunk))
+    assert.deepEqual(brotliDecompressSync(await readFile(join(chunkDir, `${libraryChunk}.br`))), raw)
+    assert.deepEqual(gunzipSync(await readFile(join(chunkDir, `${libraryChunk}.gz`))), raw)
+
+    // A change to the library renames its chunk and removes the old one with its copies.
+    await writeFile(
+      join(root, 'node_modules/fixture-markdown/index.js'),
+      `${library}\nexport const extra = 1`,
+    )
+    const rebuilt = await compiler.build(new Set([join(root, 'node_modules/fixture-markdown/index.js')]))
+    assert.equal(rebuilt.size, 3)
+    const after = await readdir(chunkDir)
+    assert.ok(!after.some((file) => file.startsWith(libraryChunk)))
+    assert.ok(after.some((file) => CHUNK_FILE.test(file)))
+
+    // A file no entry reads rebuilds nothing.
+    assert.equal((await compiler.build(new Set([join(root, 'README.md')]))).size, 0)
+  } finally {
+    await compiler.close()
+  }
+})
+
+test('a development build imports its chunks from the developer island URL', async (t) => {
+  const root = await fixtureApp()
+  t.after(() => rm(root, { force: true, recursive: true }))
+  const compiler = await createIslandCompiler(
+    root,
+    { islands: { shell: { entry: 'src/shell.ts' }, combo: { entry: 'src/combo-dialog.ts' } } },
+    { chunkUrl: '/_ket/dev/islands/' },
+  )
+  try {
+    const built = await compiler.build(new Set())
+    const [chunk] = [...compiler.chunks().keys()]
+    assert.ok(chunk)
+    for (const bytes of built.values())
+      assert.ok(Buffer.from(bytes).toString().includes(`"/_ket/dev/islands/${chunk}"`))
+  } finally {
+    await compiler.close()
+  }
+})
+
+test('Accept-Encoding chooses brotli, then gzip, and honours q=0', () => {
+  assert.equal(negotiateEncoding('gzip, deflate, br, zstd'), 'br')
+  assert.equal(negotiateEncoding('gzip'), 'gzip')
+  assert.equal(negotiateEncoding('br;q=0, gzip;q=0.5'), 'gzip')
+  assert.equal(negotiateEncoding('*'), 'br')
+  assert.equal(negotiateEncoding('*;q=0, identity'), null)
+  assert.equal(negotiateEncoding(undefined), null)
+  assert.equal(negotiateEncoding('identity'), null)
+})
+
+const serve = async (assets: Parameters<typeof createKetServer>[0]['assets']) => {
+  const adapter = sqliteAdapter()
+  await adapter.open()
+  const server = await createKetServer({ manifest: compose([]), adapter, assets })
+  const port = await server.listen(0)
+  return {
+    base: `http://127.0.0.1:${port}`,
+    close: async () => {
+      await server.close()
+      await adapter.close()
+    },
+  }
+}
+
+test('assets, the view runtime and chunks are sent compressed with one ETag per encoding', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'ket-compressed-assets-'))
+  const chunkDir = await mkdtemp(join(tmpdir(), 'ket-chunk-dir-'))
+  t.after(() =>
+    Promise.all([rm(dir, { force: true, recursive: true }), rm(chunkDir, { force: true, recursive: true })]),
+  )
+  const script = Buffer.from(library)
+  await writeFile(join(dir, 'dialog.mjs'), script)
+  // A font is already compressed; compressing it again wastes time.
+  await writeFile(join(dir, 'icons.woff2'), Buffer.alloc(4096, 7))
+  await writeFile(join(chunkDir, 'ket-chunk-ABCDEFGH.mjs'), script)
+  const findChunk = chunkFiles({ assets: { backend: chunkDir } } as never)
+  const app = await serve([
+    { prefix: '/_ket/asset/app/', dir },
+    { prefix: '/_ket/chunk/', immutable: true, resolve: (rest) => findChunk(rest) },
+  ])
+  t.after(app.close)
+
+  const request = (path: string, headers: Record<string, string> = {}) =>
+    fetch(app.base + path, { headers: { 'accept-encoding': 'identity', ...headers } })
+  const body = async (response: Response): Promise<Buffer> => {
+    const bytes = Buffer.from(await response.arrayBuffer())
+    const encoding = response.headers.get('content-encoding')
+    return encoding === 'br' ? brotliDecompressSync(bytes) : encoding === 'gzip' ? gunzipSync(bytes) : bytes
+  }
+  // fetch decodes on its own; read the raw bytes through undici's encoded body instead.
+  const raw = (path: string, encoding: string) =>
+    new Promise<{ status: number; headers: Record<string, string | string[] | undefined>; bytes: Buffer }>(
+      (resolve, reject) => {
+        import('node:http').then(({ get }) =>
+          get(app.base + path, { headers: { 'accept-encoding': encoding } }, (response) => {
+            const parts: Buffer[] = []
+            response.on('data', (part: Buffer) => parts.push(part))
+            response.on('end', () =>
+              resolve({
+                status: response.statusCode ?? 0,
+                headers: response.headers,
+                bytes: Buffer.concat(parts),
+              }),
+            )
+          }).on('error', reject),
+        )
+      },
+    )
+
+  const tags = new Set<string>()
+  for (const [path, expected] of [
+    ['/_ket/asset/app/dialog.mjs', script],
+    ['/_ket/chunk/ket-chunk-ABCDEFGH.mjs', script],
+  ] as const) {
+    const br = await raw(path, 'gzip, deflate, br')
+    assert.equal(br.headers['content-encoding'], 'br')
+    assert.equal(br.headers.vary, 'Accept-Encoding')
+    assert.deepEqual(brotliDecompressSync(br.bytes), expected)
+    assert.ok(br.bytes.byteLength < expected.byteLength)
+    const gz = await raw(path, 'gzip')
+    assert.equal(gz.headers['content-encoding'], 'gzip')
+    assert.deepEqual(gunzipSync(gz.bytes), expected)
+    const plain = await raw(path, 'identity')
+    assert.equal(plain.headers['content-encoding'], undefined)
+    assert.equal(plain.headers.vary, 'Accept-Encoding')
+    assert.deepEqual(plain.bytes, expected)
+    const etags = [br, gz, plain].map((response) => String(response.headers.etag))
+    assert.equal(new Set(etags).size, 3, 'each encoding has its own ETag')
+    for (const tag of etags) tags.add(tag)
+    // Revalidation answers 304 only for the tag of the encoding asked for.
+    const fresh = await request(path, { 'accept-encoding': 'br', 'if-none-match': String(br.headers.etag) })
+    assert.equal(fresh.status, 304)
+    const other = await request(path, { 'accept-encoding': 'gzip', 'if-none-match': String(br.headers.etag) })
+    assert.equal(other.status, 200)
+    await other.arrayBuffer()
+  }
+  const chunk = await raw('/_ket/chunk/ket-chunk-ABCDEFGH.mjs', 'br')
+  assert.equal(chunk.headers['cache-control'], 'public, max-age=31536000, immutable')
+  assert.equal((await request('/_ket/chunk/ket-chunk-MISSING1.mjs')).status, 404)
+  assert.equal((await request('/_ket/chunk/other.mjs')).status, 404)
+
+  const font = await raw('/_ket/asset/app/icons.woff2', 'br, gzip')
+  assert.equal(font.headers['content-encoding'], undefined)
+  assert.equal(font.headers.vary, undefined)
+  assert.equal(font.bytes.byteLength, 4096)
+
+  const view = await raw('/_ket/view/index.js', 'br')
+  assert.equal(view.headers['content-encoding'], 'br')
+  assert.equal(view.headers.vary, 'Accept-Encoding')
+
+  // A compressed copy the build wrote is sent as it is, not compressed again per request.
+  const prepared = Buffer.from(`${library}\n// prepared`)
+  await writeFile(join(dir, 'prepared.mjs'), script)
+  await writeFile(join(dir, 'prepared.mjs.br'), brotliCompressSync(prepared))
+  const sent = await raw('/_ket/asset/app/prepared.mjs', 'br')
+  assert.deepEqual(brotliDecompressSync(sent.bytes), prepared)
+  // An edited file is never answered from a stale cache entry.
+  const edited = Buffer.from(`${library}\n// edited`)
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  await writeFile(join(dir, 'dialog.mjs'), edited)
+  assert.deepEqual(await body(await request('/_ket/asset/app/dialog.mjs')), edited)
+  assert.deepEqual(brotliDecompressSync((await raw('/_ket/asset/app/dialog.mjs', 'br')).bytes), edited)
+})
+
+test('an idle island declares itself in the manifest and is checked', () => {
+  const module = (load: unknown) =>
+    defineModule({
+      name: 'product',
+      assets: tmpdir(),
+      islands: {
+        'product.combo-modal': {
+          view: () => ({ view: () => null as never }),
+          client: 'combo-modal.mjs',
+          export: 'comboModal',
+          load: load as 'idle',
+        },
+        'product.list': { view: () => ({ view: () => null as never }), client: 'list.mjs' },
+      },
+    })
+  const manifest = compose([module('idle')])
+  assert.deepEqual(manifest.islands['product.combo-modal']?.client, {
+    src: '/_ket/asset/product/combo-modal.mjs',
+    export: 'comboModal',
+    load: 'idle',
+  })
+  assert.equal(manifest.islands['product.list']?.client?.load, undefined)
+  assert.throws(() => compose([module('later')]), /E_ISLAND_LOAD|load must be "eager" or "idle"/u)
+})
+
+/** Runs the served bootstrap against a recording page, with module loading under the test's control. */
+const bootstrap = async (source: string) => {
+  const imports: string[] = []
+  const hydrations: string[][] = []
+  const events: string[] = []
+  const windowListeners = new Map<string, () => void>()
+  let paint: (() => void) | undefined
+  const registryOf: { current?: Record<string, unknown> } = {}
+  const placed = ['backend.shell', 'product.combo-modal', 'sale.order-modal'].map((name) => ({
+    getAttribute: () => name,
+  }))
+  const document = {
+    documentElement: { dataset: {}, setAttribute() {}, removeAttribute() {} },
+    querySelector: (selector: string) => (selector === '[data-app-shell]' ? {} : null),
+    querySelectorAll: (selector: string) => (selector === 'ISLAND' ? placed : []),
+    addEventListener() {},
+    dispatchEvent: (event: Event) => {
+      events.push(event.type)
+      return true
+    },
+  }
+  const window = {
+    addEventListener: (type: string, listener: () => void) => windowListeners.set(type, listener),
+  }
+  const createIslandManager = (_host: unknown, registry: Record<string, unknown>) => {
+    registryOf.current = registry
+    return {
+      hydrate: () => hydrations.push(Object.keys(registry).sort()),
+      mount() {},
+      reconcile() {},
+      dispose() {},
+    }
+  }
+  const code = source
+    .replace(/^import \{[^}]*\} from "\/_ket\/view\/index\.js"\n/u, '')
+    .replaceAll('import(', '__import(')
+  const AsyncFunction = (async () => {}).constructor as new (
+    ...args: string[]
+  ) => (...values: unknown[]) => Promise<void>
+  const run = new AsyncFunction(
+    'createIslandManager',
+    'domHost',
+    'ISLAND_SELECTOR',
+    'document',
+    'window',
+    'requestAnimationFrame',
+    'requestIdleCallback',
+    '__import',
+    'globalThis',
+    code,
+  )
+  const global: Record<string, unknown> = {}
+  const done = run(
+    createIslandManager,
+    () => ({}),
+    'ISLAND',
+    document,
+    window,
+    (callback: () => void) => {
+      paint = callback
+    },
+    (callback: () => void) => setTimeout(callback, 0),
+    async (src: string) => {
+      imports.push(src)
+      const name = src.slice(src.lastIndexOf('/') + 1, -'.mjs'.length)
+      return { [name]: () => () => {} }
+    },
+    global,
+  )
+  await done
+  return {
+    imports,
+    hydrations,
+    events,
+    global,
+    paint: () => paint?.(),
+    interact: (type: string) => windowListeners.get(type)?.(),
+    settle: () => new Promise((resolve) => setTimeout(resolve, 30)),
+  }
+}
+
+test('dialog islands load after the shell has run and the page has painted', async (t) => {
+  const adapter = sqliteAdapter()
+  await adapter.open()
+  const server = await createKetServer({
+    manifest: compose([]),
+    adapter,
+    islandClients: {
+      'backend.shell': { src: '/a/shell.mjs', export: 'shell' },
+      'product.combo-modal': { src: '/a/comboModal.mjs', export: 'comboModal', load: 'idle' },
+      'sale.order-modal': { src: '/a/orderModal.mjs', export: 'orderModal', load: 'idle' },
+    },
+    browserBehaviors: {
+      'backend.shell': { src: '/a/backendShell.mjs', export: 'backendShell', when: '[data-app-shell]' },
+    },
+  })
+  const port = await server.listen(0)
+  t.after(async () => {
+    await server.close()
+    await adapter.close()
+  })
+  const source = await fetch(`http://127.0.0.1:${port}/_ket/islands.js`).then((response) => response.text())
+
+  await t.test('the shell behavior and eager islands first, dialogs after paint', async () => {
+    const page = await bootstrap(source)
+    // The behavior is requested before any island, and no dialog before the page runs.
+    assert.equal(page.imports[0], '/a/backendShell.mjs')
+    assert.ok(page.imports.includes('/a/shell.mjs'))
+    assert.ok(!page.imports.some((src) => src.includes('Modal')))
+    assert.deepEqual(page.hydrations, [['backend.shell']])
+    page.paint()
+    await page.settle()
+    assert.ok(page.imports.includes('/a/comboModal.mjs'))
+    assert.ok(page.imports.includes('/a/orderModal.mjs'))
+    assert.deepEqual(page.hydrations.at(-1), ['backend.shell', 'product.combo-modal', 'sale.order-modal'])
+    assert.ok(page.events.includes('ket:islands-idle'))
+  })
+
+  await t.test('the first interaction loads dialogs without waiting for idle time', async () => {
+    const page = await bootstrap(source)
+    assert.ok(!page.imports.some((src) => src.includes('Modal')))
+    page.interact('pointerdown')
+    await page.settle()
+    assert.ok(page.imports.includes('/a/comboModal.mjs'))
+    assert.deepEqual(page.hydrations.at(-1), ['backend.shell', 'product.combo-modal', 'sale.order-modal'])
+    // Asking again reuses the same load.
+    const navigation = page.global.__ketNavigation as { loadIdleIslands(): Promise<void> }
+    const before = page.imports.length
+    await navigation.loadIdleIslands()
+    assert.equal(page.imports.length, before)
+  })
+})

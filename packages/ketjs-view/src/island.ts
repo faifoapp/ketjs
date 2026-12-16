@@ -64,6 +64,14 @@ export type IslandDefinition<Props extends IslandProps = IslandProps> = {
   client?: string
   /** Named browser export; defaults to `default`. */
   export?: string
+  /**
+   * When the browser module loads. `eager` (the default) loads it before the page hydrates.
+   * `idle` loads it after the eager islands and behaviors are running and the page has painted,
+   * or at the reader's first interaction, whichever comes first: for a dialog the page places
+   * but nobody sees yet. An idle island mounts when its module arrives, so it reads its initial
+   * state (the address, say) then rather than waiting for an event it may have missed.
+   */
+  load?: 'eager' | 'idle'
 }
 /** Heterogeneous registry entry; prefer defineIsland<Props>() when authoring one. */
 export type AnyIslandDefinition = IslandDefinition
