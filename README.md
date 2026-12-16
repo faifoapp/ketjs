@@ -17,6 +17,7 @@ Server-rendered pages. Reactive islands. Durable workflows. A small dependency s
 [View packages](#a-small-core-optional-adapters)
 
 > [!NOTE]
+> **This is a release candidate for 1.1.0.** Install it with the `next` tag and rehearse upgrades in staging.
 > Stable 1.x releases follow Semantic Versioning; the [support policy](https://ketjs.dev/docs/support-policy/)
 > lists supported runtimes and databases. Install the same exact version of every `@faifoapp` framework
 > package. Upgrading from 0.9.0? Start with the [upgrade guide](https://ketjs.dev/docs/upgrading/#changes-in-1-0).
@@ -143,7 +144,7 @@ See the [support policy](https://ketjs.dev/docs/support-policy/) for version and
 
 ```bash
 # Run from: /path/to/projects
-npx -y @faifoapp/ketjs@latest new my_app --dir ./my-app
+npx -y @faifoapp/ketjs@next new my_app --dir ./my-app
 cd my-app
 npm install
 npm run dev
@@ -151,10 +152,10 @@ npm run dev
 
 Your application starts at `http://127.0.0.1:3000` with SQLite. Application identifiers start with
 a lowercase letter and use lowercase letters, digits, and underscores; directory names may use
-hyphens. Keep `@latest` to avoid reusing an older locally installed CLI, or choose an exact version
+hyphens. Keep `@next` to avoid reusing an older locally installed CLI, or choose an exact version
 for a reproducible scaffold.
 
-Already have a project? Install the framework with `npm install @faifoapp/ketjs`.
+Already have a project? Install the framework with `npm install @faifoapp/ketjs@next`.
 Add `@faifoapp/ketjs-postgres` when you need the PostgreSQL adapter. For MySQL 8.4, see the [MySQL adapter guide](packages/ketjs-mysql/README.md) for setup and the supported migration workflow.
 
 ### Authenticated API starter
@@ -163,7 +164,7 @@ For an application with sign-in already wired, add `--auth=session`:
 
 ```bash
 # Run from: /path/to/projects
-npx @faifoapp/ketjs@latest new notes --auth=session
+npx @faifoapp/ketjs@next new notes --auth=session
 cd notes
 npm install
 npm run user:add
@@ -180,7 +181,7 @@ the [authentication starter guide](https://ketjs.dev/docs/auth-starter/) for the
 
 ```bash
 # Run from: /path/to/projects
-npm create @faifoapp/view@latest my-site
+npm create @faifoapp/view@next my-site
 cd my-site
 npm install
 npm run dev

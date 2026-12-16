@@ -312,7 +312,7 @@ Install the separate adapter and its optional driver:
 
 ```bash
 # Run from: /path/to/example-app
-npm install @faifoapp/ketjs-postgres postgres
+npm install @faifoapp/ketjs-postgres@{{VERSION}} postgres
 ```
 
 Wire it at the application boundary:

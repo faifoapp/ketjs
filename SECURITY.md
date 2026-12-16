@@ -8,7 +8,7 @@ runtime and platform compatibility.
 
 | Release line | Security support |
 | --- | --- |
-| Latest stable 1.x minor | Security fixes are released on this line. |
+| Latest stable 1.x minor, once released | Security fixes are released on this line. |
 | Earlier 1.x minors | Upgrade to the latest 1.x minor for security fixes. |
 | 0.x previews and prereleases | Reports are welcome. Fixes may ship in a subsequent release without a backport. |
 

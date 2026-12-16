@@ -17,7 +17,7 @@ Use [npm](https://www.npmjs.com/package/@faifoapp/ketjs) and the [{{VERSION}} Gi
 
 ## What {{VERSION}} changes
 
-This is the first stable ketjs release. It completes the 1.0 and 1.1 release candidates, so there is no separate stable 1.0.0. All six packages share this version, and npm installs it by default. Stable 1.x releases follow the [support policy](/docs/support-policy/).
+This release candidate collects everything planned for 1.1.0, the first stable ketjs release; there will be no separate stable 1.0.0. All six packages share this version, published under npm's `next` tag, and `latest` stays unchanged. Stable 1.x releases follow the [support policy](/docs/support-policy/).
 
 Upgrading from 0.9.0 needs application changes: work through [Changes in 1.0](/docs/upgrading/#changes-in-1-0) on a staging copy first. Applications that stay on SQLite or PostgreSQL need nothing beyond that checklist.
 

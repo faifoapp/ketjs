@@ -4,6 +4,7 @@ KetJS is a module-composable, SSR-first full-stack framework for Node.js. It pro
 migrations, typed functions, jobs, themes, fragment navigation, and persistent islands without a
 required application-server dependency.
 
+> **This is a release candidate for 1.1.0**, published under the `next` tag.
 > Stable 1.x releases follow Semantic Versioning. Install the same exact version of every framework package,
 > and review the [upgrade guide](https://ketjs.dev/docs/upgrading/) before upgrading a deployment.
 
@@ -30,7 +31,7 @@ Deployments without this setting keep legacy migration. See [Migrations and adap
 
 ```bash
 # Run from: /path/to/projects
-npx -y @faifoapp/ketjs@latest new notes
+npx -y @faifoapp/ketjs@next new notes
 cd notes
 npm install
 npm run dev
@@ -50,7 +51,7 @@ Use this mode on a trusted development network.
 Application names use lowercase letters, digits, and underscores and must start with a letter. Use
 `--dir ./my-app` when the filesystem directory should have a different name.
 
-Keep `@latest` when scaffolding inside another project so npm does not reuse an older locally
+Keep `@next` when scaffolding inside another project so npm does not reuse an older locally
 installed KetJS CLI. Use an exact tag such as `@0.1.3` for reproducible generation.
 
 ## Create an authenticated application
@@ -59,7 +60,7 @@ The current coordinated release includes the auth starter. Keep the CLI and runt
 
 ```bash
 # Run from: /path/to/projects
-npx @faifoapp/ketjs@latest new notes --auth=session
+npx @faifoapp/ketjs@next new notes --auth=session
 cd notes
 npm install
 npm run user:add
@@ -115,7 +116,7 @@ When updating a deployment with an existing datastore, follow the
 
 ```bash
 # Run from: notes
-npm install @faifoapp/ketjs
+npm install @faifoapp/ketjs@next
 ```
 
 ```ts

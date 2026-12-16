@@ -82,7 +82,7 @@ compatibility checks before upgrading an existing datastore.
 
 ## Changes in 1.0
 
-Use this checklist when upgrading from 0.9.0 to any 1.x release. The first stable 1.x release is 1.1.0.
+Use this checklist when upgrading from 0.9.0 to any 1.x release. The first stable 1.x release will be 1.1.0.
 
 | Area | What changes | What to do |
 | --- | --- | --- |

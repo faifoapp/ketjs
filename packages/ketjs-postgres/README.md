@@ -9,7 +9,7 @@ Install the adapter and its optional peer driver:
 
 ```bash
 # Run from: /path/to/app
-npm install @faifoapp/ketjs-postgres postgres
+npm install @faifoapp/ketjs-postgres@next postgres
 ```
 
 ```ts
