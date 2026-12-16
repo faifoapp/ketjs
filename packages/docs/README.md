@@ -2,7 +2,7 @@
 
 The private site for **https://ketjs.dev**, built with native ketjs-view TSX, Markdown content and
 `ket-view build`. Its deployment artifact is `dist/`; it requires no application server or database.
-Home, Docs, Spec, Learn, Examples and Blog use the public Faifo Design system from npm.
+Home, Docs, Learn and Examples use the public Faifo Design system from npm.
 
 ## Local development
 
@@ -80,7 +80,7 @@ documentation** by hand to rebuild.
 ## Content and rendering
 
 - `content/home.md` supplies homepage copy and feature data. Other Markdown collections supply
-  docs, the `/spec/` introduction, learning content, runnable examples and project posts. Docs use explicit frontmatter group/order
+  docs, learning content and runnable examples. Docs use explicit frontmatter group/order
   following ketjs responsibilities; the overview explains each group and links task-specific paths.
   Each file requires title and description frontmatter; filename determines its slug.
 - Form documentation has three entry points: [Form validation](content/docs/form-validation.md)
@@ -119,35 +119,15 @@ A stable scrollbar gutter prevents
 short/long-page shifts, and an external classic head script applies saved theme before first paint.
 Mobile search, theme and navigation use accessible icon controls.
 
-The main navigation contains Docs, Spec, Learn, Playground and Blog. Spec is a native standalone
-editorial route with installation, scaffold, static hosting and server-rendering examples; the
-content loader also includes it in search and the sitemap. The menu uses the same reserved label
-slots, active-route semantics and mobile navigation as the other sections. Search ranks exact and
-prefix title matches before prose matches, keeping Spec discoverable within the eight-result limit.
-Blog has its own editorial recipe:
-a 72rem canvas, an explicitly selected featured article, then the remaining articles by publication
-date (newest first). Native story rows own their editorial heading, summary and metadata; related
-articles use public DS ContentCard slots. Public Text, Badge, Breadcrumbs and LinkButton components
-retain their internals. No card internals or global type roles are overridden.
-
-Article reading uses a 42rem maximum measure and a named editorial 16px/28px prose role, plus a
-14rem sticky section navigation at widths >=1024px. Below that width, a native details/summary
-provides the same anchors. Metadata uses UTC-formatted publication dates and reading time calculated
-from complete plain text at 230 words/minute. Missing dates are omitted, missing category/author
-use Engineering/ketjs team, and an empty journal offers a Learn recovery link. Titles wrap fully.
-The content is public, read-only English SSG with eight articles; translated/RTL routes are not
-provided. Permission, mutation, disabled,
-filtered-empty, pagination, realtime and 10,000-item states do not apply. No loading spinner or
-client fetch is required; the reading links and TOC work without JavaScript. Existing offline
-documents remain readable, while opening an uncached page depends on normal browser networking;
-this change does not introduce an offline cache or service worker. Each article links to maintained
-Docs or Learn contracts and notes any compatibility limits.
+The main navigation contains Docs, Learn and Playground. The site has no blog; `public/_redirects`
+sends its former URLs to Docs. The OpenAPI reference guide is the docs
+page `content/docs/lantern.md`; the same file sends the former `/spec/` route to it, and its
+screenshots are in `public/lantern/`. Search ranks exact and prefix title matches before prose
+matches within the eight-result limit.
 The shared header moves its main navigation into the native menu at 768–900px so fixed logo/action
 slots keep their insets; controls switch to mobile icons below 768px as before.
 The logo reserves its inline width without a fixed flex basis, so reusing it in the footer's
-column does not create a square 176px link target. The named editorial prose role stays at
-16px/28px at every width; public Text components keep their DS type roles.
-The reading column explicitly fills its grid track; code blocks and diagrams scroll inside their
+column does not create a square 176px link target. Code blocks and diagrams scroll inside their
 own viewports rather than expanding the article on small screens.
 Small accent text and syntax accents use the darker DS accent-hover tone in light mode,
 retaining the current accent in dark mode, so text clears AA contrast on the editorial canvas.
@@ -157,7 +137,7 @@ Code comments use the secondary text tone for the same contrast requirement.
 
 This deployment is the ketjs documentation site. Check its content tests, types, native static build,
 local links/anchors, canonical URLs, singleton keys and JSON payloads. The build verifies its installed
-runtime/tool versions against the site's pins and checks Spec's desktop/mobile menu links and active state.
+runtime/tool versions against the site's pins and checks the desktop/mobile menu links and active state.
 No local framework producer build is needed when consuming the released npm packages. Browser review
 covers desktop/mobile, light/dark, island navigation, search and theme controls. These checks do not
 replace the repository's broad develop gate.

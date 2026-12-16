@@ -98,3 +98,41 @@ export async function fingerprintAssets(manifest: Manifest): Promise<Map<string,
   }
   return versions
 }
+
+/** A shared browser chunk written by the client build: `ket-chunk-<content hash>.mjs`. */
+export const CHUNK_FILE = /^ket-chunk-[A-Z0-9]{8,}\.mjs$/
+
+/**
+ * Where each shared chunk lives, by file name.
+ *
+ * The client build puts the code several entries share into chunks that import each
+ * other by the absolute URL `/_ket/chunk/<name>`, because entries of different modules
+ * must reach one copy. The chunk directory is any module's asset directory, so the
+ * server finds them by name. A miss looks again, at most once a second, so a build
+ * written while the server runs is found without a restart.
+ */
+export function chunkFiles(manifest: Manifest): (name: string) => Promise<string | null> {
+  let index: Map<string, string> | null = null
+  let scanned = 0
+  let scanning: Promise<Map<string, string>> | null = null
+  const scan = () =>
+    (scanning ??= (async () => {
+      const found = new Map<string, string>()
+      for (const dir of Object.values(manifest.assets))
+        for (const file of await walk(dir)) {
+          const name = file.split(/[\\/]/).pop() as string
+          if (CHUNK_FILE.test(name) && !found.has(name)) found.set(name, join(dir, file))
+        }
+      index = found
+      scanned = Date.now()
+      scanning = null
+      return found
+    })())
+  return async (name) => {
+    if (!CHUNK_FILE.test(name)) return null
+    const known = (index ?? (await scan())).get(name)
+    if (known) return known
+    if (Date.now() - scanned < 1_000) return null
+    return (await scan()).get(name) ?? null
+  }
+}

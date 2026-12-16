@@ -9,10 +9,8 @@ import { searchItems, type SearchItem } from './search.ts'
 type Props = { active: string }
 const links = [
   { label: 'Docs', href: '/docs/' },
-  { label: 'Spec', href: '/spec/' },
   { label: 'Learn', href: '/learn/' },
   { label: 'Playground', href: '/playground/' },
-  { label: 'Blog', href: '/blog/' },
 ]
 
 const controls: IslandFactory<Props> = (props) => ({

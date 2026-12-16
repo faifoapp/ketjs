@@ -9,7 +9,7 @@ order: 1
 
 Coordinated package version: **{{VERSION}}**.
 
-ketjs releases six packages together: View, View Tools, Create View, the core framework and the optional PostgreSQL and MySQL adapters. Keep the framework packages used by an application on the same version.
+ketjs releases seven packages together: View, View Tools, Create View, the core framework, the optional PostgreSQL and MySQL adapters and Lantern. Keep the framework packages used by an application on the same version.
 
 KetSuite, its design system, Flow and website clients are maintained and released from the KetSuite source. They are consumers of the framework rather than packages built in this repository.
 
@@ -17,9 +17,16 @@ Use [npm](https://www.npmjs.com/package/@faifoapp/ketjs) and the [{{VERSION}} Gi
 
 ## What {{VERSION}} changes
 
-This release candidate collects everything planned for 1.1.0, the first stable ketjs release; there will be no separate stable 1.0.0. All six packages share this version, published under npm's `next` tag, and `latest` stays unchanged. Stable 1.x releases follow the [support policy](/docs/support-policy/).
+This release candidate collects everything planned for 1.1.0, the first stable ketjs release; there will be no separate stable 1.0.0. All seven packages share this version, published under npm's `next` tag, and `latest` stays unchanged. Stable 1.x releases follow the [support policy](/docs/support-policy/).
 
-Upgrading from 0.9.0 needs application changes: work through [Changes in 1.0](/docs/upgrading/#changes-in-1-0) on a staging copy first. Then apply [Changes in 1.1.0-rc.4](/docs/upgrading/#changes-in-1-1-0-rc-4), which also covers applications that already run a release candidate.
+Upgrading from 0.9.0 needs application changes: work through [Changes in 1.0](/docs/upgrading/#changes-in-1-0) on a staging copy first. Then apply [Changes in 1.1.0-rc.4](/docs/upgrading/#changes-in-1-1-0-rc-4), which also covers applications that already run a release candidate. [Changes in 1.1.0-rc.5](/docs/upgrading/#changes-in-1-1-0-rc-5) covers the client build.
+
+### New since 1.1.0-rc.4
+
+- **Shared client chunks.** View Tools builds every browser entry of `ket.dev.json` (`islands` and the new `clients`) in one graph with code splitting. Code that entries share is written once to `ket-chunk-<hash>.mjs` and served immutable from `/_ket/chunk/`.
+- **Compressed assets.** `/_ket/asset`, `/_ket/view` and the chunks are sent with brotli or gzip, with an ETag for each encoding and `304` revalidation. Production builds write the `.br` and `.gz` copies.
+- **Idle dialog loading.** An island that declares `load: 'idle'` loads after paint or at the first interaction, so it no longer holds back the page's behaviors.
+- **Lantern.** `@faifoapp/lantern` now shares the framework version and matches the `@faifoapp/ketjs` installed beside it. It carries its own renderer, which fixes reference pages that showed placeholder text instead of content.
 
 ### Fixed since 1.1.0-rc.3
 
@@ -78,7 +85,7 @@ A full review of the framework before the stable release found the problems belo
 ### Also new since 0.9.0
 
 - **Service RPC (Experiment).** Deployments can opt in to authenticated unary HTTP/JSON calls for explicitly published operations. A separate Node adapter supports Connect and native gRPC with caller-authored Protobuf contracts and optional dependencies. Neither transport changes native routes, forms, HTTP function bindings or the browser function endpoint. The experimental APIs and wire formats are not stable. See [Service RPC](/docs/service-rpc/).
-- **Lantern, released separately.** The OpenAPI reference adds inline operation details and a try-it console, expandable schema trees, a language menu and light and dark themes. Schema rendering bounds recursive references and keeps response examples and translated constraint hints in the reference. The package has its own release workflow and continues to use published renderer and server contracts. See the [Lantern package guide](https://github.com/faifoapp/ketjs/tree/integration/packages/lantern#readme).
+- **Lantern.** The OpenAPI reference adds inline operation details and a try-it console, expandable schema trees, a language menu and light and dark themes. Schema rendering bounds recursive references and keeps response examples and translated constraint hints in the reference. Lantern was numbered separately up to 1.0.0-rc.6. It shares the framework version from 1.1.0-rc.5. See [Lantern](/docs/lantern/).
 - **Node.js security floor.** Use [Node.js 24.24.0](https://nodejs.org/en/blog/release/v24.24.0) or later on 24.x, or [26.15.0](https://nodejs.org/en/blog/release/v26.15.0) or later. Both scaffolds declare this floor, and the `ket new` container template uses Node.js 26.15.0.
 - **Committed SQL migrations.** Opt-in deployments can generate and review versioned SQL before applying it to SQLite or PostgreSQL. Verify an existing datastore before adopting a baseline, and apply pending artifacts before booting artifact-mode services. Legacy deployments keep their existing migration path. See [Committed SQL artifacts](/docs/migrations/#committed-sql-artifacts).
 - **Composition and public API.** Undeclared cross-module read and write effects fail composition. Declare required modules in `depends` and soft integrations in `optional`. Composition warnings now cover only token conflicts. Remove `registerFunctions`, `registerJobs` and `_resetIdempotency`, and use `ParsedType` in place of `TypeParse`. Check the public API documentation for exports marked experimental.
@@ -209,7 +216,7 @@ This patch keeps public APIs and application data schemas unchanged. Deploy matc
 - **HTTP function bindings.** Publish server functions as ordinary HTTP operations using `httpRoutes()`, with input mapping and explicit public output projections. Validation, permissions and idempotency remain in `ctx.call`. See [HTTP contracts and OpenAPI](/docs/openapi/).
 - **Declared result cardinality.** Function contracts describe one result, many results or no result, so the runtime and generated response schemas agree.
 - **OpenAPI export.** Export the composed deployment with `httpOpenApiDocument()` or `ket openapi`. See [CLI and configuration](/docs/cli-config/).
-- **Spec in new projects.** `ket new` scaffolds `npm run openapi` and `npm run api:docs`, using the separately released Spec 0.1.41. See [Spec](/spec/) for the static reference and try-it console.
+- **Spec in new projects.** `ket new` scaffolds `npm run openapi` and `npm run api:docs`, using the separately released Spec 0.1.41. Its successor is [Lantern](/docs/lantern/).
 
 The 0.3.0 history is recorded in its [GitHub release](https://github.com/faifoapp/ketjs/releases/tag/v0.3.0).
 

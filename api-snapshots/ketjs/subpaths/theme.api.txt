@@ -117,6 +117,7 @@ export type IslandDefinition<Props extends IslandProps = IslandProps> = {
     key?: readonly (keyof Props & string)[];
     client?: string;
     export?: string;
+    load?: 'eager' | 'idle';
 };
 
 ### packages/ketjs-view/dist/island.d.ts — IslandElement
@@ -831,6 +832,7 @@ export type ThemeRuntime = {
     clients: Record<string, {
         src: string;
         export: string;
+        load?: 'idle';
     }>;
     behaviors: Record<string, {
         src: string;
@@ -1326,6 +1328,7 @@ export type Manifest = {
         client?: {
             src: string;
             export: string;
+            load?: 'idle';
         };
     }>;
     behaviors: Record<string, {

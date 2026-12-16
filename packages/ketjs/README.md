@@ -44,8 +44,9 @@ Both starters include a `Dockerfile` and `.dockerignore`. Build one image for th
 roles using the [container deployment recipe](../docs/content/docs/deployment.md#containerize-a-scaffolded-application).
 
 `npm run dev` uses `ket dev --source` with incremental TypeScript checks. Add
-`ket.dev.json` to declare browser island source entries. KetJS rebuilds the entries affected
-by an edit and refreshes mounted islands for changes scoped to `browserOnly` paths.
+`ket.dev.json` to declare browser island and client source entries. KetJS builds them in one graph,
+with code they share in hashed chunks, and refreshes mounted islands for changes scoped to
+`browserOnly` paths. Assets, the view runtime and chunks are sent with brotli or gzip compression.
 Use this mode on a trusted development network.
 
 Application names use lowercase letters, digits, and underscores and must start with a letter. Use

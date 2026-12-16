@@ -16,7 +16,7 @@ export type ThemeRuntime = {
   renderRegion(name: string, scope: Scope): string
   templates: Record<string, Compiled>
   islands: IslandRegistry
-  clients: Record<string, { src: string; export: string }>
+  clients: Record<string, { src: string; export: string; load?: 'idle' }>
   behaviors: Record<string, { src: string; export: string; when?: string }>
   /**
    * The declared tokens of everything this theme actually renders with, as CSS.
@@ -48,7 +48,7 @@ export function createTheme(
   const clients = Object.fromEntries(
     Object.entries(manifest.islands)
       .filter(([, island]) => island.client !== undefined)
-      .map(([name, island]) => [name, island.client as { src: string; export: string }]),
+      .map(([name, island]) => [name, island.client as { src: string; export: string; load?: 'idle' }]),
   )
   const behaviors = Object.fromEntries(
     Object.entries(manifest.behaviors).map(([name, behavior]) => [

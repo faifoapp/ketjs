@@ -11,23 +11,22 @@ import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import { materializeVersion, readVersion } from './version.mjs'
+import { externallyPinned, materializeVersion, producers, readVersion } from './version.mjs'
 import { NODE_ENGINES } from './node-security.mjs'
-import { stagePackage, verifyPackedSize } from './release-files.mjs'
+import {
+  buildStandalonePackages,
+  checkLanternTarball,
+  stagePackage,
+  verifyBundledDependencies,
+  verifyPackedSize,
+} from './release-files.mjs'
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
 const node = process.execPath
 
-// Publish order: every package comes after the packages it depends on.
-const workspaces = [
-  { name: '@faifoapp/ketjs-view', dir: 'packages/ketjs-view' },
-  { name: '@faifoapp/ketjs-view-tools', dir: 'packages/ketjs-view-tools' },
-  { name: '@faifoapp/create-view', dir: 'packages/create-view' },
-  { name: '@faifoapp/ketjs', dir: 'packages/ketjs' },
-  { name: '@faifoapp/ketjs-postgres', dir: 'packages/ketjs-postgres' },
-  { name: '@faifoapp/ketjs-mysql', dir: 'packages/ketjs-mysql' },
-]
+// The version inventory is already in publish order.
+const workspaces = producers.map(({ name, directory, standalone }) => ({ name, dir: directory, standalone }))
 
 /** @param {string} message @returns {never} */
 const fail = (message) => {
@@ -83,6 +82,9 @@ const run = (executable, args, options = {}) => {
   return result.stdout ?? ''
 }
 
+/** @param {string} _id @param {string} executable @param {string[]} args @param {string} cwd */
+const runIn = (_id, executable, args, cwd) => run(executable, args, { cwd })
+
 /** @param {unknown} value @returns {string[]} */
 const exportedPaths = (value) => {
   if (typeof value === 'string') return [value]
@@ -113,7 +115,9 @@ const verifyMetadata = () => {
     if (manifest.repository?.directory !== workspace.dir)
       fail(`${workspace.name} has the wrong repository directory`)
     if (!manifest.files?.includes('dist')) fail(`${workspace.name} does not restrict files to dist`)
-    if (manifest.scripts?.prepack !== 'npm run build --prefix ../..')
+    if (
+      manifest.scripts?.prepack !== (workspace.standalone ? 'npm run build' : 'npm run build --prefix ../..')
+    )
       fail(`${workspace.name} does not build before packing`)
     if (!existsSync(join(directory, 'README.md'))) fail(`${workspace.name} has no package README`)
     // A package may append third-party notices, but must retain the full license.
@@ -134,7 +138,7 @@ const verifyMetadata = () => {
   )
   for (const [name, manifest] of byName) {
     for (const [dependency, wanted] of Object.entries(manifest.dependencies ?? {})) {
-      if (byName.has(dependency) && wanted !== version)
+      if (byName.has(dependency) && !externallyPinned[name]?.includes(dependency) && wanted !== version)
         fail(`${name} must depend on ${dependency}@${version}, not ${wanted}`)
     }
   }
@@ -148,7 +152,9 @@ const verifyMetadata = () => {
   const lock = readJson(join(ROOT, 'package-lock.json'))
   if (lock.version !== undefined && lock.version !== version) fail(`package-lock root is ${lock.version}`)
   for (const workspace of workspaces) {
-    const locked = lock.packages?.[workspace.dir]
+    const locked = workspace.standalone
+      ? readJson(join(ROOT, workspace.dir, 'package-lock.json')).packages?.['']
+      : lock.packages?.[workspace.dir]
     if (locked?.version !== version)
       fail(`package-lock has ${workspace.name}@${locked?.version ?? 'missing'}`)
   }
@@ -164,8 +170,8 @@ const pack = (destination, version) => {
     const staged = mkdtempSync(join(tmpdir(), 'ketjs-release-files-'))
     let stdout
     try {
-      stagePackage(join(ROOT, workspace.dir), staged)
-      stdout = run(npm, ['pack', '--json', '--ignore-scripts', '--pack-destination', destination, staged], {
+      const source = stagePackage(join(ROOT, workspace.dir), staged)
+      stdout = run(npm, ['pack', '--json', '--ignore-scripts', '--pack-destination', destination, source], {
         capture: true,
       })
     } finally {
@@ -173,13 +179,14 @@ const pack = (destination, version) => {
     }
     const start = stdout.indexOf('[')
     const result =
-      /** @type {{ name: string, version: string, size: number, unpackedSize: number, entryCount: number, filename: string, files: Array<{ path: string }> }} */ (
+      /** @type {{ name: string, version: string, size: number, unpackedSize: number, entryCount: number, filename: string, bundled?: string[], files: Array<{ path: string }> }} */ (
         JSON.parse(start >= 0 ? stdout.slice(start) : stdout)[0]
       )
     if (result.name !== workspace.name || result.version !== version)
       fail(`npm packed ${result.name}@${result.version} from ${workspace.name}`)
     try {
       verifyPackedSize(workspace.name, result.size)
+      verifyBundledDependencies(readJson(join(ROOT, workspace.dir, 'package.json')), result)
     } catch (error) {
       fail(/** @type {Error} */ (error).message)
     }
@@ -263,10 +270,11 @@ const smoke = async (tarballs, version, parent) => {
     [
       '--input-type=module',
       '--eval',
-      `await Promise.all([import('@faifoapp/ketjs-view'), import('@faifoapp/ketjs-view-tools'), import('@faifoapp/create-view'), import('@faifoapp/ketjs'), import('@faifoapp/ketjs/theme'), import('@faifoapp/ketjs/testing'), import('@faifoapp/ketjs-postgres'), import('@faifoapp/ketjs-mysql')])`,
+      `await Promise.all([import('@faifoapp/ketjs-view'), import('@faifoapp/ketjs-view-tools'), import('@faifoapp/create-view'), import('@faifoapp/ketjs'), import('@faifoapp/ketjs/theme'), import('@faifoapp/ketjs/testing'), import('@faifoapp/ketjs-postgres'), import('@faifoapp/ketjs-mysql'), import('@faifoapp/lantern'), import('@faifoapp/lantern/ketjs')])`,
     ],
     { cwd: consumer },
   )
+  checkLanternTarball(ROOT, tarball, runIn)
 
   const generated = join(parent, 'generated')
   run(node, [
@@ -439,6 +447,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       if (process.env.GITHUB_ACTIONS !== 'true') fail('publish is restricted to GitHub Actions')
       verifyReleaseTag(readVersion(), process.env.RELEASE_TAG)
     }
+    buildStandalonePackages(ROOT, runIn)
     const version = verifyMetadata()
     const temporary = mkdtempSync(join(tmpdir(), 'ketjs-release-'))
     const destination = command === 'pack' ? join(ROOT, '.release') : join(temporary, 'tarballs')

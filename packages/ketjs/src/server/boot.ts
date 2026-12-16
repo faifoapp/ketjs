@@ -11,7 +11,7 @@
 // a datastore that is not SQLite. Those arrive through `DeploymentSpec.serve` as data
 // rather than as a closure the framework has to trust.
 
-import { withoutVersion } from './assets.ts'
+import { chunkFiles, withoutVersion } from './assets.ts'
 import { translator } from '../kernel/i18n.ts'
 import { Diagnostics, KetError } from '../kernel/errors.ts'
 import { checkServiceRpc, serviceRpcLimits } from '../kernel/service-rpc.ts'
@@ -1211,6 +1211,13 @@ async function openDeployment(
       return join(dir, file)
     },
   }
+  /** Code shared by several browser entries, wherever the client build wrote it. */
+  const findChunk = chunkFiles(manifest)
+  const chunkMount = {
+    prefix: '/_ket/chunk/',
+    immutable: true,
+    resolve: (rest: string): Promise<string | null> => findChunk(rest),
+  }
 
   /**
    * Every function a request with no session may call — which is not "all of them".
@@ -1536,7 +1543,7 @@ async function openDeployment(
           ]),
         ),
       ),
-    assets: serve.assets ? [assetMount, serve.assets] : [assetMount],
+    assets: serve.assets ? [assetMount, chunkMount, serve.assets] : [assetMount, chunkMount],
     ...(spec.headless || !fallbackTheme
       ? {}
       : {

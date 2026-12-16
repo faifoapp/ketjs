@@ -319,6 +319,51 @@ and `update()` input on one TypeScript contract; a broad registry annotation era
 The browser client export must create the same view for the same props. ketjs publishes a tenant-aware
 island bootstrap and serves the module under `/_ket/asset/<module>/`.
 
+### When island modules load
+
+By default the bootstrap loads the module of every island on the page before it hydrates them. Set
+`load: 'idle'` on an island the page places but nobody sees at first, such as a dialog host:
+
+```ts
+// File: modules/product/islands.ts
+import { defineIsland } from '@faifoapp/ketjs-view'
+import { comboDialogHost } from './combo-dialog.tsx'
+
+export const islands = {
+  'product.combo-dialog': defineIsland()({
+    view: () => ({ view: comboDialogHost }),
+    client: 'combo-dialog.mjs',
+    export: 'comboDialog',
+    load: 'idle',
+  }),
+}
+```
+
+The page then runs in this order:
+
+1. The browser behaviors that match the page start to download, alongside the eager islands.
+2. Eager islands load and hydrate, then the behaviors mount.
+3. After the page has painted and the browser is idle, the idle islands load and hydrate. The
+   bootstrap then dispatches `ket:islands-idle` on the document.
+
+The reader's first `pointerdown`, `keydown` or `focusin` starts step 3 at once, and a navigation
+that places an idle island loads it immediately. Browser code can also call
+`globalThis.__ketNavigation.loadIdleIslands()`, which returns a promise that settles once the idle
+islands have hydrated. Events dispatched before an idle island mounts are not replayed. Read
+initial state, such as the record named in the address, when the island mounts.
+
+### How assets are sent
+
+Assets under `/_ket/asset/`, the view runtime under `/_ket/view/` and shared chunks under
+`/_ket/chunk/` are sent with brotli or gzip compression when the request's `Accept-Encoding`
+allows it, with `Vary: Accept-Encoding`. Each encoding has its own `ETag`, and a matching
+`If-None-Match` returns `304`. The server uses the `.br` or `.gz` file beside an asset when that file
+is at least as new as the asset. Otherwise it compresses the asset on the first request and keeps
+the result in a bounded in-memory cache. Images, `woff`/`woff2` fonts, video, PDF and files under
+1 KiB are sent unchanged. A URL that carries a content version (`/_ket/asset/<module>/v<hash>/…`)
+or names a shared chunk is cached with `public, max-age=31536000, immutable`; other asset URLs use
+`no-cache` and revalidate against the `ETag`.
+
 Low-level callers may render an island into a standard `div`:
 
 ```ts

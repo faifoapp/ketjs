@@ -258,6 +258,7 @@ export type IslandDefinition<Props extends IslandProps = IslandProps> = {
     key?: readonly (keyof Props & string)[];
     client?: string;
     export?: string;
+    load?: 'eager' | 'idle';
 };
 
 ## IslandElement (type)

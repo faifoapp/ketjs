@@ -16,7 +16,7 @@ application needs. KetSuite and its design system have their own release process
 
 ketjs `{{VERSION}}` requires Node.js 24.24.0 or later on 24.x, or 26.15.0 or later.
 Update development, CI and production images before upgrading. Work through
-[Changes in 1.1.0-rc.4](#changes-in-1-1-0-rc-4) and, when you come from 0.9.0, [Changes in 1.0](#changes-in-1-0).
+[Changes in 1.1.0-rc.5](#changes-in-1-1-0-rc-5), [Changes in 1.1.0-rc.4](#changes-in-1-1-0-rc-4) and, when you come from 0.9.0, [Changes in 1.0](#changes-in-1-0).
 See [Changes in 0.9.0](#changes-in-0-9-0) for the previous line.
 
 The 1.1 line adds the optional MySQL 8.4 adapter `@faifoapp/ketjs-mysql` without changing SQLite or
@@ -73,13 +73,26 @@ handler, and use primitive field selectors to isolate unchanged field views.
 The 0.3.0 line introduced typed HTTP function bindings, explicit result cardinality and OpenAPI export.
 When publishing an existing function through HTTP, declare its `returns` shape and the route's public
 projection. Review [HTTP contracts and OpenAPI](/docs/openapi/) before exposing an endpoint.
-[Spec](/spec/) can render the resulting contract without changing the API implementation.
+[Lantern](/docs/lantern/) can render the resulting contract without changing the API implementation.
 
 Server-rendered islands must be hydrated by the same ketjs-view version and JSX build that rendered
 them, so deploy the server and client bundles of a view upgrade together. Read the remaining
 compatibility checks before upgrading an existing datastore.
 
 <span id="current-release-changes"></span>
+
+## Changes in 1.1.0-rc.5
+
+Applications that build islands with `ket-view islands` need no source change: build again and deploy
+the new files.
+
+| Area | What changes | What to do |
+| --- | --- | --- |
+| [Client builds](/docs/cli-config/) | Code shared by browser entries moves to `ket-chunk-<hash>.mjs`, written beside the first output or in `chunks`. | Run `ket-view islands` again and ship the chunks with that module's assets. |
+| Own esbuild scripts | Entries built outside `ket-view` do not share the chunks. | Optional: list them under `clients` in `ket.dev.json` and run `ket-view clients`. |
+| Asset responses | `/_ket/asset`, `/_ket/view` and `/_ket/chunk` answer with brotli or gzip and `Vary: Accept-Encoding`. | Check that a proxy or CDN keeps `Vary` and does not compress the response twice. |
+| Dialog islands | `load: 'idle'` is new. Without it an island still loads eagerly. | Add it to islands that the first paint does not need. |
+| Lantern | `@faifoapp/lantern` shares the ketjs version. | Install the same version as `@faifoapp/ketjs` and delete the two `overrides` that Lantern 1.0.0-rc.6 needed. |
 
 ## Changes in 1.1.0-rc.4
 
@@ -139,7 +152,7 @@ Use this checklist when upgrading from 0.9.0 to any 1.x release. The first stabl
 | Area | What changes | What to do |
 | --- | --- | --- |
 | Development command | New projects use `ket dev --source` with project-local TypeScript and `tsx`. The artifact watcher remains available through `ket dev`. | Existing projects can opt into source development by updating their dev script. |
-| Browser islands | `ket.dev.json` declares entries and browser-only source paths. View Tools builds the affected entries and ketjs remounts changed browser-only islands. | Keep shared rendering sources outside `browserOnly`. Use `ket-view islands` to emit production bundles and deploy them with the server. |
+| Browser islands | `ket.dev.json` declares entries and browser-only source paths. View Tools builds all entries in one graph with shared chunks, and ketjs remounts changed browser-only islands. | Keep shared rendering sources outside `browserOnly`. Use `ket-view islands` to emit production bundles and chunks and deploy them with the server. Move other browser bundles into `clients` so they share chunks, and mark dialog islands `load: 'idle'`. |
 | Runtime startup | The HTTP and worker CLI commands reuse the selected workspace manifest. | Upgrade the server and worker packages together using normal deployment procedures. |
 
 See [Development islands](/ketjs/quick-start/#development-islands) for configuration and build commands.
