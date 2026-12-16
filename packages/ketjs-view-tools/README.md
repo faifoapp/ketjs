@@ -64,7 +64,8 @@ identity with `options.key`, a list of prop names; use `key: []` for a singleton
 island name. Omitting it retains the default full-props identity for compatibility.
 
 Styles listed in the config are bundled, including referenced font and image assets. Supported
-file loaders cover WOFF/WOFF2, TTF/OTF, SVG, PNG, JPEG and WebP. `public/` files are copied unchanged.
+file loaders cover WOFF/WOFF2, TTF/OTF, SVG, PNG, JPEG and WebP. `public/` files are copied unchanged
+and never added to a page: load `public/assets/print.css` or a script through the page's `head`.
 Escaped code samples that mention an island host do not require an island registry entry; live
 hosts do.
 
