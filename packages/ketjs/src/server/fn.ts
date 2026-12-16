@@ -397,14 +397,15 @@ async function runFn(
       if (existing?.digest && existing.digest !== idemDigest) {
         throw new KetError({
           code: 'E_IDEMPOTENCY_CONFLICT',
-          message: `idempotency key "${o.idempotencyKey}" was already used with a different request`,
+          // The key stays out of both messages: they are logged, and it is the client's.
+          message: 'the idempotency key was already used with a different request',
           hint: 'reuse a key only when retrying the exact same command',
         })
       }
       if (existing?.state === 'done') return replay(existing.result)
       throw new KetError({
         code: 'E_IDEMPOTENCY_IN_FLIGHT',
-        message: `"${fnKey}" is already running with idempotency key "${o.idempotencyKey}"`,
+        message: `"${fnKey}" is already running with this idempotency key`,
         hint: 'retry shortly; the first call has not finished yet',
       })
     }
