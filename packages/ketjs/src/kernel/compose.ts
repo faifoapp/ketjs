@@ -68,6 +68,18 @@ function normalizeField(declared: string | import('../types.ts').FieldDef): Norm
 
 const qualify = (mod: string, name: string) => `${mod}.${name}`
 
+// A file URL escapes a space or an accent; the directory on disk does not.
+const filePath = (pathname: string): string => decodeURIComponent(pathname)
+
+// What a worker's storage and transport grants are spelled like. Everything else
+// an effect may say names a model or a job and is checked against the manifest.
+const CAPABILITY_EFFECTS: ReadonlySet<string> = new Set([
+  'storage:read',
+  'storage:write',
+  'storage:remove',
+  'transport:send',
+])
+
 // A field name is a property key everywhere a row travels. `__proto__` assigned to
 // a plain object changes its prototype instead of adding a field, so the field
 // silently vanished; the other two shadow what every object already has.
@@ -132,6 +144,38 @@ export function compose(
         module: m.name,
         message: `module "${m.name}" declares optional ${JSON.stringify(name)}`,
         hint: 'name another module whose models or jobs this one uses when it is present',
+      })
+    }
+  }
+
+  /**
+   * The input or output a function declares. A type nobody can parse would leave
+   * the runtime nothing to check the value against, so it never composes.
+   */
+  const checkSignature = (
+    m: KetModule,
+    key: string,
+    side: 'input' | 'output',
+    fields: Record<string, string> | undefined,
+  ): void => {
+    for (const [name, spec] of Object.entries(fields ?? {})) {
+      const parsed = parseType(spec)
+      const at = `${key} ${side} ${name}`
+      if (!parsed.ok) {
+        diag.add({ code: 'E_BAD_TYPE', module: m.name, message: `${at}: ${parsed.reason}` })
+        continue
+      }
+      if (parsed.base !== 'ref' || !parsed.target || manifest.models[parsed.target]) continue
+      const owner = parsed.target.slice(0, parsed.target.indexOf('.'))
+      // An optional module this deployment does not include: nothing to refer to.
+      if (!present.has(owner) && optionalOf(m).includes(owner)) continue
+      diag.add({
+        code: 'E_BAD_TYPE',
+        module: m.name,
+        message: `${at}: "${spec}" references unknown model "${parsed.target}"`,
+        hint: present.has(owner)
+          ? `"${owner}" has no model "${parsed.target}"`
+          : `this deployment does not include "${owner}"; list it in optional when the integration is soft`,
       })
     }
   }
@@ -293,7 +337,8 @@ export function compose(
   // `order` is dependency order, so a module that extends another contributes its
   // stylesheet after it and can override it. That ordering is the point.
   for (const m of order) {
-    if (m.assets) manifest.assets[m.name] = typeof m.assets === 'string' ? m.assets : m.assets.pathname
+    if (m.assets)
+      manifest.assets[m.name] = typeof m.assets === 'string' ? m.assets : filePath(m.assets.pathname)
     for (const [index, entry] of m.styles.entries()) {
       const layered = typeof entry === 'object' && !(entry instanceof URL)
       const declared = layered ? entry.href : entry
@@ -329,7 +374,7 @@ export function compose(
           })
           continue
         }
-        manifest.assets[owner] = declared.pathname.slice(0, slash)
+        manifest.assets[owner] = filePath(declared.pathname.slice(0, slash))
         manifest.styles.push({ by: m.name, href: `/_ket/asset/${owner}/${file}`, ...layer })
         continue
       }
@@ -976,9 +1021,13 @@ export function compose(
           hint: 'drop the output fields, or say how many rows it returns',
         })
       }
-      for (const effect of def.effects ?? [])
-        if (effect.startsWith('read:') || effect.startsWith('write:'))
-          checkModelEffect(m, 'function', qualify(m.name, fname), effect)
+      checkSignature(m, qualify(m.name, fname), 'input', def.input)
+      checkSignature(m, qualify(m.name, fname), 'output', def.output)
+      for (const effect of def.effects ?? []) {
+        // Enqueue targets are checked once every job has been collected, below.
+        if (effect.startsWith('enqueue') || CAPABILITY_EFFECTS.has(effect)) continue
+        checkModelEffect(m, 'function', qualify(m.name, fname), effect)
+      }
       manifest.functions[qualify(m.name, fname)] = {
         by: m.name,
         input: def.input ?? {},
@@ -1128,14 +1177,7 @@ export function compose(
       for (const effect of def.effects ?? []) {
         // Enqueue targets are validated after every job has been collected, so a
         // producer may refer to a job contributed later in dependency order.
-        if (effect.startsWith('enqueue')) continue
-        if (
-          effect === 'storage:read' ||
-          effect === 'storage:write' ||
-          effect === 'storage:remove' ||
-          effect === 'transport:send'
-        )
-          continue
+        if (effect.startsWith('enqueue') || CAPABILITY_EFFECTS.has(effect)) continue
         checkModelEffect(m, 'job', key, effect)
       }
       manifest.jobs[key] = {

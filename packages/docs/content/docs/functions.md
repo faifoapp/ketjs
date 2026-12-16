@@ -72,6 +72,11 @@ The composed key is `sales.createOrder`. A function name starts with a letter an
 `input` and `output` use the same type vocabulary as model fields. Unknown input keys, missing
 required inputs, and incompatible values fail before the handler runs. Optional keys end in `?`.
 
+Composition refuses a signature it cannot check: an unknown type such as `integer`, or a
+`ref:module.Model` whose model does not exist, is `E_BAD_TYPE`, and every offender is listed in one
+error. A reference into a module listed in `optional` is allowed while the deployment does not include
+that module.
+
 Over HTTP, a signature failure returns status `422`, code `E_INVALID_INPUT`, and the shared
 `issues`/`fieldErrors` validation shape. Use a [form schema](/ketjs/form-validation/) for presentation
 constraints such as length, ranges, choices, and cross-field rules; function signatures remain the transport
@@ -93,7 +98,8 @@ permission inventory marks its response shape as unprojected.
 Once declared, `returns` is enforced when the handler finishes: a mismatch fails with `E_OUTPUT_NOT_SHAPED` before
 any field is projected. `none` cannot be combined with `output` fields, and an unknown value fails composition
 with `E_FUNCTION_RETURNS`. Changing a declared `returns` is a breaking change (`RETURNS_CHANGED`) in the manifest
-diff. Undeclared, nothing is checked, so existing functions keep their behaviour.
+diff, and the types `ket types` generates have the declared shape. Undeclared, nothing is checked, so existing
+functions keep their behaviour.
 [HTTP function bindings](/ketjs/openapi/#function-bindings) require it.
 
 Signatures validate the transport contract. Use changesets for domain validation and mass-assignment
@@ -127,6 +133,7 @@ transitively, or of a module it lists in `optional`. Composition checks this for
 | A model or job of a reachable module | Allowed |
 | A model or job of an `optional` module the deployment does not include | Allowed; there is nothing to reach |
 | A model or job that does not exist in a module the deployment includes | Error: `E_FN_EFFECT` or `E_JOB_EFFECT` |
+| Anything outside the vocabulary above, such as `raed:sale.Order` | Error: `E_FN_EFFECT` or `E_JOB_EFFECT` |
 | A module that is neither reachable nor `optional` | Composition fails with `E_FN_EFFECT_NOT_DEPENDED` or `E_JOB_EFFECT_NOT_DEPENDED` when the effect targets a model or job in an unrelated installed module. A function's `read:` or `write:` to an unlisted, absent module also fails with `E_FN_EFFECT_NOT_DEPENDED`. |
 
 Use `optional` for a soft integration — a CRM screen that also shows sales orders when the sales module

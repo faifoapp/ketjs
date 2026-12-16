@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { compose, defineModule, diffManifests, httpRoutes, json } from '@faifoapp/ketjs'
+import { compose, defineModule, diffManifests, generateDts, httpRoutes, json } from '@faifoapp/ketjs'
 import type { HttpEndpoint, HttpRouteGroup, JsonSchema, KetModule, RouteEntry } from '@faifoapp/ketjs'
 
 /**
@@ -488,4 +488,32 @@ test('returns: recorded only when declared, validated, and a change is breaking'
     [],
     'declaring returns for the first time breaks nobody',
   )
+})
+
+test('returns: generated types have the shape the handler is held to', () => {
+  const output = { id: 'id' }
+  const common = { input: {}, effects: [], handler: rows }
+  const generated = generateDts(
+    build(
+      defineModule({
+        name: 'shaped',
+        functions: {
+          one: { ...common, output, returns: 'one' },
+          optional: { ...common, output, returns: 'optional' },
+          many: { ...common, output, returns: 'many' },
+          none: { ...common, returns: 'none' },
+          manyOpen: { ...common, returns: 'many' },
+          undeclared: { ...common, output },
+        },
+      }),
+    ),
+  )
+  const typed = (name: string) =>
+    new RegExp(`"shaped\\.${name}": .* output: (.*); effects:`).exec(generated)?.[1]
+  assert.equal(typed('one'), '{ id: string }')
+  assert.equal(typed('optional'), '{ id: string } | null')
+  assert.equal(typed('many'), '{ id: string }[]')
+  assert.equal(typed('none'), 'null')
+  assert.equal(typed('manyOpen'), 'unknown[]')
+  assert.equal(typed('undeclared'), '{ id: string }')
 })

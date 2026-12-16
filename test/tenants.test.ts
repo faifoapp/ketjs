@@ -53,10 +53,13 @@ const extra = defineModule({
   name: 'extra',
   depends: ['core'],
   routes: {
-    '/extra':
-      (_ctx: ServeContext): Route =>
-      async () =>
-        json({ from: 'extra' }),
+    '/extra': {
+      anonymous: true,
+      handler:
+        (_ctx: ServeContext): Route =>
+        async () =>
+          json({ from: 'extra' }),
+    },
   },
 })
 

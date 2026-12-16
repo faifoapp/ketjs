@@ -23,11 +23,18 @@ values, unknown options and extra project names are refused before files are cre
 Commands look for emitted workspace files in this order:
 
 1. `dist/ket.workspace.js`;
-2. `ket.workspace.js`;
-3. `workspace.js`.
+2. `.build/ket.workspace.js`;
+3. `ket.workspace.js`;
+4. `workspace.js`;
+5. `examples/workspace.js`.
 
 Override discovery with `--workspace FILE`. Use `--deployment NAME` in multi-app workspaces and repeat
 `--module-path DIR` to add module roots. `KET_MODULE_PATH` accepts the platform path separator.
+
+Every command refuses an option it does not read, such as `--dryrun`, an option missing its value, and a
+value given to a switch (`--dry-run=true`). It reports every problem and exits 1 before loading the
+workspace, so a misspelt option never changes a database or a file. Write `--name=VALUE` when a value
+itself begins with `--`. `--help` or `-h` on any command prints the help text and does nothing else.
 
 Production commands execute emitted JavaScript. Compile `ket.workspace.ts`, modules, routes, jobs, and tests
 before invoking them.
@@ -38,6 +45,7 @@ before invoking them.
 | --- | --- |
 | `ket check [--strict]` | Resolve and compose every app. `--strict` also fails on token conflict warnings. |
 | `ket manifest --deployment NAME` | Print one composed manifest. |
+| `ket openapi [--deployment NAME] [--profile NAME] [--options FILE] [--out FILE]` | Print or write the deployment's OpenAPI 3.1 document. See [Generating OpenAPI](/docs/openapi/#generating-openapi). |
 | `ket workspace` | Show deployments, datastores, shared modules, and deployment-only modules. |
 | `ket modules` | Show resolved modules and their source paths. |
 | `ket types --deployment NAME` | Generate `.ket/types.NAME.d.ts` from the manifest. |
@@ -191,7 +199,7 @@ an OpenAPI generator (`npm run openapi`), TypeScript build, and development watc
 | `HOST` | `127.0.0.1` | HTTP bind address. The default listens on loopback only. Set `HOST=0.0.0.0` to listen on all IPv4 interfaces. |
 | `PORT` | `3000` | HTTP port. `0` selects an ephemeral port. |
 | `DATABASE_URL` | unset | Non-SQLite connection value interpreted by the deployment's `openStore`. |
-| `KET_SQLITE` | `.ket/deployment.db` | SQLite file when no external datastore is configured. |
+| `KET_SQLITE` | `.ket/NAME.db` for deployment `NAME` | SQLite file when no external datastore is configured. |
 | `KET_MIGRATE` | enabled | Set to `0` to disable legacy migration on boot. Artifact mode always checks readiness. |
 
 ketjs ships `sqliteStore`. An app using `DATABASE_URL` must provide `serve.openStore`, typically with
@@ -202,7 +210,7 @@ ketjs ships `sqliteStore`. An app using `DATABASE_URL` must provide `serve.openS
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `KET_LOCALE` | `en` | Default locale. |
-| `KET_FALLBACK_LOCALE` | default locale | Translation fallback locale. |
+| `KET_FALLBACK_LOCALE` | `serve.defaults.defaultLocale`, otherwise `en` | Translation fallback locale. Setting `KET_LOCALE` does not change it. |
 | `KET_TIMEZONE` | `UTC` | IANA timezone used when an application or viewer has no timezone. |
 | `KET_COMPANY` | `default` | Company for requests when no authentication is configured, in a deployment with `companies: true`; ignored otherwise. Development headers may override it only when `KET_DEV=1`. |
 | `KET_DEV` | unset | `1` marks local development. It enables the development header identity for a deployment without authentication, allows a generated session secret, drops `Secure` from the session cookie and keeps `hint` in error bodies. It also enables HTTP agent and manifest endpoints and detailed health responses. `ket dev`, `--watch`, the scaffold dev script and the test harness set it. Keep it unset in production. |
