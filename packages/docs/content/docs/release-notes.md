@@ -19,7 +19,53 @@ Use [npm](https://www.npmjs.com/package/@faifoapp/ketjs) and the [{{VERSION}} Gi
 
 This release candidate collects everything planned for 1.1.0, the first stable ketjs release; there will be no separate stable 1.0.0. All six packages share this version, published under npm's `next` tag, and `latest` stays unchanged. Stable 1.x releases follow the [support policy](/docs/support-policy/).
 
-Upgrading from 0.9.0 needs application changes: work through [Changes in 1.0](/docs/upgrading/#changes-in-1-0) on a staging copy first. Applications that stay on SQLite or PostgreSQL need nothing beyond that checklist.
+Upgrading from 0.9.0 needs application changes: work through [Changes in 1.0](/docs/upgrading/#changes-in-1-0) on a staging copy first. Then apply [Changes in 1.1.0-rc.4](/docs/upgrading/#changes-in-1-1-0-rc-4), which also covers applications that already run a release candidate.
+
+### Fixed since 1.1.0-rc.3
+
+A full review of the framework before the stable release found the problems below. Some fixes refuse input that earlier releases accepted or change a result an application may depend on, so work through [Changes in 1.1.0-rc.4](/docs/upgrading/#changes-in-1-1-0-rc-4) first.
+
+**Data and workers**
+
+- A PostgreSQL transaction stays on one session and reports what really happened. Before, losing the connection halfway could store only the later writes and still report success. See [transactions](/docs/data/#transactions) for the error codes and what each means for a retry.
+- A job keeps running when one heartbeat fails, and stops only when its lease expires. Rescue leaves a job alone when its worker has renewed the lease.
+- One failing tenant no longer stops a worker from serving the others. A schedule tick and its job commit together, so a failed enqueue is tried again. A second stop signal no longer cuts a worker's drain short.
+- SQLite waits up to five seconds for another connection's lock instead of failing at once.
+- `ctx.db.group()` returns the same types on SQLite and PostgreSQL, and datetime values in queries and list filters follow the same rules as writes.
+- PostgreSQL stores a JSON array that starts with a boolean, and sequences use a 64-bit counter.
+- MySQL accepts a model change that needs no DDL, and `ket migrate baseline` accepts a database whose queue came from an early release.
+
+**HTTP and streams**
+
+- A malformed request, such as `GET //x`, can no longer stop the server. It always gets a JSON `400`.
+- A rate limit on `/auth/login` also covers `/auth/%6Cogin`. Deployment callbacks see one spelling of the path. See [Rate limiting](/docs/http/#rate-limiting).
+- A stream client that reconnects gets exactly the chunks after the last event it received, also through `Last-Event-ID`. A failed background write reaches the code that ends the stream instead of leaving a gap. See [Resumable streams](/docs/integrations/#resumable-streams).
+- A session cookie lasts for the absolute session lifetime, and the server still enforces the idle limit.
+- Service RPC verifies credentials before it reserves a slot or reads the body. An S3 request that makes no progress for 60 seconds fails. A call that lost its idempotency claim cannot change the newer one.
+- `ket serve` fails at boot when its port is taken.
+
+**Composition and CLI**
+
+- Composition refuses function types it cannot parse, references to models that do not exist, and unknown effects. Before, a misspelt type was accepted and never checked.
+- A module route that omits `anonymous` answers `401` when the deployment configures no authentication. It was public before. See [Anonymous routes](/docs/http/#anonymous-routes).
+- `ket` commands refuse options they do not know before doing anything, and every command accepts `--help`.
+- `ket diff` also reports changed or newly required job and function inputs, changed outputs, removed routes, and routes that became anonymous. `ket types` types each output by its declared `returns`.
+- A server that fails to boot closes what it opened. `ket dev` works from a path that contains a space, and `ket permissions --role` reads the deployment's own database.
+
+**Views and forms**
+
+- `value`, `checked` and `selected` bindings update a control the user has already changed. See [Form controls](/docs/rendering/#form-controls).
+- An island nested inside a preserved island stays in place during fragment navigation.
+- `attachForm` shows held values in radios, checkbox groups and multi-selects, and `createForm().errors()` is reactive.
+- A view that throws while it shows the result no longer turns a committed write into a failed one or sends it again. [Mirror](/docs/view-mirror/) reloads an entry when overlapping writes left it uncertain.
+- Character references such as `&copy;` render the same on the server and in the browser. A template that never closes a tag or a comment fails with its source instead of hanging.
+
+**Themes, reports and static sites**
+
+- KTL checks the whole value of a URL attribute, so a `javascript:` address split over conditions, loops or several outputs is caught. Filter chains run from left to right. See [Output and expressions](/docs/themes/#output-and-expressions).
+- A region inside a loop sees the loop's variables, and a page keeps the sections of a module that is switched off.
+- PDF reports repeat a heading only for the table that continues, print Vietnamese text typed with separate accents, and show grayscale and CMYK JPEGs in their own colors.
+- A static page loads only the built script and stylesheet, whatever else is in `public/assets/`.
 
 ### MySQL 8.4
 

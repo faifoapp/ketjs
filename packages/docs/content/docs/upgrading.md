@@ -15,8 +15,9 @@ The current coordinated release is `{{VERSION}}`. Use the same exact version for
 application needs. KetSuite and its design system have their own release process.
 
 ketjs `{{VERSION}}` requires Node.js 24.24.0 or later on 24.x, or 26.15.0 or later.
-Update development, CI and production images before upgrading. See [Changes in 1.0](#changes-in-1-0)
-for the affected contracts, or [Changes in 0.9.0](#changes-in-0-9-0) for the previous line.
+Update development, CI and production images before upgrading. Work through
+[Changes in 1.1.0-rc.4](#changes-in-1-1-0-rc-4) and, when you come from 0.9.0, [Changes in 1.0](#changes-in-1-0).
+See [Changes in 0.9.0](#changes-in-0-9-0) for the previous line.
 
 The 1.1 line adds the optional MySQL 8.4 adapter `@faifoapp/ketjs-mysql` without changing SQLite or
 PostgreSQL deployments. Adopting MySQL is an explicit datastore choice: follow
@@ -79,6 +80,36 @@ them, so deploy the server and client bundles of a view upgrade together. Read t
 compatibility checks before upgrading an existing datastore.
 
 <span id="current-release-changes"></span>
+
+## Changes in 1.1.0-rc.4
+
+These changes apply to every application that upgrades from an earlier version, including 0.9.0 and
+the 1.0 and 1.1 release candidates. Run `ket check` first: it reports the composition errors.
+
+| Area | What changes | What to do |
+| --- | --- | --- |
+| [PostgreSQL transactions](/docs/data/#transactions) | A transaction whose session ended, or that PostgreSQL rolled back because the body hid a failed statement, now rejects. It could report success before. | Let a failed statement end the transaction, or use a savepoint. Retry `E_COMMIT_UNKNOWN` only when the write is idempotent. |
+| [Sequences on PostgreSQL](/docs/data/#document-numbers) | The first use after the upgrade changes `ket_sequence.next` from `integer` to `bigint`. | Run the upgrade with the database role that owns `ket_sequence`, or change the column beforehand. |
+| Datetime [queries](/docs/data/#execute-reads-and-deletes) and [list filters](/docs/data/#declarative-list-search) | Datetime values in predicates use the deployment timezone when they have no offset, and an invalid one fails with `E_INVALID_DATETIME`. In a list filter a date alone means the whole local day: `lte` includes it and `gt` starts after it. An invalid filter value fails with `E_LIST_FILTER`. | Check saved filters and reports that compare a datetime field with a date. Pass `{ timezone }` if you call `toSQL()` yourself. |
+| [`ctx.db.group()`](/docs/data/#group-and-aggregate) | PostgreSQL returns integers and averages as numbers. SQLite returns booleans as `true` and `false` and JSON keys parsed. | Remove code that converted these values. |
+| [Delete queries](/docs/data/#execute-reads-and-deletes) | `ctx.db.all()`, `one()` and `count()` refuse a delete with `E_NOT_A_READ`. An ordered, limited or offset delete fails with `E_DELETE_LIMIT` on SQLite and PostgreSQL. | Use `ctx.db.del()`. Read the ids first, then delete by id. |
+| [SQLite transactions](/docs/data/#transactions) | A transaction takes the write lock when it starts, even if it only reads. | Keep long reads outside `ctx.tx`. |
+| [Jobs](/docs/jobs/) | Decimal inputs accept exact text or a finite number, and refuse text with an exponent such as `'1e5'`. `retryNow` fails with `E_JOB_UNIQUE_KEY_HELD` while another live job holds the same key. | Send decimals in plain notation. Let the newer job finish or cancel it before you retry the old one. |
+| [Module routes](/docs/http/#anonymous-routes) | Without `serve.sessions` or `serve.resolveIdentity`, a module route that omits `anonymous` answers `401`. It was public before. `serve.routes`, pages, assets and health probes are unaffected. | Add `anonymous: true` to each module route that is meant to be public. |
+| [Function signatures](/docs/functions/#signatures) and [effects](/docs/functions/#declared-effects) | An unknown type such as `integer`, or a reference to a missing model, fails with `E_BAD_TYPE`. An unknown effect, such as a bare `write`, fails with `E_FN_EFFECT` or `E_JOB_EFFECT`. | Correct the names. A bare `write` never granted anything; name the model, as in `write:sale.Order`. |
+| [CLI options](/docs/cli-config/) | A command refuses an unknown option, an option without its value, and a value given to a switch, such as `--dry-run=true`. | Correct the scripts that call `ket`. |
+| [`ket diff`](/docs/cli-config/#compare-manifests) and `ket types` | `ket diff` reports more breaking changes. Generated outputs are `T[]` for `many`, `T \| null` for `optional` and `null` for `none`. | Expect new findings in CI. Generate the types again and correct the callers the compiler reports. |
+| [Streams](/docs/integrations/#resumable-streams) | The id of the first event of a batch is `3.0`, not `3`. An invalid cursor gets `400 E_STREAM_CURSOR`. A reader that stops reading is dropped after `streamTimeoutMs`. `flush()` and `end()` throw an earlier background write error. | Keep event ids as text. Await `end()` and treat its rejection as a failed stream. |
+| [Rate limiting](/docs/http/#rate-limiting) | A policy whose `limit` or `windowMs` is `NaN` answers `500`. It limited nothing before. | Check the variables these values come from. |
+| [S3 storage](/docs/integrations/#s3-compatible-storage) | A request without progress for 60 seconds fails. | Pass `timeoutMs` to `s3Storage()` if your storage needs longer. |
+| [Service RPC](/docs/service-rpc/#operate-the-receiver) | `maxInFlight` no longer limits concurrent `authenticate` calls. | Limit expensive credential checks in the hook itself. |
+| [View templates](/docs/rendering/#character-references) | An unknown character reference fails with `E_TEMPLATE_ENTITY`, and a tag, comment or quoted value that never ends fails with `E_TEMPLATE_SYNTAX`. | Write the character itself. Close the markup the error shows. |
+| [Form controls](/docs/rendering/#form-controls) | A changed `value`, `checked` or `selected` binding replaces what the user entered. | Bind the state that follows the input, or leave the attribute static for a default. |
+| [KTL templates](/docs/themes/#output-and-expressions) | Unclosed blocks, malformed filter chains and filter names such as `constructor` are refused. More addresses may start with `unsafe:`. Regions count toward the limit of 16 nested templates. | Render every theme once in staging and correct what it reports. |
+| [Theme tokens](/docs/themes/#tokens-and-css-layers) | A value with an unbalanced bracket or a comment is refused, and a stored one is not rendered. | Correct stored values before deploying. |
+| `loadTemplates` | A directory without a trailing slash reads that directory. It read the parent before. | Remove a workaround that named a subdirectory only for this. |
+| [Static sites](/docs/view-static-sites/#configure-delivery) | Stylesheets in `public/assets/` are not linked automatically. | Add them to the page's `head.links`. |
+| [PDF images](/docs/reports/) | A JPEG that is not grayscale, RGB or CMYK is refused. | Convert the image. |
 
 ## Changes in 1.0
 
