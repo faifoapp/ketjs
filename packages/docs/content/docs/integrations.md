@@ -82,6 +82,11 @@ bucket URLs.
 The implementation signs requests with SigV4 and supports put, head, streamed get, list, delete, and
 presigned get. No cloud SDK is required.
 
+A request that makes no progress for 60 seconds fails instead of waiting forever. The limit covers
+waiting for S3 to accept each part of an upload and to send its response headers. It does not count the
+time your own upload source takes or limit the total duration. Pass `timeoutMs` to `s3Storage()` to
+change it.
+
 Override `serve.openStorage` to supply another implementation.
 
 ## Optional private and public buckets
