@@ -221,3 +221,20 @@ test('auth sessions: persisted and gateway contexts reject branches outside thei
     await app.close()
   }
 })
+
+test('auth sessions: the cookie lasts the absolute lifetime while the server enforces the idle limit', async () => {
+  const day = 24 * 60 * 60_000
+  let at = Date.parse('2026-01-01T00:00:00Z')
+  const sessions = await createSessions({ secret: 'local-test-only', now: () => at })
+  const { cookie } = await sessions.start({ userId: 'u1', companies: ['c1'] })
+  assert.match(cookie, new RegExp(`; Max-Age=${(30 * day) / 1000}$`))
+  for (let used = 0; used < 8; used++) {
+    at += day
+    assert.equal((await sessions.of(request(cookie)))?.userId, 'u1', `day ${used + 1}`)
+  }
+  at += 7 * day + 1
+  assert.equal(await sessions.of(request(cookie)), null, 'an idle session ends on the server')
+
+  const short = await createSessions({ secret: 'local-test-only', idleTtlMs: 60_000, absoluteTtlMs: 120_000 })
+  assert.match((await short.start({ userId: 'u1', companies: ['c1'] })).cookie, /; Max-Age=120$/)
+})
