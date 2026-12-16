@@ -200,11 +200,12 @@ Pass the reader's timezone to `compileListFilter(spec, state, { timezone })`. A 
 with a time is the instant a write of it would store: text with an offset, or local wall time in that
 timezone. A date alone is that whole local day, so `lt`, `equals` and `gt` split the rows between
 them, `lte` includes the day and `between` runs from the start of the first day up to the start of the
-second. A value that is neither fails with `E_LIST_FILTER`.
+second. A value that is neither fails with `E_LIST_FILTER`; `parseListState()` drops such a filter from a
+URL first, so an empty or misspelt date does not fail the page.
 
 Custom filters support nested `and`/`or` groups. Default limits are four levels, 25 rules, three group
-levels, and ten open group paths. Unknown URL presets, groups, and sorts are dropped with warnings;
-server compilation independently rejects invalid fields or operators with `E_LIST_FILTER`.
+levels, and ten open group paths. Unknown URL presets, groups, and sorts and invalid filters are dropped
+with warnings; server compilation independently rejects an invalid filter with `E_LIST_FILTER`.
 
 Preset filters in the same declared group combine with `OR`; different preset groups, search text,
 and custom filter trees combine with `AND`. Case-insensitive contains searches escape SQL wildcard

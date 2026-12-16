@@ -195,6 +195,46 @@ test('list search: stale URL fields are dropped while invalid custom filters are
   )
 })
 
+test('list search: a URL filter whose value cannot be read is dropped with a warning', () => {
+  const dated = defineListSearch({
+    key: 'dated',
+    filterable: [
+      { key: 'createdAt', label: 'Created', col: I.createdAt!, type: 'datetime' },
+      { key: 'amount', label: 'Amount', col: I.amount!, type: 'number' },
+    ],
+  })
+  const parse = (field: string, operator: FilterOperator, value?: unknown) => {
+    const rule: FilterNode = { kind: 'rule', field, operator, ...(value === undefined ? {} : { value }) }
+    const { state: parsed, warnings } = parseListState(
+      dated,
+      new URL(
+        encodeListState({ ...state([rule]), presets: [], groupBy: [], sort: [] }, 'http://x/items'),
+        'http://x',
+      ),
+    )
+    if (parsed.filters.length) compileListFilter(dated, parsed, { timezone: 'Asia/Ho_Chi_Minh' })
+    return { kept: parsed.filters.length, warnings }
+  }
+  for (const [field, operator, value] of [
+    ['createdAt', 'gte', ''],
+    ['createdAt', 'equals', 'soon'],
+    ['createdAt', 'equals', '2026-02-30'],
+    ['createdAt', 'lte', null],
+    ['createdAt', 'between', ['2026-03-08', '']],
+    ['createdAt', 'between', '2026-03-08'],
+    ['amount', 'between', [1]],
+  ] as const)
+    assert.deepEqual(parse(field, operator, value), { kept: 0, warnings: ['invalid filter'] }, operator)
+  for (const [field, operator, value] of [
+    ['createdAt', 'gte', '2026-03-08'],
+    ['createdAt', 'equals', '2026-03-08T09:30'],
+    ['createdAt', 'between', ['2026-03-08', '2026-03-09T00:00:00Z']],
+    ['createdAt', 'isSet', undefined],
+    ['amount', 'between', [1, 2]],
+  ] as const)
+    assert.deepEqual(parse(field, operator, value), { kept: 1, warnings: [] }, operator)
+})
+
 test('list search: nesting and rule limits are enforced server-side', () => {
   let node: FilterNode = { kind: 'rule', field: 'active', operator: 'isTrue' }
   for (let i = 0; i < 4; i++) node = { kind: 'group', op: 'and', children: [node] }

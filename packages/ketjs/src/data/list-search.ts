@@ -259,6 +259,26 @@ const countTree = (node: FilterNode, depth = 1): { depth: number; rules: number 
   )
 }
 
+const needsValue = new Set<FilterOperator>([
+  'equals',
+  'notEquals',
+  'gt',
+  'gte',
+  'lt',
+  'lte',
+  'between',
+  'anyOf',
+])
+
+/** Whether a rule holds a value its operator can compile, in whatever timezone. */
+const hasReadableValue = (field: Pick<FilterFieldSpec, 'type'>, rule: FilterRule): boolean => {
+  if (rule.operator === 'between' && !(Array.isArray(rule.value) && rule.value.length === 2)) return false
+  if (field.type !== 'datetime' || !needsValue.has(rule.operator)) return true
+  const values =
+    Array.isArray(rule.value) && ['between', 'anyOf'].includes(rule.operator) ? rule.value : [rule.value]
+  return values.every((value) => parseDateTime(value, 'UTC') !== null)
+}
+
 export function validateListState(spec: ListSearchShape, state: ListState): void {
   const limits = { ...DEFAULT_LIMITS, ...spec.limits }
   const fields = new Map((spec.filterable ?? []).map((field) => [field.key, field]))
@@ -284,6 +304,11 @@ export function validateListState(spec: ListSearchShape, state: ListState): void
         if (values.some((value) => !field.choices!.includes(String(value))))
           throw new KetError({ code: 'E_LIST_FILTER', message: `invalid value for ${part.field}` })
       }
+      if (!hasReadableValue(field, part))
+        throw new KetError({
+          code: 'E_LIST_FILTER',
+          message: `invalid value for ${part.field}.${part.operator}`,
+        })
     }
     visit(node)
   }
