@@ -2,13 +2,13 @@
 // calls it, and an agent tool descriptor — all read off the same manifest entry.
 
 import { isVersioned } from './assets.ts'
+import { createStaticFiles } from './static-files.ts'
 import { devIslandAssets, devIslandClient, serveDevIslandAsset } from './dev-islands.ts'
 import { createServer } from 'node:http'
 import { createHash, randomUUID } from 'node:crypto'
 import { pipeline } from 'node:stream/promises'
 import { isMarkupType, isNavigationRequest, navigablePage } from './respond.ts'
 import type { RouteResult } from './respond.ts'
-import { readFile } from 'node:fs/promises'
 import { join, normalize, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -261,6 +261,8 @@ export type AssetMount = {
   prefix: string
   dir?: string
   resolve?: (rest: string, url: URL, req: IncomingMessage) => Promise<string | null>
+  /** Every file under this prefix is named by its content, so a browser keeps it without asking again. */
+  immutable?: boolean
 }
 
 /**
@@ -398,7 +400,9 @@ const loadFactory = async (name) => {
   loading.set(name, pending)
   try { return await pending } finally { loading.delete(name) }
 }
-const loadPlaced = async (root, requireKnown = false) => {
+// An idle island (a dialog the page places but nobody sees yet) waits for loadIdleIslands.
+const isIdle = (name) => definitions[name]?.load === 'idle'
+const loadPlaced = async (root, requireKnown = false, deferIdle = false) => {
   // A client view may add the island host itself as the root, and querySelectorAll
   // never matches the element it is called on: without this the island's module
   // was not loaded, the manager skipped the unknown island, and the host stayed
@@ -410,17 +414,27 @@ const loadPlaced = async (root, requireKnown = false) => {
     const unknown = Array.from(names).find((name) => !knownIslands.has(name))
     if (unknown) throw new Error('navigation fragment contains unknown island "' + unknown + '"')
   }
+  const now = Array.from(names).filter((name) => !deferIdle || !isIdle(name))
   ${
     devIslands
-      ? `for (const result of await Promise.allSettled(Array.from(names, loadFactory))) {
+      ? `for (const result of await Promise.allSettled(now.map(loadFactory))) {
     if (result.status === 'rejected') console.error('Could not load a developer island', result.reason)
   }`
-      : 'await Promise.all(Array.from(names, loadFactory))'
+      : 'await Promise.all(now.map(loadFactory))'
   }
 }
 
 ${devIslands ? devIslandClient + '\nawait refreshDevIslands().catch(console.error)\n' : ''}
-await loadPlaced(document)
+// Behaviors that match this page start downloading beside the islands. They used to be
+// requested only after every placed island had loaded, so a shell waited behind dialogs.
+for (const [name, definition] of Object.entries(behaviorDefinitions)) {
+  let matches = definition.when === undefined
+  try {
+    matches ||= Boolean(document.querySelector(definition.when))
+  } catch {}
+  if (matches) import(definition.src).catch(() => {})
+}
+await loadPlaced(document, false, true)
 const islands = createIslandManager(domHost(), registry, { strict: false })
 islands.hydrate(document)
 ${devIslands ? 'setTimeout(watchDevIslands, 250)' : ''}
@@ -722,7 +736,33 @@ navigation = {
   reload: (target = location.href) => hardNavigate(target),
 }
 await syncBehaviors()
-globalThis.__ketNavigation = { ...navigation, applyFragments, islands }
+
+// Idle islands load once the page above has painted and the browser is idle, or at the
+// reader's first interaction. A navigation that places one loads it at once (loadPlaced).
+let idleIslands
+const loadIdleIslands = () =>
+  (idleIslands ??= (async () => {
+    const names = Array.from(
+      new Set(Array.from(document.querySelectorAll(ISLAND_SELECTOR), (element) => element.getAttribute('data-island'))),
+    ).filter((name) => name && isIdle(name))
+    for (const result of await Promise.allSettled(names.map(loadFactory)))
+      if (result.status === 'rejected') console.error('Could not load an idle island', result.reason)
+    islands.hydrate(document)
+    event('ket:islands-idle', { names })
+  })())
+for (const type of ['pointerdown', 'keydown', 'focusin'])
+  window.addEventListener(type, loadIdleIslands, { capture: true, once: true, passive: true })
+const painted = new Promise((resolve) => {
+  requestAnimationFrame(() => setTimeout(resolve, 0))
+  // A tab opened in the background paints nothing until it is shown.
+  setTimeout(resolve, 1000)
+})
+painted
+  .then(() => new Promise((resolve) =>
+    typeof requestIdleCallback === 'function' ? requestIdleCallback(resolve, { timeout: 2000 }) : setTimeout(resolve, 50),
+  ))
+  .then(loadIdleIslands)
+globalThis.__ketNavigation = { ...navigation, applyFragments, islands, loadIdleIslands }
 `
 
 const send = async (
@@ -1004,6 +1044,7 @@ export async function createHttpServer(
   const noDatabaseStreams = o.streamStore || o.adapter ? null : createStreams(memoryStreamStore())
   const streamsFor = (adapter: Adapter | null): Promise<Streams> =>
     declaredStreams ?? (adapter ? streamsOf(adapter) : (noDatabaseStreams as Promise<Streams>))
+  const staticFiles = createStaticFiles()
   const configuredMounts: AssetMount[] = o.assets ? (Array.isArray(o.assets) ? o.assets : [o.assets]) : []
   // Browser-safe ketjs-view output is framework infrastructure, like /_ket/fn:
   // callers should not need to find and mount a transitive package themselves.
@@ -1140,19 +1181,18 @@ export async function createHttpServer(
         // loads as a page asset, so it is the list of things that get served.
         const type = assetType(rel)
         if (type === undefined) break
-        try {
-          const body = await readFile(file)
-          // A URL that names its own content can never go stale, so it is kept
-          // rather than revalidated. Anything else keeps the old answer: safe,
-          // and re-fetched every time, which is what versioning is for.
-          res.writeHead(200, {
+        // A URL that names its own content can never go stale, so it is kept
+        // rather than revalidated. Anything else keeps the old answer: safe,
+        // and revalidated every time against its ETag, which is what versioning is for.
+        const sent = await staticFiles
+          .send(req, res, file, {
             'content-type': contentType(type),
-            'cache-control': isVersioned(rel) ? 'public, max-age=31536000, immutable' : 'no-cache',
+            'cache-control':
+              isVersioned(rel) || mount.immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
           })
-          return res.end(body)
-        } catch {
-          break
-        }
+          .catch(() => false)
+        if (sent) return
+        break
       }
       if (mounts.some((m) => url.pathname.startsWith(m.prefix))) {
         res.writeHead(404, { 'content-type': 'text/plain' })

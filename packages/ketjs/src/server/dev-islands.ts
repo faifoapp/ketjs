@@ -21,7 +21,8 @@ export async function serveDevIslandAsset(
     return true
   }
   const manifest = file === 'manifest.json'
-  if (!manifest && !/^[a-f0-9]{64}\.mjs$/u.test(file)) {
+  // An entry is named by the digest of its bytes, a shared chunk by esbuild's content hash.
+  if (!manifest && !/^(?:[a-f0-9]{64}|ket-chunk-[A-Z0-9]{8,})\.mjs$/u.test(file)) {
     res.writeHead(404).end()
     return true
   }

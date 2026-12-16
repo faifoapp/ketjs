@@ -139,7 +139,7 @@ Use this checklist when upgrading from 0.9.0 to any 1.x release. The first stabl
 | Area | What changes | What to do |
 | --- | --- | --- |
 | Development command | New projects use `ket dev --source` with project-local TypeScript and `tsx`. The artifact watcher remains available through `ket dev`. | Existing projects can opt into source development by updating their dev script. |
-| Browser islands | `ket.dev.json` declares entries and browser-only source paths. View Tools builds the affected entries and ketjs remounts changed browser-only islands. | Keep shared rendering sources outside `browserOnly`. Use `ket-view islands` to emit production bundles and deploy them with the server. |
+| Browser islands | `ket.dev.json` declares entries and browser-only source paths. View Tools builds all entries in one graph with shared chunks, and ketjs remounts changed browser-only islands. | Keep shared rendering sources outside `browserOnly`. Use `ket-view islands` to emit production bundles and chunks and deploy them with the server. Move other browser bundles into `clients` so they share chunks, and mark dialog islands `load: 'idle'`. |
 | Runtime startup | The HTTP and worker CLI commands reuse the selected workspace manifest. | Upgrade the server and worker packages together using normal deployment procedures. |
 
 See [Development islands](/ketjs/quick-start/#development-islands) for configuration and build commands.

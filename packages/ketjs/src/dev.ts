@@ -10,9 +10,16 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 type Compiler = {
   build(changed: ReadonlySet<string>, resolutionChanged?: boolean): Promise<ReadonlyMap<string, Uint8Array>>
+  /** Shared chunks of the last build, imported by the entries from the developer island URL. */
+  chunks?(): ReadonlyMap<string, Uint8Array>
   close(): Promise<void>
 }
-type BrowserConfig = { islands: Record<string, unknown>; browserOnly?: string[] }
+type BrowserConfig = {
+  islands?: Record<string, unknown>
+  clients?: Record<string, unknown>
+  browserOnly?: string[]
+}
+const DEV_ISLAND_URL = '/_ket/dev/islands/'
 
 const ignored = new Set(['.git', '.ket', '.build', 'dist', 'node_modules'])
 const isIgnored = (name: string) => {
@@ -174,14 +181,25 @@ export async function serveSourceDev(cli: URL, command: string, args: string[]):
           })
           const tools = (await import(
             pathToFileURL(require.resolve('@faifoapp/ketjs-view-tools/island-build')).href
-          )) as { createIslandCompiler(root: string, config: BrowserConfig): Promise<Compiler> }
-          candidate = await tools.createIslandCompiler(root, config)
+          )) as {
+            createIslandCompiler(
+              root: string,
+              config: BrowserConfig,
+              options: { chunkUrl: string },
+            ): Promise<Compiler>
+          }
+          candidate = await tools.createIslandCompiler(root, config, { chunkUrl: DEV_ISLAND_URL })
         }
       }
 
       const resolutionChanged = structural || [...dirty].some((path) => /(?:\.json|\.lock)$/u.test(path))
       const built = await candidate?.build(dirty, resolutionChanged)
       const next: Record<string, string> = Object.assign(Object.create(null), reloadConfig ? {} : revisions)
+      // Chunks first: an entry published below imports them by name.
+      for (const [name, bytes] of candidate?.chunks?.() ?? []) {
+        const file = join(browserDir, name)
+        if (!existsSync(file)) await writeFile(file, bytes)
+      }
       for (const [name, bytes] of built ?? []) {
         const hash = createHash('sha256').update(bytes).digest('hex')
         const file = join(browserDir, `${hash}.mjs`)
