@@ -139,11 +139,12 @@ silently — the same care applies as to renaming a permission.
 | `job_discarded` | error | A job exhausted its attempts |
 | `job_cancelled` | warn | A job's lease was lost or it was cancelled |
 | `job_ignored_abort` | error | A handler kept working after it was aborted |
+| `job_heartbeat_failed` | warn | A running job's lease could not be renewed; it is tried again until `leaseUntil` |
 | `rate_limited` | warn | A caller exceeded a declared ceiling and was refused |
 | `rate_pruned` | info | Stale rate counters were removed from a tenant |
 | `schedule_fired` | info | A due schedule enqueued its job, with the tick and how many were skipped |
-| `schedule_error` | error | A tenant's schedule sweep failed; other tenants continue |
-| `worker_tick_error` | error | A worker poll pass threw |
+| `schedule_error` | error | A scheduled job could not be enqueued, or a tenant's sweep failed; the others continue and the tick is tried again |
+| `worker_tick_error` | error | A worker poll pass threw; with tenants, one record per failing tenant while the others continue |
 | `queue_notifier_unavailable` | warn | LISTEN/NOTIFY could not be subscribed; polling remains the guarantee |
 | `log_dropped` | warn | Records were discarded, with how many and why |
 | `log_driver_failed` | error | A sink threw; its records are being lost |

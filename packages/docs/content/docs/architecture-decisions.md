@@ -2264,9 +2264,9 @@ the whole feature is small; the only genuinely new problem is mutual exclusion.
 holds only while a job is live and is released the moment one completes, so a tick that finished an
 hour ago would be enqueued again. Instead one row per job per tenant holds the last tick anybody
 claimed, moved forward with a compare-and-set. Every replica sweeps, one update changes a row, the
-rest get nothing, and there is no election to get wrong. **The claim happens before the enqueue**, so a
-crash between them loses a tick rather than running it twice — the right way round for anything that
-touches money.
+rest get nothing, and there is no election to get wrong. **The claim and the enqueue commit in one
+transaction**, so a failure between them neither loses the tick nor runs it twice. Until 1.1.0-rc.4 the
+claim committed first, and a failed enqueue lost the tick.
 
 **Missed ticks are skipped and counted, never replayed.** Three days of downtime produce one run. A
 job that needs to know what it missed can read its own ledger, which is more truthful than three
