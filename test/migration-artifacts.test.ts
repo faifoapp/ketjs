@@ -28,7 +28,7 @@ const packageName = (directory: string) => {
   return (JSON.parse(readFileSync(manifest, 'utf8')) as { name: string }).name
 }
 const core: typeof import('../packages/ketjs/src/index.ts') = await import(packageName('ketjs'))
-const { composeWorkspace, defineModule, migrateOne, schemaFromManifest, sqliteAdapter } = core
+const { composeWorkspace, createQueue, defineModule, migrateOne, schemaFromManifest, sqliteAdapter } = core
 const postgresPackage = packageName('ketjs-postgres')
 const { postgresAdapter }: typeof import('../packages/ketjs-postgres/src/index.ts') = await import(
   postgresPackage
@@ -882,6 +882,43 @@ test(
     }
   },
 )
+
+// The v1 queue table of each database, as KetJS created it.
+const queueV1 = (id: string, instant: string) => `CREATE TABLE ket_job (
+  id ${id}, queue TEXT NOT NULL, payload TEXT, state TEXT NOT NULL DEFAULT 'ready',
+  attempts INTEGER NOT NULL DEFAULT 0, created_at ${instant} NOT NULL)`
+
+async function baselineAfterQueueUpgrade(adapter: Adapter, dialect: MigrationDialect, v1: string) {
+  const loc = scratch(dialect)
+  try {
+    const first = generateMigrationArtifact(loc, dbKey, targetOf())!.artifact.metadata.id
+    const chain = readMigrationArtifacts(loc, dbKey)
+    await migrateOne(adapter, composeWorkspace([specOf()]).deployments.catalog!, { deployment: 'catalog' })
+    await adapter.exec(v1)
+    await createQueue(adapter)
+    assert.ok((await adapter.introspect()).ket_job_legacy, 'the upgrade keeps the v1 rows')
+    assert.equal((await baselineMigrationArtifacts(adapter, chain, first))[0]?.outcome, 'adopted')
+    assert.deepEqual((await migrationArtifactStatus(adapter, chain)).pending, [])
+  } finally {
+    loc.close()
+  }
+}
+
+test('SQLite baseline accepts the table a v1 queue upgrade leaves behind', async () => {
+  const adapter = sqliteAdapter()
+  await adapter.open()
+  try {
+    await baselineAfterQueueUpgrade(adapter, 'sqlite', queueV1('INTEGER PRIMARY KEY AUTOINCREMENT', 'TEXT'))
+  } finally {
+    await adapter.close()
+  }
+})
+
+test('live PostgreSQL baseline accepts what a v1 queue upgrade leaves behind', live, async () => {
+  await withPostgresDatabase((db) =>
+    baselineAfterQueueUpgrade(db, 'postgres', queueV1('BIGSERIAL PRIMARY KEY', 'TIMESTAMPTZ')),
+  )
+})
 
 test('live PostgreSQL baseline and readiness refuse generated columns in model fields', live, async () => {
   const loc = scratch('postgres')
