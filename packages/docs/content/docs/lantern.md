@@ -9,7 +9,7 @@ Lantern renders an OpenAPI 3.0 or 3.1 document as an API reference that people c
 
 <img src="/lantern/overview.webp" alt="Lantern showing a Bookshop API: the header with an OpenAPI URL field, language menu, theme button and Sign in, then the Authentication panel and the operations grouped under Books." width="1920" height="1400" loading="lazy">
 
-Lantern has its own version and is not part of the ketjs {{VERSION}} release. It is currently a release candidate on npm's `next` channel as `@faifoapp/lantern`. It replaces Spec (`@ketvietlab/ketspec`), which earlier versions of these docs described.
+Lantern is published as `@faifoapp/lantern` and shares the ketjs version from the first release after 1.1.0-rc.4. Until that release, npm's `next` channel has Lantern 1.0.0-rc.6, which was numbered separately. It replaces Spec (`@ketvietlab/ketspec`), which earlier versions of these docs described.
 
 ## Build a static reference
 
@@ -40,19 +40,20 @@ Lantern translates its own interface. Titles and descriptions from your document
 npm uninstall @ketvietlab/ketspec
 npm pkg delete 'overrides.@ketvietlab/ketspec'
 npm pkg set 'overrides.@faifoapp/lantern.@faifoapp/ketjs=$@faifoapp/ketjs'
+npm pkg set 'overrides.@faifoapp/lantern.@faifoapp/ketjs-view=$@faifoapp/ketjs-view'
 npm install --save-exact @faifoapp/lantern@next
 npm run api:docs
 ```
 
 The `api:docs` script needs no change because Lantern also provides the `ketspec` command. Do not install both packages in one project.
 
-:::note[Why the override is needed]
-Lantern 1.0.0-rc.6 declares `@faifoapp/ketjs` `^1.0.0-rc.4` as an optional peer. npm does not match that range to a 1.1.0 release candidate, so installing without the override stops with `ERESOLVE`.
+:::note[Why the overrides are needed]
+They are for Lantern 1.0.0-rc.6 only. It asks for `@faifoapp/ketjs` `^1.0.0-rc.4`, which npm does not match to a 1.1.0 release candidate, so the install stops with `ERESOLVE`. Without the second override, npm installs several copies of `ketjs-view` and parts of the page render as placeholder text instead of content. Later versions match the ketjs version and carry their own renderer. Delete both overrides when you move to one, and install the same version as `@faifoapp/ketjs`.
 :::
 
 ## Serve it from a ketjs application
 
-`lanternRoutes()` adds the reference page and its six assets to a module. Install Lantern with the override above, then declare the module:
+`lanternRoutes()` adds the reference page and its six assets to a module. Install Lantern with the overrides above, then declare the module:
 
 ```ts
 // File: modules/reference.ts

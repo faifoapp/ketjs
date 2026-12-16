@@ -14,7 +14,13 @@ import {
   readVersion,
 } from './version.mjs'
 import { auditDocuments } from './version-documents.mjs'
-import { stagePackage, verifyPackedSize } from './release-files.mjs'
+import {
+  buildStandalonePackages,
+  checkLanternTarball,
+  stagePackage,
+  verifyBundledDependencies,
+  verifyPackedSize,
+} from './release-files.mjs'
 
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
 /** @param {string | Uint8Array} bytes */
@@ -93,13 +99,13 @@ function runner(logDirectory, checks, root = ROOT, temporary = '') {
 function packCandidates(root, temporary, run) {
   materializeVersion({ root, check: true, producersOnly: true })
   run('producer-build', npm, ['run', 'build', '--silent'], root)
+  buildStandalonePackages(root, run)
   /** @type {Record<string, import('./version-types.d.ts').Tarball>} */
   const tarballs = {}
   /** @type {Record<string, import('./version-types.d.ts').Manifest>} */
   const manifests = {}
   for (const { directory, name } of producers) {
-    const staged = join(temporary, 'packages', basename(name))
-    stagePackage(join(root, directory), staged)
+    const staged = stagePackage(join(root, directory), join(temporary, 'packages', basename(name)))
     const output = run(
       `pack-${name.split('/').at(-1)}`,
       npm,
@@ -113,6 +119,7 @@ function packCandidates(root, temporary, run) {
       throw new Error(`Invalid candidate ${name}`)
     // Enforce the publish-time size budget on the same tarball the consumers install.
     verifyPackedSize(name, packed.size)
+    verifyBundledDependencies(readJson(join(root, directory, 'package.json')), packed)
     tarballs[name] = {
       path,
       integrity: actual,
@@ -228,6 +235,7 @@ export async function verifyConsumers({
           throw new Error(`${id}: wrong installed ${name}`)
       }
     }
+    checkLanternTarball(root, (name) => tarballs[name].path, run)
     const documents = auditDocuments(root)
     const auditLog = JSON.stringify(documents)
     writeFileSync(join(root, '.artifacts/version-audit/logs/docs-audit.log'), auditLog)

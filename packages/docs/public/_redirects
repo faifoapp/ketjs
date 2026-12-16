@@ -1,2 +1,4 @@
 /spec /docs/lantern/ 301
 /spec/ /docs/lantern/ 301
+/blog /docs/ 301
+/blog/* /docs/ 301

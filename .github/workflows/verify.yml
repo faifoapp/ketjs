@@ -56,6 +56,12 @@ jobs:
         run: npm run audit:terminology
       - name: build with shared artifact cache
         uses: ./.github/actions/build
+      - name: Lantern builds, passes its tests and installs from its tarball
+        working-directory: packages/lantern
+        run: |
+          npm ci --ignore-scripts
+          npm test
+          npm run test:pack
       - name: dependencies stay where they are declared
         run: node .build/tools/zero-dep-audit.js
       - name: public API declarations match their snapshots

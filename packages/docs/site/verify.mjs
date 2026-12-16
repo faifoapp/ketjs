@@ -83,6 +83,11 @@ for (const file of files) {
 assert.ok(existsSync('dist/sitemap.xml') && existsSync('dist/robots.txt'))
 for (const line of readFileSync('dist/_redirects', 'utf8').trim().split('\n')) {
   const [source, target] = line.split(' ')
+  // A trailing splat covers the whole former section, so its directory must be gone.
+  assert.ok(
+    !source.endsWith('/*') || !existsSync(join('dist', source.slice(0, -2))),
+    `${source}: pages hide it`,
+  )
   assert.ok(!existsSync(join('dist', source, 'index.html')), `${source}: a page hides this redirect`)
   assert.ok(existsSync(join('dist', target, 'index.html')), `${source}: missing redirect target ${target}`)
 }

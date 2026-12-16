@@ -20,7 +20,6 @@ const fixture = join(root, 'test/fixtures/reference.openapi.json')
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const packageName = '@faifoapp/lantern'
 const ketjs = '@faifoapp/ketjs'
-const ketjsVersion = manifest.devDependencies[ketjs]
 const sourceLock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'))
 for (const entry of [sourceLock, sourceLock.packages['']]) {
   assert.equal(entry.name, packageName)
@@ -29,9 +28,9 @@ for (const entry of [sourceLock, sourceLock.packages['']]) {
 const npmCli = process.env.npm_execpath
 assert.ok(npmCli, 'run this check with npm run test:pack')
 const npm = (args, cwd) => execFileSync(process.execPath, [npmCli, ...args], { cwd, encoding: 'utf8' })
-const [candidate, ...extra] = process.argv.slice(2)
-assert.equal(extra.length, 0, 'usage: npm run test:pack -- [tarball]')
-const tarball = candidate && resolve(candidate)
+const usage = 'usage: npm run test:pack -- [lantern.tgz [ketjs-view.tgz ketjs.tgz]]'
+const [tarball, ...framework] = process.argv.slice(2).map((path) => resolve(path))
+assert.ok(framework.length === 0 || framework.length === 2, usage)
 const scratch = mkdtempSync(join(tmpdir(), 'lantern-install-'))
 const project = join(scratch, 'static')
 const serverProject = join(scratch, 'server')
@@ -50,7 +49,10 @@ try {
   assert.equal(packed.filename, `faifoapp-lantern-${manifest.version}.tgz`)
   assert.ok(
     packed.files.every(
-      ({ path }) => path.startsWith('dist/') || ['LICENSE', 'README.md', 'package.json'].includes(path),
+      ({ path }) =>
+        path.startsWith('dist/') ||
+        manifest.bundleDependencies.some((name) => path.startsWith(`node_modules/${name}/`)) ||
+        ['LICENSE', 'README.md', 'package.json'].includes(path),
     ),
   )
 
@@ -130,10 +132,29 @@ for (const value of [renderSpecPage, readSpec, schemaRows]) assert.equal(typeof 
     )
   }
 
-  const serverLock = install(serverProject, 'lantern-ketjs-smoke', [exactTarball, `${ketjs}@${ketjsVersion}`])
+  // The peer is the framework at this same version, which npm may not serve yet. Use the given
+  // candidates, or pack the built workspaces.
+  const server = framework.length
+    ? framework
+    : ['ketjs-view', 'ketjs'].map((name) => {
+        const directory = join(root, '..', name)
+        const [built] = JSON.parse(
+          npm(['pack', '--json', '--ignore-scripts', '--pack-destination', scratch, directory], root),
+        )
+        return join(scratch, built.filename)
+      })
+  const serverLock = install(serverProject, 'lantern-ketjs-smoke', [exactTarball, ...server])
   assert.equal(serverLock.packages[installedLantern].integrity, packed.integrity)
-  assert.equal(serverLock.packages[`node_modules/${ketjs}`].version, ketjsVersion)
+  assert.equal(serverLock.packages[`node_modules/${ketjs}`].version, manifest.version)
   const serverRequire = createRequire(join(serverProject, 'package.json'))
+  // The application's renderer is another version. Templates from two renderer copies print
+  // "[object Object]", so Lantern and Faifo Design must still share one.
+  const mounted = createRequire(serverRequire.resolve(packageName))
+  assert.equal(
+    mounted.resolve(renderer),
+    createRequire(mounted.resolve('faifo-design')).resolve(renderer),
+    'Lantern and Faifo Design resolved different renderers beside the KetJS server',
+  )
   const adapter = serverRequire.resolve(`${packageName}/ketjs`)
   assert.equal(adapter, realpathSync(join(serverProject, installedLantern, 'dist/ketjs.js')))
   assert.equal(installed.exports['./ketjs'].types, './dist/ketjs.d.ts')
@@ -178,7 +199,7 @@ defineModule({ name: 'reference', routes: lanternRoutes(options) })
     { cwd: serverProject, stdio: 'inherit' },
   )
   console.log(
-    `Verified ${packed.id}: ${lanternFiles.length} identical site files from both commands without the KetJS server, one ${renderer} renderer, and HTTP plus JS/types in a clean KetJS ${ketjsVersion} consumer.`,
+    `Verified ${packed.id}: ${lanternFiles.length} identical site files from both commands without the KetJS server, one ${renderer} renderer, and HTTP plus JS/types in a clean KetJS ${manifest.version} consumer.`,
   )
 } finally {
   rmSync(scratch, { recursive: true, force: true })

@@ -6,7 +6,6 @@ import controls from './controls.tsx'
 import documentation from './documentation.tsx'
 import learn from './learn.tsx'
 import playground from './playground.tsx'
-import { BlogArticle, BlogIndex } from './blog.tsx'
 import { BrandMark } from './logo.tsx'
 import type { ContentPage, HomeData } from './model.ts'
 
@@ -291,11 +290,7 @@ function Collection({ page, content }: { page: ContentPage; content: ContentPage
       {children.length > 0 && (
         <section class="collection-section">
           <Text as="h2" variant="headingLg">
-            {page.kind === 'learn'
-              ? 'Learning guides'
-              : page.kind === 'blog'
-                ? 'Project notes'
-                : 'Runnable examples'}
+            {page.kind === 'learn' ? 'Learning guides' : 'Runnable examples'}
           </Text>
           <div class="collection-grid">
             {children.map((child) => (
@@ -450,12 +445,6 @@ export function createPage(route: string, content: ContentPage[]) {
               index: content.find((p) => p.kind === 'learn' && p.slug === 'index')!,
             },
             { key: [] },
-          )
-        ) : page.kind === 'blog' ? (
-          page.slug === 'index' ? (
-            <BlogIndex page={page} content={content} />
-          ) : (
-            <BlogArticle page={page} content={content} />
           )
         ) : page.slug === 'index' ? (
           <Collection page={page} content={content} />
