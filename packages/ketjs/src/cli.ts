@@ -6,7 +6,7 @@ import { writeFileSync, mkdirSync, existsSync, readFileSync, readdirSync, statSy
 import { spawn } from 'node:child_process'
 import { serveSourceDev } from './dev.ts'
 import { delimiter, dirname, extname, join, normalize, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { composeWorkspace, explainWorkspace } from './kernel/workspace.ts'
 import type { DeploymentSpec, Workspace, WorkspaceDeclaration } from './kernel/workspace.ts'
 import { resolveWorkspace } from './kernel/modules.ts'
@@ -82,6 +82,100 @@ const positionals = (valueOptions: readonly string[]): string[] => {
     if (!item.includes('=') && values.has(name)) i++
   }
   return out
+}
+
+const WORKSPACE_OPTIONS = ['workspace', 'module-path', 'deployment'] as const
+const RUNTIME_OPTIONS = [...WORKSPACE_OPTIONS, 'port'] as const
+
+/**
+ * Every option a command reads: `values` take an argument, `flags` do not.
+ *
+ * A misspelt option that is ignored is worse than one that fails, because the
+ * command then does the thing the option was there to prevent. `new` is absent
+ * from the check because its bare `--auth` needs its own parser.
+ */
+const COMMANDS: Record<string, { values?: readonly string[]; flags?: readonly string[] }> = {
+  new: {},
+  check: { values: WORKSPACE_OPTIONS, flags: ['strict'] },
+  manifest: { values: WORKSPACE_OPTIONS },
+  openapi: { values: [...WORKSPACE_OPTIONS, 'profile', 'options', 'out'] },
+  workspace: { values: WORKSPACE_OPTIONS },
+  modules: { values: WORKSPACE_OPTIONS },
+  types: { values: WORKSPACE_OPTIONS },
+  agent: { values: WORKSPACE_OPTIONS },
+  permissions: { values: [...WORKSPACE_OPTIONS, 'grant', 'module', 'role'], flags: ['json', 'all'] },
+  classification: { values: WORKSPACE_OPTIONS, flags: ['json'] },
+  migrate: {
+    values: [...WORKSPACE_OPTIONS, 'datastore', 'dialect', 'dir', 'tenant', 'at', 'through'],
+    flags: ['all', 'allow-destructive', 'dry-run', 'manual'],
+  },
+  schema: { values: [...WORKSPACE_OPTIONS, 'tenant'], flags: ['all'] },
+  diff: { values: [...WORKSPACE_OPTIONS, 'against'] },
+  snapshot: { values: WORKSPACE_OPTIONS },
+  serve: { values: RUNTIME_OPTIONS, flags: ['watch'] },
+  worker: { values: RUNTIME_OPTIONS, flags: ['watch'] },
+  // What `ket dev --all` runs under its watcher.
+  all: { values: RUNTIME_OPTIONS },
+  dev: { values: RUNTIME_OPTIONS, flags: ['all', 'source', 'watch'] },
+  call: {
+    values: [
+      ...RUNTIME_OPTIONS,
+      'against',
+      'input',
+      'company',
+      'companies',
+      'branches',
+      'tenant',
+      'tenant-header',
+      'locale',
+      'cookie',
+      'cookie-file',
+      'login',
+      'login-path',
+      'idempotency-key',
+      'header',
+    ],
+    flags: ['dry-run', 'isolated', 'no-migrate', 'verbose', 'value', 'compact'],
+  },
+  provision: { values: [...WORKSPACE_OPTIONS, 'input', 'tenant'] },
+  test: {
+    values: ['test-name-pattern', 'test-concurrency', 'reporter', 'out-dir'],
+    flags: ['watch', 'coverage', 'test-only'],
+  },
+  jobs: { values: [...WORKSPACE_OPTIONS, 'tenant', 'state', 'limit', 'queue'] },
+}
+
+/** The operands of the running command, such as `prune` in `ket jobs --tenant acme prune`. */
+const operands = (): string[] => positionals(COMMANDS[cmd]?.values ?? [])
+
+/** Answers --help, then refuses what the command does not read, before anything runs. */
+const checkOptions = (): void => {
+  const { values = [], flags = [] } = COMMANDS[cmd] ?? {}
+  const problems: string[] = []
+  for (let i = 0; i < rest.length; i++) {
+    const item = rest[i] as string
+    if (item === '--') {
+      // What follows is Node's for `test` and a name for `new`. Elsewhere it means
+      // nothing, and some package managers pass it through in front of real options.
+      if (cmd === 'test' || cmd === 'new') break
+      continue
+    }
+    if (item === '--help' || item === '-h') {
+      console.log(HELP)
+      process.exit(0)
+    }
+    if (cmd === 'new' || item === '-' || !item.startsWith('-')) continue
+    const inline = item.includes('=')
+    const name = item.startsWith('--') ? (item.slice(2).split('=')[0] as string) : ''
+    if (values.includes(name)) {
+      if (inline) continue
+      const next = rest[i + 1]
+      if (next === undefined || next.startsWith('--')) problems.push(`--${name} requires a value`)
+      else i++
+    } else if (!flags.includes(name)) problems.push(`unknown option "${item}"`)
+    else if (inline) problems.push(`--${name} takes no value`)
+  }
+  if (problems.length) throw new Error(`ket ${cmd}: ${problems.join('; ')} (see ket ${cmd} --help)`)
 }
 
 const CANDIDATES = [
@@ -180,29 +274,15 @@ const pickFleetSpec = (specs: DeploymentSpec[]): DeploymentSpec => {
   return fleets[0] as DeploymentSpec
 }
 
-const migrationValueOptions = [
-  'workspace',
-  'module-path',
-  'deployment',
-  'datastore',
-  'dialect',
-  'dir',
-  'tenant',
-  'at',
-  'through',
-]
-const migrateAction = () => positionals(migrationValueOptions)[0]
+const migrateAction = () => operands()[0]
 
 async function migrateCommitted(action: string, ws: Workspace, specs: DeploymentSpec[]) {
   // A missing option value must not silently turn a scoped apply into a full apply.
-  if (positionals(migrationValueOptions).length !== 1) throw new Error('expected one migrate action')
-  const booleans = new Set(['all', 'allow-destructive', 'dry-run', 'manual'])
-  for (const argument of rest.filter((part) => part.startsWith('--'))) {
-    const name = argument.slice(2).split('=')[0]!
-    if (booleans.has(name) && !argument.includes('=')) continue
-    if (!migrationValueOptions.includes(name)) throw new Error(`unknown migration option "${argument}"`)
-    if (!opt(name) || opt(name)?.startsWith('--') || (opts(name).length !== 1 && name !== 'module-path'))
-      throw new Error(`--${name} requires an explicit value`)
+  if (operands().length !== 1) throw new Error('expected one migrate action')
+  for (const name of COMMANDS['migrate']?.values ?? []) {
+    const given = opts(name)
+    if (given.some((value) => !value) || (given.length > 1 && name !== 'module-path'))
+      throw new Error(`--${name} requires one explicit value`)
   }
   const allowDestructive = flag('allow-destructive')
   const dryRun = flag('dry-run')
@@ -386,8 +466,9 @@ const HELP = `ket — zero-dependency fullstack framework
   ket modules               show resolved modules and their source paths
   ket types [--deployment X]       generate .ket/types.<deployment>.d.ts from the manifest
   ket agent [--deployment X]       print the agent capability descriptor
-  ket permissions           every function that exists to be granted
   ket classification        which fields hold personal data, and which never leave
+    --json                  machine-readable report
+  ket permissions           every function that exists to be granted
     --grant a,b,c           …or what a role granted exactly these can reach
     --module NAME           …or what granting one module's whole surface reaches
     --role NAME             …or what a role in the database actually grants
@@ -396,7 +477,10 @@ const HELP = `ket — zero-dependency fullstack framework
   ket migrate [--deployment X]     plan migrations (add --allow-destructive to permit data loss)
     --all                   …or apply them to every tenant database (add --dry-run)
   ket migrate generate --datastore KEY --dialect sqlite|postgres|mysql --dir DIRECTORY
+    --manual                write the file for a change that needs hand-written SQL or a backfill
+    --dry-run               print the SQL without writing the file
   ket migrate apply|status --deployment NAME [--tenant KEY | --all]
+    --through ID            with apply, stop after this artifact; --dry-run only inspects
   ket migrate baseline --deployment NAME --at INITIAL_ID [--tenant KEY | --all]
   ket schema verify [--deployment X]  compare the physical database, migration marker, and manifest
     --tenant KEY            select one tenant database; --all verifies the complete tenant fleet
@@ -418,13 +502,19 @@ const HELP = `ket — zero-dependency fullstack framework
     --dry-run               report declared writes without applying them
     --idempotency-key KEY   exercise idempotent retry handling
     --isolated              boot a temporary deployment/database for this call
+    --no-migrate            skip migrations when booting a local deployment; --verbose logs it
+    --value                 print only the returned value; --compact prints one line
+    --locale, --cookie, --tenant-header  further request identity
   ket provision FUNCTION    run a declared one-shot bootstrap function
     --input -               read JSON, including secrets, from stdin only
     --tenant KEY            required when the deployment uses tenant databases
   ket test [FILES...]       run emitted headless tests with Node's test runner
     --watch                 rerun when the selected JavaScript artifacts change
     --test-name-pattern P   select tests by name; --coverage enables coverage
+    --test-only, --test-concurrency N, --reporter R  passed to Node; so is everything after --
+    --out-dir DIR           where the emitted tests are
   ket jobs list             inspect durable jobs (--tenant is required for tenant deployments)
+    --state, --queue, --limit  narrow the list
   ket jobs retry ID         make a retryable/discarded job available now
   ket jobs cancel ID        cancel a pending or executing job
   ket jobs prune            apply the 7/30-day retention policy
@@ -433,12 +523,11 @@ const HELP = `ket — zero-dependency fullstack framework
     --all                   run HTTP and worker together under this one watcher
   ket new NAME [--dir D] [--auth session|none]  scaffold a deployment that runs
 
-Options: --workspace FILE (default: dist/ket.workspace.js, ket.workspace.js, workspace.js)
+Options: --workspace FILE (default: the first of ${CANDIDATES.join(', ')})
          --module-path DIR (repeatable; KET_MODULE_PATH uses the platform path separator)
-         --deployment NAME, --port N, --header "Name: value" (repeatable)
+         --deployment NAME; --port N for serve and dev; --header "Name: value" (repeatable) for call
+         --help on any command prints this text. An option a command does not know is refused.
 `
-
-const TEST_VALUE_OPTIONS = ['test-name-pattern', 'test-concurrency', 'reporter', 'out-dir'] as const
 
 /**
  * Node owns the process restart while the project owns compilation. Keeping
@@ -448,11 +537,17 @@ const TEST_VALUE_OPTIONS = ['test-name-pattern', 'test-concurrency', 'reporter',
 const watchCommand = async (command: string, args: readonly string[]): Promise<never> => {
   const child = spawn(
     process.execPath,
-    ['--watch', new URL(import.meta.url).pathname, command, ...args.filter((item) => item !== '--watch')],
+    ['--watch', fileURLToPath(import.meta.url), command, ...args.filter((item) => item !== '--watch')],
     { stdio: 'inherit', env: { ...process.env, KET_DEV: '1' } },
   )
-  child.on('exit', (code) => process.exit(code ?? 0))
-  for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => child.kill(sig))
+  // A child a signal killed has no code. That is a clean stop only when it was asked for here.
+  let stopping = false
+  child.on('exit', (code) => process.exit(code ?? (stopping ? 0 : 1)))
+  for (const sig of ['SIGINT', 'SIGTERM'] as const)
+    process.on(sig, () => {
+      stopping = true
+      child.kill(sig)
+    })
   return new Promise<never>(() => {})
 }
 
@@ -508,7 +603,7 @@ const emittedTestPath = (input: string): string => {
 }
 
 const runTests = async (): Promise<never> => {
-  const selected = positionals(TEST_VALUE_OPTIONS).flatMap((path) => collectTests(emittedTestPath(path)))
+  const selected = operands().flatMap((path) => collectTests(emittedTestPath(path)))
   const defaultDir = [opt('out-dir'), '.build/test', 'dist/test'].find((candidate): candidate is string =>
     Boolean(candidate && existsSync(candidate)),
   )
@@ -637,24 +732,7 @@ const openApiOptions = (deployment: string): { options: HttpOpenApiOptions; out?
 }
 
 const callWithClient = async (baseUrl: string): Promise<number> => {
-  const fnKey = positionals([
-    'against',
-    'input',
-    'company',
-    'companies',
-    'branches',
-    'tenant',
-    'tenant-header',
-    'locale',
-    'cookie',
-    'cookie-file',
-    'login',
-    'login-path',
-    'idempotency-key',
-    'header',
-    'workspace',
-    'module-path',
-  ])[0]
+  const fnKey = operands()[0]
   if (!fnKey) throw new Error('usage: ket call FUNCTION [--against URL] [--input JSON|@FILE|-]')
   const cookieFile = opt('cookie-file')
   const jar = cookieFile ? await CookieJar.load(cookieFile) : new CookieJar()
@@ -692,10 +770,15 @@ const callWithClient = async (baseUrl: string): Promise<number> => {
 }
 
 try {
-  if (cmd === 'help' || cmd === '--help') {
+  if (cmd === 'help' || cmd === '--help' || cmd === '-h') {
     console.log(HELP)
     process.exit(0)
   }
+  if (!Object.hasOwn(COMMANDS, cmd)) {
+    console.error(`unknown command "${cmd}"\n\n${HELP}`)
+    process.exit(1)
+  }
+  checkOptions()
 
   if (cmd === 'new') {
     const names: string[] = []
@@ -800,7 +883,7 @@ try {
       }
     }
   } else if (cmd === 'provision') {
-    const fnKey = positionals(['input', 'tenant', 'deployment', 'workspace', 'module-path'])[0]
+    const fnKey = operands()[0]
     if (!fnKey) throw new Error('usage: ket provision FUNCTION --input - [--tenant KEY]')
     if (opt('input') !== '-')
       throw new Error('ket provision reads input only from stdin; pass --input - so secrets never enter argv')
@@ -859,13 +942,7 @@ try {
     }
     await new Promise(() => {})
   } else if (cmd === 'jobs') {
-    const action = rest.find((item) => !item.startsWith('--'))
-    const positional = rest.filter((item, index) => {
-      if (item.startsWith('--')) return false
-      const previous = rest[index - 1]
-      return !previous?.startsWith('--')
-    })
-    const id = positional[1]
+    const [action, id] = operands()
     const spec = pickSpec(specs)
     const config = readConfig(process.env, {
       sqliteFile: `.ket/${spec.name}.db`,
@@ -979,7 +1056,10 @@ try {
       // The one form that reads the database: a role is data, and what it grants is
       // a fact about a deployment rather than about the code.
       const spec = pickSpec(specs)
-      const config = readConfig(process.env, spec.serve?.defaults ?? {})
+      const config = readConfig(process.env, {
+        sqliteFile: `.ket/${spec.name}.db`,
+        ...spec.serve?.defaults,
+      })
       const adapter = await (spec.serve?.openStore ?? sqliteStore)(config)
       try {
         const keys = await grantsOfRole(adapter, role)
@@ -1031,7 +1111,7 @@ try {
     console.log(formatDiff(items))
     process.exit(items.some((i) => i.severity === 'breaking') ? 1 : 0)
   } else if (cmd === 'schema') {
-    const action = positionals(['workspace', 'module-path', 'deployment', 'tenant'])[0]
+    const action = operands()[0]
     if (action !== 'verify')
       throw new Error('usage: ket schema verify [--deployment NAME] [--tenant NAME | --all]')
 
@@ -1146,7 +1226,10 @@ try {
         const spec = pickFleetSpec(specs)
         const tenants = spec.serve?.tenants
         if (!tenants) throw new Error(`deployment "${spec.name}" serves a single datastore; drop --all`)
-        const config = readConfig(process.env, spec.serve?.defaults ?? {})
+        const config = readConfig(process.env, {
+          sqliteFile: `.ket/${spec.name}.db`,
+          ...spec.serve?.defaults,
+        })
         const pool = createAdapterPool({ create: (key) => tenants.open(key, config) })
         try {
           const keys = await tenants.list()
@@ -1177,9 +1260,6 @@ try {
       }
       adapter.close()
     }
-  } else {
-    console.error(`unknown command "${cmd}"\n\n${HELP}`)
-    process.exit(1)
   }
 } catch (e) {
   if (e instanceof KetError) {

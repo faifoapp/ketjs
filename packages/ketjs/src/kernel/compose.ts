@@ -68,6 +68,9 @@ function normalizeField(declared: string | import('../types.ts').FieldDef): Norm
 
 const qualify = (mod: string, name: string) => `${mod}.${name}`
 
+// A file URL escapes a space or an accent; the directory on disk does not.
+const filePath = (pathname: string): string => decodeURIComponent(pathname)
+
 // What a worker's storage and transport grants are spelled like. Everything else
 // an effect may say names a model or a job and is checked against the manifest.
 const CAPABILITY_EFFECTS: ReadonlySet<string> = new Set([
@@ -334,7 +337,8 @@ export function compose(
   // `order` is dependency order, so a module that extends another contributes its
   // stylesheet after it and can override it. That ordering is the point.
   for (const m of order) {
-    if (m.assets) manifest.assets[m.name] = typeof m.assets === 'string' ? m.assets : m.assets.pathname
+    if (m.assets)
+      manifest.assets[m.name] = typeof m.assets === 'string' ? m.assets : filePath(m.assets.pathname)
     for (const [index, entry] of m.styles.entries()) {
       const layered = typeof entry === 'object' && !(entry instanceof URL)
       const declared = layered ? entry.href : entry
@@ -370,7 +374,7 @@ export function compose(
           })
           continue
         }
-        manifest.assets[owner] = declared.pathname.slice(0, slash)
+        manifest.assets[owner] = filePath(declared.pathname.slice(0, slash))
         manifest.styles.push({ by: m.name, href: `/_ket/asset/${owner}/${file}`, ...layer })
         continue
       }
