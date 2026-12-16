@@ -387,12 +387,14 @@ written back as that HTTP response and the connection closes.
 | --- | --- | --- |
 | `protocols` | none | Subprotocols, preferred first. A client offering none of them gets `400` before the upgrade. |
 | `maxMessageBytes` | 64 KiB | Largest reassembled message; larger closes with `1009`. |
-| `maxBufferedBytes` | 1 MiB | Outgoing bytes queued for a peer that stopped reading; beyond it the socket is dropped (`1013`). |
+| `maxBufferedBytes` | 1 MiB | Outgoing bytes, including answers to pings, queued for a peer that stopped reading; beyond it the socket is dropped (`1013`). |
 | `pingIntervalMs` | 25 000 | Server ping cadence. A peer silent for a whole interval is dropped. `0` disables. |
 
 Text and binary messages, fragmentation and the closing handshake are handled; no extension
 (including `permessage-deflate`) is negotiated. `close()` on the server sends `1001` to every
-open socket.
+open socket. A peer that does not finish a closing handshake, or does not hang up after its upgrade
+was refused, is disconnected after five seconds, and any socket still open when `shutdownGraceMs`
+ends is destroyed.
 
 Send hints, not data. Publish with `ctx.notify(channel, payload)` from a function: inside `tx`
 it is delivered on commit and dropped on rollback. PostgreSQL carries it to every process
@@ -442,6 +444,20 @@ serve: {
 A refusal is answered `429` with `retry-after`, before the route runs — refusing after doing the work
 is a limit that costs what it was meant to save. Each refusal leaves a `rate_limited` record.
 
+Compare `url.pathname`, not `req.url`. Every deployment callback that receives a `URL` gets the same
+path the router matches, in one spelling: dot segments are resolved, percent-encoded letters, digits
+and `-`, `.`, `_`, `~` are decoded, and other escapes keep their encoding in upper case. So
+`/api/%74oken` arrives as `/api/token` and is limited with it. The rest stays as the client sent it:
+
+- A reserved character is not decoded, so `%2F` never becomes a path separator. The router still
+  matches a decoded segment. If a route's own text contains such a character, as in `/@me`, decode the
+  segment before comparing it, because `/%40me` reaches that route too.
+- Duplicate slashes, a trailing slash, another letter case and double encoding such as `%2574` are
+  different paths. They do not match the route either.
+
+A policy whose `limit` or `windowMs` is `NaN` is a mistake, often an unset variable passed to
+`Number()`. The request is refused with `500` and logged rather than served without a limit.
+
 **Return null for almost everything.** The check is durable, which means a database round trip, so
 pointing it at all traffic hands an attacker a lever rather than taking one away. Name the routes where
 *repetition by one identified caller* is the abuse — signing in, refreshing a token, an expensive
@@ -472,7 +488,7 @@ exception into a successful JSON body.
 
 Malformed request URLs, `Host` headers, percent encoding, and JSON bodies are client errors. ketjs
 answers them with HTTP `400` inside the normal JSON error boundary; they never escape from the async
-server listener. As an origin server, ketjs accepts only origin-form request targets (`/path?...`) and
+server listener, and they stay JSON even when the deployment renders HTML error pages. As an origin server, ketjs accepts only origin-form request targets (`/path?...`) and
 a `Host` authority without userinfo, path, query, fragment, encoded delimiters, or whitespace. Absolute
 and scheme-relative request targets are rejected before tenant resolution. Function bodies must be
 JSON objects rather than arrays or scalar values.

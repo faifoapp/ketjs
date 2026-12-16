@@ -767,6 +767,22 @@ const send = async (
   await pipeline(result.body, res)
 }
 
+/**
+ * One spelling for one path.
+ *
+ * The router decodes a segment before it compares it, while a rate-limit policy or
+ * a tenant resolver compares `url.pathname` as it stands. `/auth/%6Cogin` was then
+ * the login route to one and a stranger to the other. RFC 3986 makes an encoded
+ * unreserved character equivalent to the character itself, so those are decoded and
+ * the rest keep their encoding, in upper case. Nothing decoded here can form a dot
+ * segment: URL() has already resolved `%2e` in every spelling.
+ */
+const canonicalPath = (pathname: string): string =>
+  pathname.replace(/%[0-9a-f]{2}/gi, (encoded) => {
+    const character = String.fromCharCode(Number.parseInt(encoded.slice(1), 16))
+    return /[A-Za-z0-9\-._~]/.test(character) ? character : encoded.toUpperCase()
+  })
+
 const requestUrl = (req: IncomingMessage): URL => {
   const target = req.url ?? '/'
   const host = req.headers.host ?? 'localhost'
@@ -799,11 +815,54 @@ const requestUrl = (req: IncomingMessage): URL => {
     if (base.username || base.password || base.pathname !== '/' || base.search || base.hash) throw invalid()
     const url = new URL(target, base)
     if (url.origin !== base.origin) throw invalid()
+    const path = canonicalPath(url.pathname)
+    if (path !== url.pathname) url.pathname = path
     return url
   } catch {
     throw invalid()
   }
 }
+
+/**
+ * Where a stream request resumes.
+ *
+ * The header wins, because EventSource sends it only when it reconnects, to the URL
+ * it was first opened with. It always names the last chunk received. So does a
+ * `from` with a decimal point, while a whole number there is the next batch to
+ * read, as `since()` returns it. Ids are therefore sent with a decimal point.
+ */
+const streamCursor = (url: URL, req: IncomingMessage): { from: number; after: number } => {
+  const received = String(req.headers['last-event-id'] ?? '').trim()
+  const given = received || (url.searchParams.get('from') ?? '').trim()
+  const from = Number(given)
+  // The sequence column is a 32-bit integer, so no cursor is ever larger.
+  if (!(from >= 0 && from < 2 ** 31))
+    throw new KetError({
+      code: 'E_STREAM_CURSOR',
+      message: 'a stream resumes from a sequence it sent, or from the beginning',
+      hint: 'send the last event id as Last-Event-ID or ?from=, or omit both',
+    })
+  return { from, after: received || given.includes('.') ? from : -1 }
+}
+
+const streamEventId = (seq: number): string => (Number.isInteger(seq) ? `${seq}.0` : String(seq))
+
+/** Wait until a response can take more. False when its reader left or stopped reading. */
+const writableAgain = (res: ServerResponse, gone: AbortSignal, timeoutMs: number): Promise<boolean> =>
+  new Promise((resolve) => {
+    const settle = (ready: boolean) => {
+      clearTimeout(timer)
+      res.off('drain', drained)
+      gone.removeEventListener('abort', left)
+      resolve(ready)
+    }
+    const drained = () => settle(true)
+    const left = () => settle(false)
+    const timer = setTimeout(left, timeoutMs)
+    res.once('drain', drained)
+    gone.addEventListener('abort', left, { once: true })
+    if (gone.aborted) left()
+  })
 
 const decodeRequestPath = (value: string): string => {
   try {
@@ -1019,8 +1078,10 @@ export async function createHttpServer(
     // what happened, and the string a stranger typed is not worth keeping.
     let route = '(unmatched)'
     let requestLog = o.log
+    let requested: URL | null = null
     try {
       const url = requestUrl(req)
+      requested = url
       if (serviceRpcHttp && isServiceRpcPath(url.pathname)) {
         route = SERVICE_RPC_PATH
         await serviceRpcHttp(url, req, res)
@@ -1194,8 +1255,8 @@ export async function createHttpServer(
         return res.end(browserBootstrap(clients, islandNames, behaviors, buildId, Boolean(devIslands)))
       }
 
-      // Resumable stream: the client reconnects with ?from=<cursor> and gets
-      // exactly what it missed, never a duplicate and never a gap.
+      // Resumable stream: the client reconnects with the last id it received and
+      // gets exactly what it missed, never a duplicate and never a gap.
       if (url.pathname.startsWith('/_ket/stream/')) {
         route = '/_ket/stream'
         const publicId = decodeRequestPath(url.pathname.slice('/_ket/stream/'.length))
@@ -1204,7 +1265,7 @@ export async function createHttpServer(
         // framework endpoint closed, and null does not reveal whether a topic exists.
         const id = await o.resolveStream?.(publicId, url, req)
         if (!id) return json(res, 404, { code: 'E_STREAM_NOT_FOUND', message: 'stream not found' })
-        const from = Number(url.searchParams.get('from') ?? 0)
+        const { from, after } = streamCursor(url, req)
         res.writeHead(200, {
           'content-type': 'text/event-stream',
           'cache-control': 'no-cache',
@@ -1242,13 +1303,21 @@ export async function createHttpServer(
         // back like any other query.
         return withDb(url, req, async (adapter) => {
           const streams = await streamsFor(adapter)
+          const timeoutMs = o.streamTimeoutMs ?? 30_000
           for await (const chunk of streams.tail(id, from, {
-            timeoutMs: o.streamTimeoutMs ?? 30_000,
+            timeoutMs,
             signal: gone.signal,
             ...(o.streamPollMs === undefined ? {} : { pollMs: o.streamPollMs }),
           })) {
             if (!open || res.writableEnded) return
-            res.write(`id: ${chunk.seq}\ndata: ${JSON.stringify(chunk.data)}\n\n`)
+            if (chunk.seq <= after) continue
+            const event = `id: ${streamEventId(chunk.seq)}\ndata: ${JSON.stringify(chunk.data)}\n\n`
+            // A reader that stops reading must not make this process hold the rest of
+            // the stream for it. Its cursor lets it come back for what it missed.
+            if (!res.write(event) && !(await writableAgain(res, gone.signal, timeoutMs))) {
+              if (open) res.destroy()
+              return
+            }
           }
           if (!open || res.writableEnded) return
           res.write('event: done\ndata: {}\n\n')
@@ -1449,10 +1518,15 @@ export async function createHttpServer(
       if (e instanceof FormValidationError) return json(res, 422, e.toJSON())
       const status = defect ? 500 : statusForError((e as KetError).code)
       const code = defect ? INTERNAL_ERROR.code : (e as KetError).code
-      if (o.renderErrorPage && wantsHtml(req)) {
+      // A request whose URL could not be read has no page to render: the page would
+      // need that URL to know its tenant and locale.
+      if (o.renderErrorPage && requested && wantsHtml(req)) {
         // A page that fails to render an error is worse than the error, so the
         // fallback is the JSON that was always there.
-        const page = await o.renderErrorPage({ code, status, url: requestUrl(req), req }).catch(() => null)
+        let page: string | null = null
+        try {
+          page = await o.renderErrorPage({ code, status, url: requested, req })
+        } catch {}
         if (page !== null) {
           security.protectMarkup(res, nonce)
           res.writeHead(status, { 'content-type': 'text/html; charset=utf-8' })
@@ -1489,10 +1563,32 @@ export async function createHttpServer(
       (trace) => handleRequest(req, res, trace),
     )
   }
-  const server = createServer({ shouldUpgradeCallback: isWebSocketUpgrade }, (req, res) => {
-    const header = req.headers.traceparent
-    if (header === undefined && !hasTraceContext()) return serveRequest(req, res)
-    return atTraceBoundary(header, serveRequest, req, res)
+  // The last resort, for a failure inside the error handling itself. Without it the
+  // rejection is nobody's, and one client's request would end the whole process.
+  const contain = (req: IncomingMessage, error: unknown, answer: () => void, drop: () => void): void => {
+    try {
+      o.log?.log({
+        level: 'error',
+        event: 'unhandled',
+        error,
+        fields: { method: req.method ?? '', route: '(unmatched)' },
+      })
+      answer()
+    } catch {
+      drop()
+    }
+  }
+  const server = createServer({ shouldUpgradeCallback: isWebSocketUpgrade }, async (req, res) => {
+    try {
+      const header = req.headers.traceparent
+      if (header === undefined && !hasTraceContext()) await serveRequest(req, res)
+      else await atTraceBoundary(header, serveRequest, req, res)
+    } catch (error) {
+      const drop = () => {
+        res.destroy()
+      }
+      contain(req, error, () => (res.headersSent ? drop() : json(res, 500, INTERNAL_ERROR)), drop)
+    }
   })
 
   /**
@@ -1620,19 +1716,42 @@ export async function createHttpServer(
       (trace) => handleUpgrade(req, socket, head, trace),
     )
   }
-  server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
-    const header = req.headers.traceparent
-    if (header === undefined && !hasTraceContext()) return serveUpgrade(req, socket, head)
-    return atTraceBoundary(header, serveUpgrade, req, socket, head)
+  // An upgraded socket leaves the HTTP server's connection list, so
+  // closeAllConnections() does not reach it while server.close() still waits for it.
+  const upgraded = new Set<Duplex>()
+  server.on('upgrade', async (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+    upgraded.add(socket)
+    socket.once('close', () => upgraded.delete(socket))
+    try {
+      const header = req.headers.traceparent
+      if (header === undefined && !hasTraceContext()) await serveUpgrade(req, socket, head)
+      else await atTraceBoundary(header, serveUpgrade, req, socket, head)
+    } catch (error) {
+      const drop = () => {
+        socket.destroy()
+      }
+      contain(req, error, drop, drop)
+    }
   })
 
   return {
     server,
     streams: await streamsFor(o.adapter ?? null),
     listen(port = o.port ?? 3000, host?: string): Promise<number> {
-      return new Promise((resolve) =>
-        server.listen({ port, host }, () => resolve((server.address() as { port: number }).port)),
-      )
+      return new Promise((resolve, reject) => {
+        // A port that is taken is reported by an 'error' event, which nobody else
+        // listens for: unheard, it ends the process instead of failing this call.
+        const listening = () => {
+          server.off('error', failed)
+          resolve((server.address() as { port: number }).port)
+        }
+        const failed = (error: Error) => {
+          server.off('listening', listening)
+          reject(error)
+        }
+        server.once('error', failed)
+        server.listen({ port, host }, listening)
+      })
     },
     close(): Promise<void> {
       readiness.drain()
@@ -1646,7 +1765,10 @@ export async function createHttpServer(
       for (const peer of peers) peer.close(1001, 'server shutting down')
       for (const end of liveStreams) end()
       server.closeIdleConnections()
-      const grace = setTimeout(() => server.closeAllConnections(), o.shutdownGraceMs ?? 10_000)
+      const grace = setTimeout(() => {
+        server.closeAllConnections()
+        for (const socket of upgraded) socket.destroy()
+      }, o.shutdownGraceMs ?? 10_000)
       grace.unref()
       return closed.finally(() => clearTimeout(grace))
     },

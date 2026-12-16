@@ -139,6 +139,9 @@ silently — the same care applies as to renaming a permission.
 | `job_discarded` | error | A job exhausted its attempts |
 | `job_cancelled` | warn | A job's lease was lost or it was cancelled |
 | `job_ignored_abort` | error | A handler kept working after it was aborted |
+| `websocket_closed` | info | An established WebSocket ended, with its route, close code and lifetime |
+| `service_rpc_denied` | warn | An identified service called an operation it has no grant for |
+| `service_rpc_failed` | error | A Service RPC hook or operation threw; the exception itself is withheld because it may contain a credential |
 | `rate_limited` | warn | A caller exceeded a declared ceiling and was refused |
 | `rate_pruned` | info | Stale rate counters were removed from a tenant |
 | `schedule_fired` | info | A due schedule enqueued its job, with the tick and how many were skipped |

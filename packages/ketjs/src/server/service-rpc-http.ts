@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { SERVICE_RPC_NAME, SERVICE_RPC_PATH } from '../kernel/service-rpc.ts'
 import {
+  serviceRpcAdmission,
   serviceRpcFailure,
   validServiceRpcCredential,
   validServiceRpcId,
@@ -83,6 +84,7 @@ export function createServiceRpcHttp(
   limits: { maxBodyBytes: number; maxInFlight: number; maxTimeoutMs: number },
 ) {
   let inFlight = 0
+  const admission = serviceRpcAdmission(dispatcher)
   return async (url: URL, req: IncomingMessage, res: ServerResponse): Promise<void> => {
     let requestId: string = randomUUID()
     const reply = (result: ServiceRpcResult) => {
@@ -141,15 +143,26 @@ export function createServiceRpcHttp(
       deadlineAt = Math.min(deadlineAt, bound)
     }
     if (deadlineAt <= now) return fail('deadline_exceeded')
-    if (inFlight >= limits.maxInFlight) return fail('resource_exhausted')
     const disconnect = new AbortController()
     const closed = () => {
       if (!res.writableFinished) disconnect.abort()
     }
     res.once('close', closed)
-    inFlight++
+    let admitted = false
     try {
       const timeout = AbortSignal.timeout(deadlineAt - now)
+      const call = {
+        credential,
+        correlationId: requestId,
+        traceparent: headers['traceparent']?.[0],
+        deadlineAt,
+        signal: disconnect.signal,
+      }
+      const caller = await admission?.authenticate(call)
+      if (caller && 'error' in caller) return reply(caller)
+      if (inFlight >= limits.maxInFlight) return fail('resource_exhausted')
+      inFlight++
+      admitted = true
       const held = await readRequest(req, AbortSignal.any([disconnect.signal, timeout]), limits.maxBodyBytes)
       if ('code' in held) return fail(timeout.aborted ? 'deadline_exceeded' : held.code)
       let input: unknown
@@ -158,22 +171,12 @@ export function createServiceRpcHttp(
       } catch {
         return fail('invalid_argument')
       }
-      const result = await dispatcher.dispatch({
-        name,
-        version,
-        input,
-        credential,
-        idempotencyKey: headers['idempotency-key']?.[0],
-        correlationId: requestId,
-        traceparent: headers['traceparent']?.[0],
-        deadlineAt,
-        signal: disconnect.signal,
-      })
-      reply(result)
+      const request = { ...call, name, version, input, idempotencyKey: headers['idempotency-key']?.[0] }
+      reply(await (admission && caller ? admission.dispatch(request, caller) : dispatcher.dispatch(request)))
     } catch {
       fail('internal')
     } finally {
-      inFlight--
+      if (admitted) inFlight--
       res.off('close', closed)
     }
   }

@@ -53,6 +53,18 @@ export function idempotencyStore(adapter: Adapter, o: { now?: () => string } = {
   const keyOf = (key: string): string =>
     mysql ? (mysqlStoreValue('ref', key, 'ket_idem.key') as string) : key
 
+  // A claim can be taken over while its call is still running. The new claim always
+  // has a later created_at, so that column already says whose claim a row is, and a
+  // caller that lost it must not complete or delete the one that replaced it.
+  const claims = new Map<string, string>()
+  const owned = (id: string, from: number): { sql: string; values: string[] } => {
+    const claimedAt = claims.get(id)
+    claims.delete(id)
+    return claimedAt === undefined
+      ? { sql: '', values: [] }
+      : { sql: ` AND created_at = ${p(from)}`, values: [claimedAt] }
+  }
+
   return {
     /**
      * Claim a key. False means somebody else holds it; the primary key decides.
@@ -70,24 +82,32 @@ export function idempotencyStore(adapter: Adapter, o: { now?: () => string } = {
     ): Promise<boolean> {
       const id = keyOf(key)
       const insert = `INSERT INTO ket_idem (${k}, fn, state, digest, created_at) VALUES (${p(1)}, ${p(2)}, 'pending', ${p(3)}, ${p(4)})`
-      const values = [id, fn, digest, now()]
+      const claimedAt = now()
+      const values = [id, fn, digest, claimedAt]
       if (mysql) {
         // InnoDB rolls back only the duplicate statement; the caller's transaction stays usable.
         try {
           await adapter.run(insert, values)
+          claims.set(id, claimedAt)
           return true
         } catch (error) {
           if ((error as { code?: unknown } | null)?.code !== 'ER_DUP_ENTRY') throw error
         }
-      } else if ((await adapter.run(`${insert} ON CONFLICT DO NOTHING`, values)).changes === 1) return true
+      } else if ((await adapter.run(`${insert} ON CONFLICT DO NOTHING`, values)).changes === 1) {
+        claims.set(id, claimedAt)
+        return true
+      }
 
       const existing = await adapter.all(`SELECT digest FROM ket_idem WHERE ${k} = ${p(1)}`, [id])
       if (digest && existing[0]?.digest && String(existing[0].digest) !== digest) return false
+      const takenAt = now()
       const taken = await adapter.run(
         `UPDATE ket_idem SET created_at = ${p(1)}, digest = ${p(2)} WHERE ${k} = ${p(3)} AND state = 'pending' AND created_at < ${p(4)}`,
-        [now(), digest, id, before(staleMs)],
+        [takenAt, digest, id, before(staleMs)],
       )
-      return taken.changes === 1
+      if (taken.changes !== 1) return false
+      claims.set(id, takenAt)
+      return true
     },
     async read(key: string): Promise<IdemRecord | null> {
       const rows = await adapter.all(`SELECT state, result, digest FROM ket_idem WHERE ${k} = ${p(1)}`, [
@@ -101,15 +121,23 @@ export function idempotencyStore(adapter: Adapter, o: { now?: () => string } = {
         digest: r.digest == null ? null : String(r.digest),
       }
     },
+    /** Store the result. Does nothing when this store's claim was taken over meanwhile. */
     async complete(key: string, result: unknown): Promise<void> {
-      await adapter.run(`UPDATE ket_idem SET state = 'done', result = ${p(1)} WHERE ${k} = ${p(2)}`, [
-        JSON.stringify(result),
-        keyOf(key),
-      ])
+      const id = keyOf(key)
+      const owner = owned(id, 3)
+      await adapter.run(
+        `UPDATE ket_idem SET state = 'done', result = ${p(1)} WHERE ${k} = ${p(2)}${owner.sql}`,
+        [JSON.stringify(result), id, ...owner.values],
+      )
     },
     /** Drop a claim whose call then failed, so a retry is not locked out. */
     async release(key: string): Promise<void> {
-      await adapter.run(`DELETE FROM ket_idem WHERE ${k} = ${p(1)} AND state = 'pending'`, [keyOf(key)])
+      const id = keyOf(key)
+      const owner = owned(id, 2)
+      await adapter.run(`DELETE FROM ket_idem WHERE ${k} = ${p(1)} AND state = 'pending'${owner.sql}`, [
+        id,
+        ...owner.values,
+      ])
     },
 
     /**

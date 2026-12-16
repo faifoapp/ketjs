@@ -7,12 +7,18 @@ export type S3StorageOptions = SigV4Credentials & {
   endpoint: string
   bucket: string
   pathStyle?: boolean
+  /**
+   * How long S3 may make no progress before a request is abandoned: connecting,
+   * taking the next chunk of an upload, or sending response headers. Time spent
+   * waiting for the upload's own source does not count. Default 60 seconds.
+   */
+  timeoutMs?: number
   fetch?: typeof globalThis.fetch
   now?: () => Date
 }
 
 type SignedRequestInit = Omit<RequestInit, 'body'> & {
-  body?: BodyInit | AsyncIterable<Uint8Array>
+  body?: AsyncIterable<Uint8Array>
 }
 
 const encodeKey = (key: string) =>
@@ -30,6 +36,9 @@ const xml = (value: string): string =>
 export function s3Storage(options: S3StorageOptions): Storage {
   const request = options.fetch ?? globalThis.fetch
   const endpoint = new URL(options.endpoint)
+  const timeoutMs = options.timeoutMs ?? 60_000
+  if (!(timeoutMs > 0 && timeoutMs < 2 ** 31))
+    throw new RangeError('S3 timeoutMs must be a positive number of milliseconds below 2^31')
   const credentials: SigV4Credentials = {
     accessKeyId: options.accessKeyId,
     secretAccessKey: options.secretAccessKey,
@@ -63,12 +72,43 @@ export function s3Storage(options: S3StorageOptions): Storage {
       credentials,
       now: options.now?.(),
     })
-    return request(url, {
-      ...init,
-      method,
-      headers,
-      ...(init.body ? { duplex: 'half' } : {}),
-    } as unknown as RequestInit)
+    // Progress rather than a total, because a total would cut off a large upload
+    // that is going well. It ends with the response headers: the caller reads the
+    // body at its own pace, and fetch has an idle limit for that part.
+    const abandon = new AbortController()
+    let timer: NodeJS.Timeout | undefined
+    let answered = false
+    const pause = () => clearTimeout(timer)
+    const wait = () => {
+      pause()
+      if (answered) return
+      timer = setTimeout(
+        () => abandon.abort(new Error(`S3 ${method} made no progress for ${timeoutMs} ms`)),
+        timeoutMs,
+      )
+    }
+    const upload = async function* (source: AsyncIterable<Uint8Array>) {
+      pause()
+      for await (const chunk of source) {
+        wait()
+        yield chunk
+        pause()
+      }
+      wait()
+    }
+    wait()
+    try {
+      return await request(url, {
+        ...init,
+        method,
+        headers,
+        signal: abandon.signal,
+        ...(init.body ? { body: upload(init.body), duplex: 'half' } : {}),
+      } as unknown as RequestInit)
+    } finally {
+      answered = true
+      pause()
+    }
   }
 
   const checked = async (response: Response, operation: string): Promise<Response> => {
