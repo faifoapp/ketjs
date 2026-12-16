@@ -395,5 +395,6 @@ runtimes.
 Public exports are stable unless their declarations carry `@experimental`. Experimental APIs may change
 or be removed in a minor release, including after 1.0. Patch releases preserve compatibility. Review
 [Upgrading](/docs/upgrading/) before updating a dependency that uses experimental features. The
-experimental surface includes Mirror, island stores, form actions and edit sessions, and the agent
-capability descriptors. Core island rendering and form validation are stable.
+experimental surface includes Mirror, island stores, form actions and edit sessions, the agent
+capability descriptors, Service RPC, and the plumbing under [Experimental names](#experimental-names). Core
+island rendering and form validation are stable.
