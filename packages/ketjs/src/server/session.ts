@@ -28,9 +28,9 @@ export type SessionOptions = {
   secret?: string
   /** The supplied secret was generated for this process and must still be reported as ephemeral. */
   ephemeralSecret?: boolean
-  /** How long an idle session lives. Refreshed while it is being used. */
+  /** How long an idle session lives. Refreshed while it is being used, and enforced by the server. */
   idleTtlMs?: number
-  /** How long any session may live, however active. Not refreshable. */
+  /** How long any session may live, however active. Not refreshable. Also the cookie's Max-Age. */
   absoluteTtlMs?: number
   /** Sent on the cookie unless the request came in over plain HTTP to localhost. */
   secure?: boolean
@@ -276,7 +276,10 @@ export async function createSessions(o: SessionOptions = {}): Promise<Sessions> 
         expiresAt: at + idleTtl,
       }
       await store.create(record)
-      return { record, cookie: cookie(sign(record.id, secret), Math.floor(idleTtl / 1000)) }
+      // The browser keeps the cookie for as long as the session could live. Use
+      // extends the record and cannot reach the cookie, so an idle limit here would
+      // sign an active user out. The idle limit is enforced on the record.
+      return { record, cookie: cookie(sign(record.id, secret), Math.floor(absoluteTtl / 1000)) }
     },
 
     async of(req) {

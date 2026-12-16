@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   callFn,
   compose,
+  createIdempotency,
   defineModule,
   defineFn,
   from,
@@ -259,6 +260,64 @@ test('idempotency: retries are isolated by scope and reject changed input', asyn
         ['b', 'globex'],
       ],
     )
+  } finally {
+    await db.close()
+  }
+})
+
+test('idempotency: a refusal does not repeat the key, which reaches logs', async () => {
+  const db = await boot()
+  try {
+    const call = (total: number) =>
+      callFn(
+        'ledger.add',
+        { id: 'a', total },
+        { adapter: db, manifest, scope: A, idempotencyKey: 'client-command-key' },
+      )
+    const refusal = (code: string) => (error: unknown) => {
+      const { code: found, message } = error as { code: string; message: string }
+      assert.equal(found, code)
+      assert.doesNotMatch(message, /client-command-key/)
+      return true
+    }
+    await call(1)
+    await assert.rejects(call(2), refusal('E_IDEMPOTENCY_CONFLICT'))
+    await db.run("UPDATE ket_idem SET state = 'pending'", [])
+    await assert.rejects(call(1), refusal('E_IDEMPOTENCY_IN_FLIGHT'))
+  } finally {
+    await db.close()
+  }
+})
+
+test('idempotency: a claim that was taken over can no longer touch the new one', async () => {
+  const db = await boot()
+  try {
+    let at = Date.parse('2026-01-01T00:00:00Z')
+    const now = () => new Date(at).toISOString()
+    const stale = await createIdempotency(db, { now })
+    const current = await createIdempotency(db, { now })
+    for (const key of ['released', 'completed']) {
+      at = Date.parse('2026-01-01T00:00:00Z')
+      assert.equal(await stale.claim(key, 'ledger.add', 60_000), true)
+      at += 60_001
+      assert.equal(await current.claim(key, 'ledger.add', 60_000), true)
+    }
+    await stale.release('released')
+    assert.equal((await current.read('released'))?.state, 'pending', 'the new claim was deleted')
+    await stale.complete('completed', { by: 'stale' })
+    assert.equal((await current.read('completed'))?.state, 'pending', 'the new claim was completed')
+    await stale.release('completed')
+    assert.equal((await current.read('completed'))?.state, 'pending', 'a lost claim was forgotten')
+
+    await current.complete('completed', { by: 'current' })
+    assert.deepEqual((await stale.read('completed'))?.result, { by: 'current' })
+    await current.release('released')
+    assert.equal(await stale.read('released'), null)
+
+    // A store that did not make the claim keeps working by key, as it always has.
+    assert.equal(await stale.claim('handed over', 'ledger.add'), true)
+    await current.complete('handed over', { by: 'another store' })
+    assert.equal((await stale.read('handed over'))?.state, 'done')
   } finally {
     await db.close()
   }

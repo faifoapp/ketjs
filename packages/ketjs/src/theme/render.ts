@@ -132,7 +132,13 @@ export function createTheme(
         slots?: Record<string, unknown>
       }
       if (!placement?.type) continue
-      if (!manifest.sections[placement.type]) {
+      const section = Object.hasOwn(manifest.sections, placement.type)
+        ? manifest.sections[placement.type]
+        : undefined
+      if (!section) {
+        // The module is part of the deployment but switched off here: its placements keep their data
+        // in the page and come back with it.
+        if (modules.some((m) => Object.hasOwn(m.sections ?? {}, placement.type as string))) continue
         throw new KetError({
           code: 'E_UNKNOWN_SECTION',
           message: `the page places section "${placement.type}", which no composed module provides`,
@@ -147,7 +153,7 @@ export function createTheme(
       try {
         out.push(
           renderRegion(placement.type, {
-            ...sectionSettings(manifest.sections[placement.type]?.settings ?? {}, placement.settings ?? {}),
+            ...sectionSettings(section.settings ?? {}, placement.settings ?? {}),
             // The one key a section gets that is not one of its settings: which page
             // it sits on. Declared nowhere because it is not the author's to declare.
             page: scope['page'],
@@ -194,6 +200,21 @@ export function createTheme(
    */
   const MAX_RENDER_DEPTH = 16
   let depth = 0
+  const nested = (what: string, render: () => string): string => {
+    if (depth >= MAX_RENDER_DEPTH) {
+      throw new KetError({
+        code: 'E_RENDER_TOO_DEEP',
+        message: `${what} more than ${MAX_RENDER_DEPTH} levels deep`,
+        hint: 'a template that renders itself, directly or through another, will not terminate',
+      })
+    }
+    depth++
+    try {
+      return render()
+    } finally {
+      depth--
+    }
+  }
   const renderTemplate = (name: string, scope: Scope, from: string): string => {
     const t = templates[name]
     if (!t) {
@@ -203,25 +224,15 @@ export function createTheme(
         hint: `available templates: ${Object.keys(templates).sort().join(', ') || '(none)'}`,
       })
     }
-    if (depth >= MAX_RENDER_DEPTH) {
-      throw new KetError({
-        code: 'E_RENDER_TOO_DEEP',
-        message: `${from} renders "${name}" more than ${MAX_RENDER_DEPTH} levels deep`,
-        hint: 'a template that renders itself, directly or through another, will not terminate',
-      })
-    }
-    depth++
-    try {
-      return t.render(scope)
-    } finally {
-      depth--
-    }
+    return nested(`${from} renders "${name}"`, () => t.render(scope))
   }
 
   const compileOpts = {
     renderJoint: wiring.renderJoint,
     renderIsland: wiring.renderIsland,
-    renderRegion,
+    // {% region %} counts against the same limit; a page and its sections are not nested templates.
+    renderRegion: (name: string, scope: Scope) =>
+      nested(`region "${name}" renders`, () => renderRegion(name, scope)),
     renderSections: renderSectionsAt,
     renderSlot: renderSlotAt,
     renderTemplate,

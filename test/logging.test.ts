@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test, type TestContext } from 'node:test'
 import {
   bootDeployment,
   bufferedLog,
   callFn,
+  CORE_EVENTS,
   createLogger,
   defineDeployment,
   defineJob,
@@ -426,4 +428,16 @@ test('a sink that throws cannot fail work that already succeeded', async (t) => 
   const served = await fetch(`http://127.0.0.1:${booted.port}/fine/1`)
   assert.equal(served.status, 200)
   assert.equal(await served.text(), '1')
+})
+
+test('the documented event catalogue and CORE_EVENTS name the same events', async () => {
+  const guide = await readFile('packages/docs/content/docs/logging.md', 'utf8')
+  const catalogue = guide.slice(guide.indexOf('## The event catalogue')).split('\n## ')[0]!
+  const documented = [...catalogue.matchAll(/^\| `([a-z_]+)` \| (?:debug|info|warn|error)/gm)].map(
+    (row) => row[1] as string,
+  )
+  assert.deepEqual(documented.toSorted(), [...CORE_EVENTS].toSorted())
+  // Emitted outside the modules that were checked when the list was first written.
+  for (const event of ['contract_warning', 'websocket_closed', 'service_rpc_denied', 'service_rpc_failed'])
+    assert.ok(documented.includes(event), event)
 })

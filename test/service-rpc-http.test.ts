@@ -131,3 +131,61 @@ test('Experiment typed server client uses configured destinations and propagates
   const unknown = await client.call(origin, 'items.list/v1', {})
   assert.equal(unknown.ok ? 'unexpected success' : unknown.error.code, 'unavailable')
 })
+
+test('an unauthenticated upload is refused at its headers and never holds an in-flight slot', async (t) => {
+  let checks = 0
+  const { receiver } = rpcFixture({ serviceRpc: { maxInFlight: 1 } })
+  const spec = receiver.serviceRpc!
+  const booted = await bootDeployment(
+    {
+      ...receiver,
+      serviceRpc: {
+        ...spec,
+        authenticate: (credential, signal) => {
+          checks++
+          return spec.authenticate(credential, signal)
+        },
+      },
+    },
+    { env, port: 0 },
+  )
+  t.after(() => booted.close())
+  const origin = `http://127.0.0.1:${booted.port}`
+  /** Sends the headers and one byte of a two-byte body, then waits. */
+  const unfinished = (credential: string) => {
+    const wire = request(`${origin}${path}/items.list/v1`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${credential}`,
+        'content-type': 'application/json',
+        'content-length': '2',
+      },
+    })
+    t.after(() => wire.destroy())
+    const status = new Promise<number | undefined>((resolve, reject) => {
+      wire.once('response', (response) => {
+        response.resume()
+        resolve(response.statusCode)
+      })
+      wire.once('error', reject)
+      wire.setTimeout(2_000, () => wire.destroy(new Error('no answer before the body arrived')))
+    })
+    wire.write('{')
+    return { wire, status }
+  }
+  assert.equal(await unfinished('not-a-credential').status, 401)
+
+  // A caller that is authenticated does hold the slot while its body arrives.
+  checks = 0
+  const held = unfinished(tokens.north)
+  while (checks === 0) await new Promise((resolve) => setTimeout(resolve, 5))
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.equal((await post(origin, 'items.list/v1', '{}', { authorization: 'Bearer wrong' })).status, 401)
+  assert.equal((await post(origin, 'items.list/v1', '{}')).status, 429)
+  checks = 0
+  held.wire.end('}')
+  assert.equal(await held.status, 200)
+  assert.equal(checks, 0, 'the credential was already verified for this call')
+  assert.equal((await post(origin, 'items.list/v1', '{}')).status, 200)
+  assert.equal(checks, 1)
+})

@@ -4,8 +4,9 @@ import { buildProject, checkProject } from './project.ts'
 import { serveProject } from './server.ts'
 import { createIslandCompiler } from './island-build.ts'
 import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 
-const VERSION = '0.2.0'
+const { version: VERSION } = createRequire(import.meta.url)('../package.json') as { version: string }
 const HELP = `ketjs-view-tools ${VERSION}
 
 Usage:

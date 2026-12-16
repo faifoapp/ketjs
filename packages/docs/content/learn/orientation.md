@@ -49,7 +49,7 @@ The backend lab includes `npm run learn -- list`, lesson text, and selected exec
 
 ## Check version compatibility
 
-This course targets **ketjs {{VERSION}}**. Pin that version while following the examples. The project is under active review and APIs can change before 1.0. Treat deployment exercises as evaluation environments. Keep generated lockfiles so another learner can reproduce your setup.
+This course targets **ketjs {{VERSION}}**. Pin that version while following the examples. Treat deployment exercises as local labs, not as a production configuration. Keep generated lockfiles so another learner can reproduce your setup.
 
 ## Checkpoint
 

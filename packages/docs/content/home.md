@@ -1,6 +1,6 @@
 ---
 title: ketjs — Full-stack TypeScript framework
-description: Build APIs, work with SQLite or PostgreSQL, and create interactive web interfaces with ketjs. Use the full TypeScript stack or just the layer you need.
+description: Build APIs, work with SQLite, PostgreSQL or MySQL, and create interactive web interfaces with ketjs. Use the full TypeScript stack or just the layer you need.
 eyebrow: FULL-STACK TYPESCRIPT
 headline: One framework
 accent: for your entire stack.
@@ -26,7 +26,7 @@ reasons:
     link: See how modules work
 fitTitle: Where to start
 fitDescription: Try a customer portal, an internal dashboard, or a workflow app that needs both screens and server-side rules. For a frontend-only example, this site is built with ketjs-view and served as static files.
-fitLimit: ketjs is intended for evaluation, not production workloads. APIs and data formats can change before 1.0.
+fitLimit: This is a release candidate for 1.1.0. Stable 1.x releases follow Semantic Versioning. Production deployments run on Linux with Node.js 24 or 26. Check the support policy for databases and experimental APIs before you commit.
 features:
   - title: Interactive web pages
     description: Render TSX to HTML on the server. Add interactive filters, forms, and controls with signals and islands, without hydrating the whole page.
@@ -37,7 +37,7 @@ features:
     href: /docs/http/
     visual: api
   - title: Data you can query and migrate
-    description: Define typed models, migrate your schema, and update records in transactions. Start with SQLite or use the PostgreSQL adapter.
+    description: Define typed models, migrate your schema, and update records in transactions. Start with SQLite, or use the PostgreSQL or MySQL 8.4 adapter.
     href: /docs/models/
     visual: database
   - title: Forms that preserve drafts

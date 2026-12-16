@@ -5,6 +5,9 @@ export type PdfImage = {
   height: number
   bytes: Uint8Array
   filter: '/DCTDecode' | '/FlateDecode'
+  colorSpace: '/DeviceGray' | '/DeviceRGB' | '/DeviceCMYK'
+  /** A CMYK JPEG from an Adobe program holds every ink inverted. */
+  inverted?: true
 }
 
 const u32 = (bytes: Uint8Array, at: number) =>
@@ -74,10 +77,17 @@ function png(bytes: Uint8Array): PdfImage {
     rgb[to + 1] = Math.round(raw[from + 1]! * alpha + 255 * (1 - alpha))
     rgb[to + 2] = Math.round(raw[from + 2]! * alpha + 255 * (1 - alpha))
   }
-  return { width, height, bytes: deflateSync(rgb), filter: '/FlateDecode' }
+  return { width, height, bytes: deflateSync(rgb), filter: '/FlateDecode', colorSpace: '/DeviceRGB' }
+}
+
+const JPEG_COLORS: Readonly<Record<number, PdfImage['colorSpace']>> = {
+  1: '/DeviceGray',
+  3: '/DeviceRGB',
+  4: '/DeviceCMYK',
 }
 
 function jpeg(bytes: Uint8Array): PdfImage {
+  let adobe = false
   for (let at = 2; at + 9 < bytes.length; ) {
     if (bytes[at] !== 0xff) {
       at++
@@ -88,8 +98,18 @@ function jpeg(bytes: Uint8Array): PdfImage {
     if ([0xc0, 0xc1, 0xc2, 0xc3].includes(marker)) {
       const height = (bytes[at + 5]! << 8) | bytes[at + 6]!
       const width = (bytes[at + 7]! << 8) | bytes[at + 8]!
-      return { width, height, bytes, filter: '/DCTDecode' }
+      const colorSpace = JPEG_COLORS[bytes[at + 9]!]
+      if (!colorSpace) throw new Error('JPEG images must be grayscale, RGB or CMYK')
+      return {
+        width,
+        height,
+        bytes,
+        filter: '/DCTDecode',
+        colorSpace,
+        ...(adobe && colorSpace === '/DeviceCMYK' ? { inverted: true } : {}),
+      }
     }
+    if (marker === 0xee && String.fromCharCode(...bytes.slice(at + 4, at + 9)) === 'Adobe') adobe = true
     at += 2 + length
   }
   throw new Error('JPEG dimensions are missing')

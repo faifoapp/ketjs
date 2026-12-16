@@ -49,7 +49,8 @@ A root entry is a top-level section. An entry without `path` is a heading. `pare
 and a module parenting onto another module's entry must declare that dependency. Entries whose parents lead
 back to themselves have no root to render under and are refused as `E_MENU_CYCLE`.
 
-Unknown parents, duplicate IDs, dependency violations, and invalid depths are composition errors.
+Unknown parents, duplicate IDs, and dependency violations are composition errors. The tree renders nine levels; deeper
+entries are left out.
 
 ## Permission-aware trees
 

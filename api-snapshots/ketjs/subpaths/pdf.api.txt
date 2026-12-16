@@ -7,6 +7,8 @@ export type PdfImage = {
     height: number;
     bytes: Uint8Array;
     filter: '/DCTDecode' | '/FlateDecode';
+    colorSpace: '/DeviceGray' | '/DeviceRGB' | '/DeviceCMYK';
+    inverted?: true;
 };
 
 ## PdfRenderOptions (type)

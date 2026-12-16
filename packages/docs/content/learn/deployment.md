@@ -1,6 +1,6 @@
 ---
 title: "Prepare an evaluation deployment and upgrade"
-description: "Build an immutable artifact, separate migrations and process roles, and plan a ketjs upgrade before 1.0."
+description: "Build an immutable artifact, separate migrations and process roles, and plan a ketjs upgrade."
 stage: "Verify and operate"
 duration: 45
 lab: "Node terminal"
@@ -37,7 +37,7 @@ Check startup, graceful shutdown, a real API request, a worker execution and a r
 
 Read release notes, compare manifests, review database compatibility, and rebuild under the target version. Test the behavior your deployment uses. Keep rollback artifacts and decide whether the schema change permits rolling back the application independently.
 
-ketjs {{VERSION}} is under active review. Use this exercise for evaluation and learning; APIs may change before 1.0. Do not infer production readiness from a successful local lab.
+This exercise uses ketjs {{VERSION}}. A successful local lab does not show that your own application is ready for production: rehearse its deployment, backup and upgrade in staging, and check the [support policy](/docs/support-policy/).
 
 ## Write the handoff
 

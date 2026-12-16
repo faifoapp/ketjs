@@ -10,7 +10,13 @@ import {
   signal,
   trustedMarkup,
 } from '@faifoapp/ketjs-view'
-import type { HydratedIsland, IslandElement, IslandFactory, Signal } from '@faifoapp/ketjs-view'
+import type {
+  HydratedIsland,
+  IslandController,
+  IslandElement,
+  IslandFactory,
+  Signal,
+} from '@faifoapp/ketjs-view'
 import { document, parseFragment } from './helpers/dom.ts'
 
 type Page = ReturnType<typeof parseFragment>
@@ -224,4 +230,112 @@ test('island hydration: islands nested in discarded markup are hydrated from the
   // A second pass over the same root finds both islands already running.
   assert.deepEqual(manager.hydrate(root(server)), live)
   manager.dispose(root(server))
+})
+
+// Islands that log their life, for reconciliation. `host` places another one inside its markup.
+// Rendering one for a page also disposes it, so only an instance that mounted logs its end.
+const lives = (log: string[]) => {
+  const life = (id: string) => {
+    let mounted = false
+    return {
+      mount: () => {
+        mounted = true
+        log.push(`mount ${id}`)
+      },
+      dispose: () => void (mounted && log.push(`dispose ${id}`)),
+    }
+  }
+  const leaf: IslandFactory<{ id: string }> = (props) => {
+    const count = signal(0)
+    return {
+      view: () => html`<button on:click=${() => count.set((n) => n + 1)}>${props.id}:${count()}</button>`,
+      ...life(props.id),
+    }
+  }
+  const host: IslandFactory<{ id: string; child: string }> = (initial) => {
+    const props = signal(initial)
+    return {
+      view: () => {
+        const child = props().child
+        return html`<section>${child ? trustedMarkup(renderIsland('leaf', leaf, { id: child })) : ''}</section>`
+      },
+      ...life(initial.id),
+      update: (next) => props.set(next as { id: string; child: string }),
+    }
+  }
+  // The same island without `update`: changed props replace it.
+  const fixed: IslandFactory<{ id: string; child: string }> = (props) => {
+    const { update: _, ...controller } = host(props) as IslandController
+    return controller
+  }
+  const registry = { leaf, host, fixed } as Record<string, IslandFactory>
+  return {
+    manager: createIslandManager(domHost(document), registry),
+    leaf: (id: string) => renderIsland('leaf', leaf, { id }),
+    fixed: (id: string, child: string) => renderIsland('fixed', fixed, { id, child }, { key: ['id'] }),
+    host: (id: string, child: string) => renderIsland('host', host, { id, child }, { key: ['id'] }),
+  }
+}
+
+test('island reconciliation: an island inside a preserved island stays inside it, running', () => {
+  const log: string[] = []
+  const { manager, leaf, host } = lives(log)
+  const slot = page(host('outer', 'inner'), leaf('beside'))
+  manager.hydrate(root(slot))
+  const [section, button] = [slot.querySelectorAll('section')[0], slot.querySelectorAll('button')[0]]
+  button?.fire('click')
+  log.length = 0
+
+  const live = manager.reconcile(root(slot), root(page(leaf('beside'), host('outer', 'inner'))))
+
+  assert.match(
+    text(slot),
+    /beside:0.*<section><ket-island[^>]*><button>inner:1<\/button><\/ket-island><\/section>/,
+  )
+  assert.equal(slot.querySelectorAll('section')[0], section)
+  assert.equal(slot.querySelectorAll('button')[1], button, 'the nested instance kept its DOM and state')
+  assert.deepEqual(log, [], 'nothing was mounted or disposed')
+  assert.equal(live.length, 3)
+  button?.fire('click')
+  assert.match(text(slot), /inner:2/)
+})
+
+test('island reconciliation: a nested island leaves its preserved host only through the host', () => {
+  const log: string[] = []
+  const { manager, leaf, host } = lives(log)
+  const slot = page(host('outer', 'inner'))
+  manager.hydrate(root(slot))
+  log.length = 0
+
+  // The host's update removes the nested island, and the page places it on its own instead.
+  manager.reconcile(root(slot), root(page(leaf('inner'), host('outer', ''))))
+  assert.match(
+    text(slot),
+    /^<ket-island[^>]*><button>inner:0<\/button><\/ket-island><ket-island[^>]*><section><\/section>/,
+  )
+  assert.deepEqual(log, ['dispose inner', 'mount inner'])
+
+  // And back: the instance beside the host goes, and the one the host renders is started.
+  log.length = 0
+  manager.reconcile(root(slot), root(page(host('outer', 'inner'))))
+  assert.match(
+    text(slot),
+    /^<ket-island[^>]*><section><ket-island[^>]*><button>inner:0<\/button><\/ket-island><\/section>/,
+  )
+  assert.deepEqual(log, ['dispose inner', 'mount inner'])
+})
+
+test('island reconciliation: a nested island survives the replacement of its host', () => {
+  const log: string[] = []
+  const { manager, leaf, fixed } = lives(log)
+  const slot = page(fixed('outer', 'inner'))
+  manager.hydrate(root(slot))
+  const button = slot.querySelectorAll('button')[0]
+  button?.fire('click')
+  log.length = 0
+
+  manager.reconcile(root(slot), root(page(fixed('outer', ''), leaf('inner'))))
+  assert.equal(slot.querySelectorAll('button')[0], button)
+  assert.match(text(slot), /<section><\/section><\/ket-island><ket-island[^>]*><button>inner:1<\/button>/)
+  assert.deepEqual(log, ['dispose outer', 'mount outer'])
 })

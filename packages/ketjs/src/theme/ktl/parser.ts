@@ -40,15 +40,18 @@ export function parseExpr(src: string, line: number): Expr {
       }
   }
 
-  const pipe = splitTop(s, '|')
-  if (pipe >= 0) {
-    const head = parseExpr(s.slice(0, pipe), line)
-    const rest = s.slice(pipe + 1).trim()
-    const colon = rest.indexOf(':')
-    const name = (colon === -1 ? rest : rest.slice(0, colon)).trim()
-    if (!IDENT.test(name)) throw new KtlSyntaxError(`invalid filter name "${name}" at line ${line}`, line)
-    const arg = colon === -1 ? null : parseExpr(rest.slice(colon + 1), line)
-    return { k: 'filter', src: head, name, arg }
+  // `a | f: x | g` is g(f(a, x)): each filter takes what the one before it returned.
+  const [head, ...filters] = splitParts(s, '|')
+  if (filters.length) {
+    let chain = parseExpr(head as string, line)
+    for (const filter of filters) {
+      const colon = filter.indexOf(':')
+      const name = (colon === -1 ? filter : filter.slice(0, colon)).trim()
+      if (!IDENT.test(name)) throw new KtlSyntaxError(`invalid filter name "${name}" at line ${line}`, line)
+      const arg = colon === -1 ? null : parseExpr(filter.slice(colon + 1), line)
+      chain = { k: 'filter', src: chain, name, arg }
+    }
+    return chain
   }
 
   if ((s.startsWith("'") && s.endsWith("'")) || (s.startsWith('"') && s.endsWith('"')))
@@ -82,15 +85,14 @@ function splitTop(s: string, op: string): number {
       if (op === '>' || op === '<') {
         if (s[i + 1] === '=') continue
       }
-      if (op === '|' && (s[i + 1] === '|' || s[i - 1] === '|')) continue
       return i
     }
   }
   return -1
 }
 
-// Every top-level part, for an argument list. splitTop finds the first operator;
-// this one keeps going, which is what a comma-separated list needs.
+// Every top-level part, for an argument list or a filter chain. splitTop finds the first
+// operator; this one keeps going. An empty part is kept: whether it is allowed is the caller's.
 function splitParts(s: string, sep: string): string[] {
   const out: string[] = []
   let q: string | null = null
@@ -111,14 +113,14 @@ function splitParts(s: string, sep: string): string[] {
     }
   }
   out.push(s.slice(start))
-  return out.map((p) => p.trim()).filter(Boolean)
+  return out.map((p) => p.trim())
 }
 
 export function parse(src: string): Node[] {
   const tokens: Token[] = lex(src)
   let i = 0
 
-  const parseBlock = (stopAt: string[]): { nodes: Node[]; stopped: string; line: number } => {
+  const parseBlock = (stopAt: string[], opened?: Token): { nodes: Node[]; stopped: string } => {
     const nodes: Node[] = []
     while (i < tokens.length) {
       const t = tokens[i] as Token
@@ -135,15 +137,15 @@ export function parse(src: string): Node[] {
       }
       const words = t.value.split(/\s+/)
       const head = words[0] as string
-      if (stopAt.includes(head)) return { nodes, stopped: head, line: t.line }
+      if (stopAt.includes(head)) return { nodes, stopped: head }
 
       if (head === 'if') {
         i++
-        const thenPart = parseBlock(['else', 'endif'])
+        const thenPart = parseBlock(['else', 'endif'], t)
         let elsePart: Node[] = []
         if (thenPart.stopped === 'else') {
           i++
-          const e = parseBlock(['endif'])
+          const e = parseBlock(['endif'], t)
           elsePart = e.nodes
         }
         i++
@@ -160,7 +162,7 @@ export function parse(src: string): Node[] {
         const m = /^for\s+([a-zA-Z_][a-zA-Z0-9_]*)\s+in\s+(.+)$/.exec(t.value)
         if (!m) throw new KtlSyntaxError(`bad for-loop at line ${t.line}: {% ${t.value} %}`, t.line)
         i++
-        const body = parseBlock(['endfor'])
+        const body = parseBlock(['endfor'], t)
         i++
         nodes.push({
           k: 'for',
@@ -191,7 +193,7 @@ export function parse(src: string): Node[] {
         if (!m) throw new KtlSyntaxError(`bad render tag at line ${t.line}: {% ${t.value} %}`, t.line)
         const args: Record<string, Expr> = {}
         if (m[2]) {
-          for (const pair of splitParts(m[2], ',')) {
+          for (const pair of splitParts(m[2], ',').filter(Boolean)) {
             const at = pair.indexOf(':')
             if (at === -1)
               throw new KtlSyntaxError(`render argument needs "name: value" at line ${t.line}`, t.line)
@@ -233,7 +235,12 @@ export function parse(src: string): Node[] {
       }
       throw new KtlSyntaxError(`unknown tag "{% ${t.value} %}" at line ${t.line}`, t.line)
     }
-    return { nodes, stopped: '', line: 0 }
+    if (opened)
+      throw new KtlSyntaxError(
+        `{% ${opened.value} %} at line ${opened.line} has no {% ${stopAt.at(-1)} %}`,
+        opened.line,
+      )
+    return { nodes, stopped: '' }
   }
 
   const out = parseBlock([])

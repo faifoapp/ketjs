@@ -55,6 +55,17 @@ export type RatePolicy = {
   windowMs: number
 }
 
+/**
+ * A policy whose limit is not a number has no limit: every comparison with NaN is
+ * false, so each request was allowed. `Number()` of a mistyped environment variable
+ * is how one gets here, and a security control must not fail that quietly.
+ */
+const wholeNumber = (policy: RatePolicy, field: 'limit' | 'windowMs'): number => {
+  const value = Math.floor(policy[field])
+  if (Number.isNaN(value)) throw new RangeError(`rate policy "${policy.action}": ${field} must be a number`)
+  return Math.max(1, value)
+}
+
 export type RateVerdict = {
   ok: boolean
   /** Allowance left in this window. Zero when refused. */
@@ -79,8 +90,8 @@ export async function claimRateSlot(
   policy: RatePolicy,
   o: { now?: Date } = {},
 ): Promise<RateVerdict> {
-  const limit = Math.max(1, Math.floor(policy.limit))
-  const windowMs = Math.max(1, Math.floor(policy.windowMs))
+  const limit = wholeNumber(policy, 'limit')
+  const windowMs = wholeNumber(policy, 'windowMs')
   const now = o.now ?? new Date()
   const action = policy.action.slice(0, 120)
   const id = idOf(action, policy.key)

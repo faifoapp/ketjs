@@ -15,7 +15,7 @@ Use `feat/` or `fix/` branches from the integration line. Write source, commit m
 
 ## Verify the affected deployment
 
-Identify the application's complete deployment composition before running checks. Run focused producer contract checks and the affected consumer behavior. Documentation-only changes need a content and diff check. Integration carries no CI; broad verification belongs to promotion into develop and release gates.
+Identify the application's complete deployment composition before running checks. Run focused producer contract checks and the affected consumer behavior. Documentation-only changes need a content and diff check. Integration runs only the version gate, when VERSION or CHANGE_LOG changes; broad verification belongs to promotion into develop and release gates.
 
 Do not substitute a successful package build for a test, browser check or deployed result. Report what was actually checked and what remains unverified.
 

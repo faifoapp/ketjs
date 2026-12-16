@@ -87,8 +87,16 @@ export const layerOrderCss = (order: readonly string[] = LAYER_ORDER): string =>
  */
 const CSS_VALUE = /^[\w\s#.,%()/+*-]{0,200}$/
 
+/** An open bracket or comment would take in the rest of the stylesheet, `}` and all. */
+const closesWhatItOpens = (value: string): boolean => {
+  if (value.includes('/*')) return false
+  let depth = 0
+  for (const c of value) if ((depth += c === '(' ? 1 : c === ')' ? -1 : 0) < 0) return false
+  return depth === 0
+}
+
 export const isTokenValue = (value: unknown): value is string =>
-  typeof value === 'string' && CSS_VALUE.test(value)
+  typeof value === 'string' && CSS_VALUE.test(value) && closesWhatItOpens(value)
 
 /**
  * The tokens of a record that are safe to render, and nothing else.

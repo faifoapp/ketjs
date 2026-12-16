@@ -403,3 +403,69 @@ test('hydration: adopted entries know their places, so the first reorder moves o
   assert.equal(container.innerHTML.replace(/<!--.*?-->/g, ''), '<ul><li>c</li><li>a</li><li>b</li></ul>')
   assert.deepEqual(moved, ['c'], 'a and b were already in order')
 })
+
+const clientHtml = (view: TemplateResult): string => {
+  const container = document.createElement('div')
+  createRoot(domHost(document), container as unknown as HostNode).render(view)
+  return container.innerHTML
+}
+const serverHtml = (view: TemplateResult): string => parseFragment(renderToStaticString(view)).innerHTML
+
+test('templates: static text and attributes read the same from the server and the client', () => {
+  const views = [
+    html`<p title="a &amp; b &quot;q&quot;">A&nbsp;B &copy; 5 &lt; 6 &#8364; &#x20AC; &#150; &mdash; &check;</p>`,
+    html`<p title="?a=1&copy=2&lt">Tom & Jerry &amp; R&D &copy 2026 &amp;lt;b&amp;gt;</p>`,
+    html`<textarea>&lt;b&gt; &amp;</textarea>`,
+  ]
+  for (const view of views) assert.equal(clientHtml(view), serverHtml(view))
+  assert.equal(
+    renderToStaticString(views[0] as TemplateResult),
+    '<p title="a &amp; b &quot;q&quot;">A\u00a0B \u00a9 5 &lt; 6 \u20ac \u20ac \u2013 \u2014 \u2713</p>',
+  )
+  assert.equal(
+    renderToStaticString(views[1] as TemplateResult),
+    '<p title="?a=1&amp;copy=2&lt;">Tom &amp; Jerry &amp; R&amp;D \u00a9 2026 &amp;lt;b&amp;gt;</p>',
+  )
+})
+
+test('templates: a decoded reference is text, and a value that looks like one is not decoded', () => {
+  assert.equal(
+    renderToStaticString(html`<p title="&lt;i&gt;">&lt;script&gt;${'&lt;b&gt;'}</p>`),
+    '<p title="&lt;i&gt;">&lt;script>&amp;lt;b&amp;gt;</p>',
+  )
+  assert.equal(
+    clientHtml(html`<p title="&lt;i&gt;">&lt;script&gt;${'&lt;b&gt;'}</p>`),
+    '<p title="&lt;i&gt;">&lt;script&gt;&amp;lt;b&amp;gt;</p>',
+  )
+  // U+FFFC marks a hole inside the parser; spelled as a reference it stays a character.
+  assert.equal(renderToStaticString(html`<p>&#xFFFC;0&#xFFFC;${'x'}</p>`), '<p>\ufffc0\ufffcx</p>')
+})
+
+test('templates: fixed CSS and script are code, so nothing in them is decoded or escaped', () => {
+  const view = html`<style>a::after { content: "&amp;" }</style><script>if (a && b) go("&lt;")</script>`
+  assert.equal(
+    renderToStaticString(view),
+    '<style>a::after { content: "&amp;" }</style><script>if (a && b) go("&lt;")</script>',
+  )
+})
+
+test('templates: an unknown character reference is refused where it is written', () => {
+  assert.throws(() => renderToString(html`<p>&nosuchname;</p>`), {
+    code: 'E_TEMPLATE_ENTITY',
+    message: /&nosuchname;/,
+  })
+})
+
+test('templates: markup that never ends is an error, not a hang', () => {
+  const broken: Array<[() => TemplateResult, RegExp]> = [
+    [() => html`<div`, /<div/],
+    [() => html`<p>${'x'}</p><div class="a`, /class/],
+    [() => html`<div class='a ${'x'}`, /class/],
+    [() => html`<div class=`, /<div/],
+    [() => html`<p>a <!-- note</p>`, /<!--/],
+    [() => html`<p>text</p`, /<\/p/],
+    [() => html`<p>1 < 2`, /</],
+  ]
+  for (const [view, near] of broken)
+    assert.throws(() => renderToString(view()), { code: 'E_TEMPLATE_SYNTAX', message: near })
+})

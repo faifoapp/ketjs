@@ -3,6 +3,8 @@ name: Deploy documentation
 on:
   push:
     branches: [master]
+  # Rebuild the site by hand when a Cloudflare build did not reach production.
+  workflow_dispatch:
 
 permissions:
   contents: read

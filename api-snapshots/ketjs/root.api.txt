@@ -65,6 +65,16 @@ export type BootDeploymentOptions = {
     openLog?: OpenLog;
 };
 
+## BootWorkerOptions (type)
+export type BootWorkerOptions = {
+    env?: Record<string, string | undefined>;
+    workerId?: string;
+    now?: () => Date;
+    random?: () => number;
+    log?: (entry: WorkerLog) => void;
+    openLog?: OpenLog;
+};
+
 ## BootedDeployment (type)
 export type BootedDeployment = {
     name: string;
@@ -134,7 +144,33 @@ export type BrowserNavigation = {
 };
 
 ## CORE_EVENTS (value)
-const CORE_EVENTS: readonly ['boot', 'shutdown', 'http_request', 'unhandled', 'http_binding_failed', 'http_binding_output', 'fn_call', 'fn_error', 'fn_denied', 'policy_denied', 'job_started', 'job_completed', 'job_retrying', 'job_discarded', 'job_cancelled', 'job_ignored_abort', 'rate_limited', 'rate_pruned', 'schedule_fired', 'schedule_error', 'worker_tick_error', 'queue_notifier_unavailable', 'log_dropped', 'log_driver_failed'];
+const CORE_EVENTS: readonly ['boot', 'contract_warning', 'shutdown', 'http_request', 'unhandled', 'http_binding_failed', 'http_binding_output', 'websocket_closed', 'fn_call', 'fn_error', 'fn_denied', 'policy_denied', 'service_rpc_denied', 'service_rpc_failed', 'job_started', 'job_completed', 'job_retrying', 'job_discarded', 'job_cancelled', 'job_ignored_abort', 'job_heartbeat_failed', 'rate_limited', 'rate_pruned', 'schedule_fired', 'schedule_error', 'worker_tick_error', 'queue_notifier_unavailable', 'log_dropped', 'log_driver_failed'];
+
+## CallOptions (type)
+export type CallOptions = {
+    adapter: Adapter;
+    manifest: Manifest;
+    dryRun?: boolean;
+    actor?: string | null;
+    correlationId?: string | null;
+    idempotencyKey?: string | null;
+    idempotencyNamespace?: string | null;
+    idempotencyDigest?: string | null;
+    scope?: import('../types.ts').Scope;
+    allow?: readonly string[] | null;
+    queueNotify?: boolean;
+    timezone?: string;
+    log?: Logger;
+};
+
+## CallResult (type)
+export type CallResult = {
+    ok: true;
+    value: unknown;
+    writes: WriteRecord[];
+    dryRun: boolean;
+    replayed?: boolean;
+};
 
 ## Catalog (type)
 export type Catalog = Record<string, Message>;
@@ -459,6 +495,14 @@ export declare class Diagnostics {
 ## Dialect (type)
 export type Dialect = 'sqlite' | 'postgres' | 'mysql';
 
+## DiffItem (type)
+export type DiffItem = {
+    severity: Severity;
+    code: string;
+    message: string;
+    hint?: string;
+};
+
 ## Drop (type)
 export type Drop = Record<string, unknown>;
 
@@ -492,7 +536,7 @@ export type DurableJob = {
     updatedAt: string;
 };
 
-## EVENT_PREFIX (value)
+## EVENT_PREFIX (value, experimental)
 const EVENT_PREFIX = "on:";
 
 ## EachResult (type)
@@ -843,10 +887,10 @@ export type GroupSpec = {
     timezone?: string;
 };
 
-## HOLE_MARKER (value)
+## HOLE_MARKER (value, experimental)
 const HOLE_MARKER = "k";
 
-## HOLE_OPEN (value)
+## HOLE_OPEN (value, experimental)
 const HOLE_OPEN = "k[";
 
 ## Host (type)
@@ -1940,6 +1984,8 @@ export type PdfImage = {
     height: number;
     bytes: Uint8Array;
     filter: '/DCTDecode' | '/FlateDecode';
+    colorSpace: '/DeviceGray' | '/DeviceRGB' | '/DeviceCMYK';
+    inverted?: true;
 };
 
 ## PdfRenderOptions (type)
@@ -2188,7 +2234,9 @@ export declare class Query {
     preload(...names: string[]): Query;
     get touches(): string[];
     get effect(): 'read' | 'write';
-    toSQL(dialect?: Dialect): Sql;
+    toSQL(dialect?: Dialect, { timezone }?: {
+        timezone?: string;
+    }): Sql;
     toJSON(): {
         kind: QueryKind;
         model: string;
@@ -2462,11 +2510,20 @@ export type RuntimeConfig = {
 ## RuntimeDefaults (type)
 export type RuntimeDefaults = Partial<Omit<RuntimeConfig, 'developmentIdentity'>>;
 
+## RuntimeOptions (type)
+export type RuntimeOptions = {
+    env?: Record<string, string | undefined>;
+    port?: number;
+    role?: LogProcess;
+    openLog?: OpenLog;
+};
+
 ## S3StorageOptions (type)
 export type S3StorageOptions = SigV4Credentials & {
     endpoint: string;
     bucket: string;
     pathStyle?: boolean;
+    timeoutMs?: number;
     fetch?: typeof globalThis.fetch;
     now?: () => Date;
 };
@@ -2581,6 +2638,58 @@ export type ServeContext = {
     reportsOf: (url: URL, req: IncomingMessage, target: string) => Promise<import('../types.ts').ComposedReport[]>;
     sessionsOf: (url: URL, req: IncomingMessage) => Promise<Sessions | null>;
     storageOf: (url: URL, req: IncomingMessage) => Promise<Storage>;
+};
+
+## ServeOpts (type)
+export type ServeOpts = {
+    shutdownGraceMs?: number;
+    readiness?: ReadinessOptions;
+    manifest: Manifest;
+    adapter?: Adapter | null;
+    pool?: AdapterPool;
+    resolveDatastore?: (url: URL, req: IncomingMessage) => string | null;
+    theme?: ThemeRuntime | ((url: URL, req: IncomingMessage) => Promise<ThemeRuntime | null>);
+    islandClients?: ThemeRuntime['clients'] | ((url: URL, req: IncomingMessage) => Promise<ThemeRuntime['clients']>);
+    islandNames?: readonly string[] | ((url: URL, req: IncomingMessage) => Promise<readonly string[]>);
+    browserBehaviors?: ThemeRuntime['behaviors'] | ((url: URL, req: IncomingMessage) => Promise<ThemeRuntime['behaviors']>);
+    buildId?: string;
+    port?: number;
+    securityHeaders?: SecurityHeaders;
+    streamStore?: StreamStore;
+    resolveStream?: (id: string, url: URL, req: IncomingMessage) => string | null | Promise<string | null>;
+    streamTimeoutMs?: number;
+    streamPollMs?: number;
+    maxJsonBodyBytes?: number;
+    rateLimit?: (url: URL, req: IncomingMessage) => RatePolicy | null;
+    log?: Logger;
+    renderErrorPage?: (o: {
+        code: string;
+        status: number;
+        url: URL;
+        req: IncomingMessage;
+    }) => Promise<string | null>;
+    resolveLocale?: (url: URL, req: IncomingMessage) => string;
+    resolveScope?: (url: URL, req: IncomingMessage) => Scope | Promise<Scope>;
+    resolveActor?: (url: URL, req: IncomingMessage) => string | null | Promise<string | null>;
+    onFunctionDenied?: (event: {
+        fn: string;
+        actor: string;
+        scope: Scope;
+    }, url: URL, req: IncomingMessage) => Promise<void>;
+    resolveAllow?: (url: URL, req: IncomingMessage) => Promise<readonly string[] | null>;
+    resolveIdentityOrigin?: (url: URL, req: IncomingMessage) => Promise<'session' | 'request' | null>;
+    functionLog?: (tenant: string, scope: Scope, actor: string | null, correlationId: string) => Logger;
+    errorDetail?: boolean;
+    timezone?: string;
+    queueNotify?: boolean;
+    assets?: AssetMount | AssetMount[];
+    routes?: Record<string, HttpRouteEntry>;
+    pageRender?: (scope: Record<string, unknown>) => RouteResult | null;
+    pageScope?: (url: URL, req: IncomingMessage) => Record<string, unknown> | Promise<Record<string, unknown>>;
+    pagePrivate?: (url: URL, req: IncomingMessage) => boolean;
+    siteTokens?: (url: URL, req: IncomingMessage) => Promise<Record<string, string> | null>;
+    cascadeLayers?: readonly string[];
+    pageRegion?: string;
 };
 
 ## ServeSpec (type)
@@ -2820,6 +2929,9 @@ export type Sessions = {
     sweep(): Promise<number>;
 };
 
+## Severity (type)
+export type Severity = 'breaking' | 'risky' | 'safe';
+
 ## SigV4Credentials (type)
 export type SigV4Credentials = {
     accessKeyId: string;
@@ -2907,6 +3019,9 @@ export type StreamStore = {
     sweep(olderThanMs: number): Promise<number>;
 };
 
+## Streams (type)
+export type Streams = Awaited<ReturnType<typeof createStreams>>;
+
 ## StyleEntry (type)
 export type StyleEntry = string | URL | {
     href: string | URL;
@@ -2932,6 +3047,28 @@ export type TemplateResult = {
     [RESULT]: true;
     strings: readonly string[];
     values: unknown[];
+};
+
+## TenantSpec (type)
+export type TenantSpec = {
+    resolve: (url: URL, req: IncomingMessage) => string | null;
+    open: (key: string, config: RuntimeConfig) => Adapter | Promise<Adapter>;
+    openRead?: (key: string, config: RuntimeConfig) => Adapter | Promise<Adapter>;
+    exists?: (key: string, config: RuntimeConfig) => boolean | Promise<boolean>;
+    list: () => Promise<string[]>;
+    max?: number;
+    idleMs?: number;
+};
+
+## Tenants (type)
+export type Tenants = {
+    keyOf: (url: URL, req: IncomingMessage) => string;
+    pool: AdapterPool | null;
+    with: <T>(key: string, fn: (t: Tenant) => Promise<T>) => Promise<T>;
+    ofRequest: <T>(url: URL, req: IncomingMessage, fn: (t: Tenant) => Promise<T>) => Promise<T>;
+    listen: (key: string, channel: string, onMessage: (payload: string) => void, onReady?: () => void) => Promise<() => Promise<void>>;
+    keys: () => Promise<string[]>;
+    close: () => Promise<void>;
 };
 
 ## TraceEnd (type)
@@ -3054,6 +3191,29 @@ export type WorkerLog = {
     durationMs?: number;
     error?: string;
     errorCode?: string;
+};
+
+## WorkerSpec (type)
+export type WorkerSpec = {
+    queues: Record<string, number>;
+    pollMinMs?: number;
+    pollMaxMs?: number;
+    tenantRefreshMs?: number;
+    leaseMs?: number;
+    shutdownGraceMs?: number;
+    scheduleSweepMs?: number;
+};
+
+## Workspace (type)
+export type Workspace = {
+    deployments: Record<string, Manifest>;
+    datastores: Record<string, {
+        schema: Schema;
+        deployments: string[];
+        modules: string[];
+    }>;
+    shared: string[];
+    soloed: Record<string, string[]>;
 };
 
 ## WorkspaceDeclaration (type)
@@ -3190,13 +3350,10 @@ const changeset: (manifest: Manifest, model: string, params: Row, base?: Row | n
 ## checkLayerOrder (value)
 export declare function checkLayerOrder(order?: readonly string[]): readonly string[];
 
-## claimDue (value)
-export declare function claimDue(adapter: Adapter, manifest: Manifest, o: {
-    now: Date;
-    timezone: string;
-}): Promise<ScheduleClaim[]>;
+## claimDue (value, experimental)
+export declare function claimDue(adapter: Adapter, manifest: Manifest, o: Clock): Promise<ScheduleClaim[]>;
 
-## claimRateSlot (value)
+## claimRateSlot (value, experimental)
 export declare function claimRateSlot(adapter: Adapter, policy: RatePolicy, o?: {
     now?: Date;
 }): Promise<RateVerdict>;
@@ -3256,7 +3413,7 @@ export declare function consoleLog(options?: ConsoleLogOptions): LogDriver;
 ## countPlacements (value)
 const countPlacements: (layout: readonly Placement[]) => number;
 
-## countingHost (value)
+## countingHost (value, experimental)
 export declare function countingHost(): CountingHost;
 
 ## createAdapterPool (value)
@@ -3304,7 +3461,7 @@ export declare function createFormSession<T extends FormValues, R = unknown>(con
     dispose(): void;
 };
 
-## createIdempotency (value)
+## createIdempotency (value, experimental)
 export declare function createIdempotency(adapter: Adapter, o?: {
     now?: () => string;
 }): Promise<{
@@ -3472,10 +3629,10 @@ export declare function each<T>(items: Iterable<T>, keyOf: (item: T, i: number) 
 export declare function effect(fn: () => Cleanup): () => void;
 export declare function effect(fn: () => void): () => void;
 
-## effectStorage (value)
+## effectStorage (value, experimental)
 export declare function effectStorage(storage: Storage, effects: readonly string[], operation: string): Storage;
 
-## effectTransport (value)
+## effectTransport (value, experimental)
 export declare function effectTransport(transport: OutboundTransport, effects: readonly string[], operation: string): OutboundTransport;
 
 ## encodeListState (value)
@@ -3601,7 +3758,7 @@ export declare function isDateText(value: unknown): value is string;
 ## isDefectError (value)
 const isDefectError: (code: string) => boolean;
 
-## isEach (value)
+## isEach (value, experimental)
 const isEach: (v: unknown) => v is EachResult;
 
 ## isGroupInterval (value)
@@ -3622,7 +3779,7 @@ const isNull: (c: Col) => Expr;
 ## isPlacementId (value)
 const isPlacementId: (value: unknown) => value is string;
 
-## isResult (value)
+## isResult (value, experimental)
 const isResult: (v: unknown) => v is TemplateResult;
 
 ## isSameOriginRequest (value)
@@ -3743,7 +3900,7 @@ export declare function multiLog(drivers: readonly LogDriver[]): LogDriver;
 ## multipart (value)
 export declare function multipart(source: AsyncIterable<Uint8Array>, contentType: string, options?: MultipartOptions): AsyncGenerator<MultipartPart>;
 
-## mysqlDialect (value)
+## mysqlDialect (value, experimental)
 const mysqlDialect: Readonly<Pick<Adapter, 'quoteIdent' | 'columnSql'>>;
 
 ## namespacedStorage (value)
@@ -3831,7 +3988,7 @@ const permissionDigest: (value: unknown) => string;
 ## permissionInventory (value)
 export declare function permissionInventory(manifest: Manifest): PermissionInventory;
 
-## physicalSchemaIssues (value)
+## physicalSchemaIssues (value, experimental)
 export declare function physicalSchemaIssues(adapter: Adapter, previous: Schema, target: Schema): Promise<string[]>;
 
 ## placementIdErrors (value)
@@ -3857,7 +4014,7 @@ const prettyLog: (options?: Omit<ConsoleLogOptions, 'pretty'>) => LogDriver;
 ## project (value)
 export declare function project(fnKey: string, output: Record<string, string>, value: unknown, returns?: FnReturns): unknown;
 
-## pruneRateSlots (value)
+## pruneRateSlots (value, experimental)
 export declare function pruneRateSlots(adapter: Adapter, o?: {
     olderThanMs?: number;
     now?: Date;
@@ -4195,70 +4352,10 @@ export type Preload = {
 ### packages/ketjs/dist/data/query.d.ts — QueryKind
 export type QueryKind = 'select' | 'count' | 'delete' | 'group';
 
-### packages/ketjs/dist/kernel/diff.d.ts — DiffItem
-export type DiffItem = {
-    severity: Severity;
-    code: string;
-    message: string;
-    hint?: string;
-};
-
-### packages/ketjs/dist/kernel/diff.d.ts — Severity
-export type Severity = 'breaking' | 'risky' | 'safe';
-
-### packages/ketjs/dist/kernel/workspace.d.ts — WorkerSpec
-export type WorkerSpec = {
-    queues: Record<string, number>;
-    pollMinMs?: number;
-    pollMaxMs?: number;
-    tenantRefreshMs?: number;
-    leaseMs?: number;
-    shutdownGraceMs?: number;
-    scheduleSweepMs?: number;
-};
-
-### packages/ketjs/dist/kernel/workspace.d.ts — Workspace
-export type Workspace = {
-    deployments: Record<string, Manifest>;
-    datastores: Record<string, {
-        schema: Schema;
-        deployments: string[];
-        modules: string[];
-    }>;
-    shared: string[];
-    soloed: Record<string, string[]>;
-};
-
 ### packages/ketjs/dist/pdf/markup.d.ts — ReportText
 export type ReportText = {
     kind: 'text';
     value: string;
-};
-
-### packages/ketjs/dist/server/fn.d.ts — CallOptions
-export type CallOptions = {
-    adapter: Adapter;
-    manifest: Manifest;
-    dryRun?: boolean;
-    actor?: string | null;
-    correlationId?: string | null;
-    idempotencyKey?: string | null;
-    idempotencyNamespace?: string | null;
-    idempotencyDigest?: string | null;
-    scope?: import('../types.ts').Scope;
-    allow?: readonly string[] | null;
-    queueNotify?: boolean;
-    timezone?: string;
-    log?: Logger;
-};
-
-### packages/ketjs/dist/server/fn.d.ts — CallResult
-export type CallResult = {
-    ok: true;
-    value: unknown;
-    writes: WriteRecord[];
-    dryRun: boolean;
-    replayed?: boolean;
 };
 
 ### packages/ketjs/dist/server/form.d.ts — ValidationSource
@@ -4273,58 +4370,6 @@ export type AssetMount = {
 
 ### packages/ketjs/dist/server/http.d.ts — HttpRoute
 type HttpRoute = (url: URL, req: IncomingMessage, params: RouteParams) => Promise<RouteResult> | RouteResult;
-
-### packages/ketjs/dist/server/http.d.ts — ServeOpts
-export type ServeOpts = {
-    shutdownGraceMs?: number;
-    readiness?: ReadinessOptions;
-    manifest: Manifest;
-    adapter?: Adapter | null;
-    pool?: AdapterPool;
-    resolveDatastore?: (url: URL, req: IncomingMessage) => string | null;
-    theme?: ThemeRuntime | ((url: URL, req: IncomingMessage) => Promise<ThemeRuntime | null>);
-    islandClients?: ThemeRuntime['clients'] | ((url: URL, req: IncomingMessage) => Promise<ThemeRuntime['clients']>);
-    islandNames?: readonly string[] | ((url: URL, req: IncomingMessage) => Promise<readonly string[]>);
-    browserBehaviors?: ThemeRuntime['behaviors'] | ((url: URL, req: IncomingMessage) => Promise<ThemeRuntime['behaviors']>);
-    buildId?: string;
-    port?: number;
-    securityHeaders?: SecurityHeaders;
-    streamStore?: StreamStore;
-    resolveStream?: (id: string, url: URL, req: IncomingMessage) => string | null | Promise<string | null>;
-    streamTimeoutMs?: number;
-    streamPollMs?: number;
-    maxJsonBodyBytes?: number;
-    rateLimit?: (url: URL, req: IncomingMessage) => RatePolicy | null;
-    log?: Logger;
-    renderErrorPage?: (o: {
-        code: string;
-        status: number;
-        url: URL;
-        req: IncomingMessage;
-    }) => Promise<string | null>;
-    resolveLocale?: (url: URL, req: IncomingMessage) => string;
-    resolveScope?: (url: URL, req: IncomingMessage) => Scope | Promise<Scope>;
-    resolveActor?: (url: URL, req: IncomingMessage) => string | null | Promise<string | null>;
-    onFunctionDenied?: (event: {
-        fn: string;
-        actor: string;
-        scope: Scope;
-    }, url: URL, req: IncomingMessage) => Promise<void>;
-    resolveAllow?: (url: URL, req: IncomingMessage) => Promise<readonly string[] | null>;
-    resolveIdentityOrigin?: (url: URL, req: IncomingMessage) => Promise<'session' | 'request' | null>;
-    functionLog?: (tenant: string, scope: Scope, actor: string | null, correlationId: string) => Logger;
-    errorDetail?: boolean;
-    timezone?: string;
-    queueNotify?: boolean;
-    assets?: AssetMount | AssetMount[];
-    routes?: Record<string, HttpRouteEntry>;
-    pageRender?: (scope: Record<string, unknown>) => RouteResult | null;
-    pageScope?: (url: URL, req: IncomingMessage) => Record<string, unknown> | Promise<Record<string, unknown>>;
-    pagePrivate?: (url: URL, req: IncomingMessage) => boolean;
-    siteTokens?: (url: URL, req: IncomingMessage) => Promise<Record<string, string> | null>;
-    cascadeLayers?: readonly string[];
-    pageRegion?: string;
-};
 
 ### packages/ketjs/dist/server/idem.d.ts — IdemRecord
 export type IdemRecord = {
@@ -4347,12 +4392,10 @@ export type EnqueueJobOptions = Omit<JobEnqueueOptions, 'company'> & {
 ### packages/ketjs/dist/server/respond.d.ts — RESPONSE
 const RESPONSE: unique symbol;
 
-### packages/ketjs/dist/server/runtime.d.ts — RuntimeOptions
-type RuntimeOptions = {
-    env?: Record<string, string | undefined>;
-    port?: number;
-    role?: LogProcess;
-    openLog?: OpenLog;
+### packages/ketjs/dist/server/schedule.d.ts — Clock
+type Clock = {
+    now: Date;
+    timezone: string;
 };
 
 ### packages/ketjs/dist/server/service-rpc-client.d.ts — CallOptions
@@ -4407,9 +4450,6 @@ export type StreamOptions = {
     flushEvery?: number;
 };
 
-### packages/ketjs/dist/server/stream.d.ts — Streams
-export type Streams = Awaited<ReturnType<typeof createStreams>>;
-
 ### packages/ketjs/dist/server/streamstore.d.ts — Batch
 export type Batch = {
     seq: number;
@@ -4434,28 +4474,6 @@ export type Tenant = {
     sessions: Sessions | null;
 };
 
-### packages/ketjs/dist/server/tenants.d.ts — TenantSpec
-export type TenantSpec = {
-    resolve: (url: URL, req: IncomingMessage) => string | null;
-    open: (key: string, config: RuntimeConfig) => Adapter | Promise<Adapter>;
-    openRead?: (key: string, config: RuntimeConfig) => Adapter | Promise<Adapter>;
-    exists?: (key: string, config: RuntimeConfig) => boolean | Promise<boolean>;
-    list: () => Promise<string[]>;
-    max?: number;
-    idleMs?: number;
-};
-
-### packages/ketjs/dist/server/tenants.d.ts — Tenants
-export type Tenants = {
-    keyOf: (url: URL, req: IncomingMessage) => string;
-    pool: AdapterPool | null;
-    with: <T>(key: string, fn: (t: Tenant) => Promise<T>) => Promise<T>;
-    ofRequest: <T>(url: URL, req: IncomingMessage, fn: (t: Tenant) => Promise<T>) => Promise<T>;
-    listen: (key: string, channel: string, onMessage: (payload: string) => void, onReady?: () => void) => Promise<() => Promise<void>>;
-    keys: () => Promise<string[]>;
-    close: () => Promise<void>;
-};
-
 ### packages/ketjs/dist/server/tracing.d.ts — TraceFields
 type TraceFields = {
     kind: 'request';
@@ -4474,16 +4492,6 @@ type TraceFields = {
     jobId: string;
     queue: string;
     attempt: number;
-};
-
-### packages/ketjs/dist/server/worker.d.ts — BootWorkerOptions
-type BootWorkerOptions = {
-    env?: Record<string, string | undefined>;
-    workerId?: string;
-    now?: () => Date;
-    random?: () => number;
-    log?: (entry: WorkerLog) => void;
-    openLog?: OpenLog;
 };
 
 ### packages/ketjs/dist/theme/ktl/compile.d.ts — CompileOpts

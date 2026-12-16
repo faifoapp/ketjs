@@ -44,18 +44,27 @@ const skin = defineModule({
   assets: extra,
   styles: ['extra.css'],
   routes: {
-    '/skin':
-      (ctx: ServeContext): Route =>
-      async (url, req) =>
-        page({
-          body: ctx.document({
-            lang: ctx.localeOf(url, req),
-            head: await ctx.styles(req),
-            body: html`<h1>skin</h1>`,
+    '/skin': {
+      anonymous: true,
+      handler:
+        (ctx: ServeContext): Route =>
+        async (url, req) =>
+          page({
+            body: ctx.document({
+              lang: ctx.localeOf(url, req),
+              head: await ctx.styles(req),
+              body: html`<h1>skin</h1>`,
+            }),
           }),
-        }),
-    '/catalog/new': () => async () => page({ body: html`<h1>new product</h1>` }),
-    '/catalog/{slug}': () => async (_url, _req, params) => page({ body: html`<h1>${params.slug}</h1>` }),
+    },
+    '/catalog/new': {
+      anonymous: true,
+      handler: () => async () => page({ body: html`<h1>new product</h1>` }),
+    },
+    '/catalog/{slug}': {
+      anonymous: true,
+      handler: () => async (_url, _req, params) => page({ body: html`<h1>${params.slug}</h1>` }),
+    },
   },
 })
 
@@ -203,16 +212,19 @@ test('serving: a package stylesheet is linked, fingerprinted and served from its
     name: 'package_consumer',
     styles: [packageStyle],
     routes: {
-      '/package-style':
-        (ctx: ServeContext): Route =>
-        async (url, req) =>
-          page({
-            body: ctx.document({
-              lang: 'en',
-              head: await ctx.styles(req),
-              body: html`<main>Package style</main>`,
+      '/package-style': {
+        anonymous: true,
+        handler:
+          (ctx: ServeContext): Route =>
+          async (_url, req) =>
+            page({
+              body: ctx.document({
+                lang: 'en',
+                head: await ctx.styles(req),
+                body: html`<main>Package style</main>`,
+              }),
             }),
-          }),
+      },
     },
   })
   const deployment = defineDeployment({

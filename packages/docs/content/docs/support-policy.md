@@ -32,7 +32,7 @@ compatibility. See [Upgrading ketjs](/docs/upgrading/) before changing a pinned 
 | macOS | Supported for development. The verification gate runs the development CLI and native SQLite smoke tests. |
 | Windows | Unsupported. |
 | PostgreSQL 17 | Supported by `@faifoapp/ketjs-postgres` and tested against a live server in the Linux gate. Other PostgreSQL majors are outside the support matrix. |
-| MySQL 8.4 LTS | Supported by `@faifoapp/ketjs-mysql` with externally applied SQL artifacts. Its live adapter suite (`tools/test-mysql-live.sh`) runs against a local MySQL 8.4 server; the Linux gate does not run it. MariaDB and other MySQL releases are outside the support matrix. |
+| MySQL 8.4 LTS | Supported by `@faifoapp/ketjs-mysql` with externally applied SQL artifacts. The verification gate runs its adapter, deployment and durable job suites on Linux against a live MySQL 8.4 server. MariaDB and other MySQL releases are outside the support matrix. |
 
 A minor release may raise the minimum Node.js patch version within a supported major to require a
 Node.js security fix. Dropping a supported Node.js major requires a ketjs major release. Check

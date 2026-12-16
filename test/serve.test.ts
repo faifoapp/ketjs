@@ -19,6 +19,9 @@ import type { Ctx } from '@faifoapp/ketjs'
 import { createTestDeployment } from '@faifoapp/ketjs/testing'
 import { scaffold } from '../packages/ketjs/src/scaffold/index.ts'
 import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
 import { Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -543,6 +546,28 @@ test('ket new: writes a deployment whose workspace composes', async () => {
   )
 })
 
+test('ket new: both starters pass the Biome check their own scripts run', (t) => {
+  // The template pins the version this repository installs, so the check is the one a user gets.
+  const root = new URL('../../', import.meta.url)
+  const pinned = (path: string) =>
+    (JSON.parse(readFileSync(path, 'utf8')) as { devDependencies: Record<string, string> }).devDependencies[
+      '@biomejs/biome'
+    ]
+  for (const auth of ['none', 'session'] as const) {
+    const dir = mkdtempSync(join(tmpdir(), 'ket-new-biome-'))
+    t.after(() => rmSync(dir, { recursive: true, force: true }))
+    scaffold('shop', dir, { auth })
+    assert.equal(pinned(join(dir, 'package.json')), pinned(fileURLToPath(new URL('package.json', root))))
+    // The generated configuration reads .gitignore, which Biome looks for in a repository.
+    assert.equal(spawnSync('git', ['init', '--quiet'], { cwd: dir }).status, 0)
+    const checked = spawnSync(fileURLToPath(new URL('node_modules/.bin/biome', root)), ['check', '.'], {
+      cwd: dir,
+      encoding: 'utf8',
+    })
+    assert.equal(checked.status, 0, `${auth}: ${checked.stdout}${checked.stderr}`)
+  }
+})
+
 test('ket new: refuses to overwrite rather than eat work', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ket-new-'))
   scaffold('shop', dir)
@@ -641,4 +666,94 @@ test('function refusal telemetry covers HTTP and route calls without exposing in
   assert.equal(events[0].actor, 'staff')
   assert.equal(events[0].fn, 'denial_probe.read')
   assert.deepEqual(Object.keys(events[0]).sort(), ['actor', 'fn', 'scope'])
+})
+
+test('boot: a module route that omits anonymous is closed when no authentication is configured', async () => {
+  const shop = defineModule({
+    name: 'shop',
+    routes: {
+      '/orders': () => () => json({ orders: ['private'] }),
+      '/policy': { anonymous: true, handler: () => () => json({ days: 2 }) },
+    },
+  })
+  const app = defineDeployment({
+    name: 'shop',
+    modules: [shop],
+    headless: true,
+    serve: { routes: () => ({ '/': () => json({ app: 'shop' }) }) },
+  })
+  const boot = (env: Record<string, string>) =>
+    bootDeployment(app, { env: { KET_LOG: 'null', KET_SQLITE: ':memory:', ...env }, port: 0 })
+
+  const production = await boot({})
+  try {
+    const at = `http://127.0.0.1:${production.port}`
+    for (const accept of ['application/json', 'text/html']) {
+      const closed = await fetch(`${at}/orders`, { headers: { accept }, redirect: 'manual' })
+      assert.equal(closed.status, 401, accept)
+      assert.doesNotMatch(await closed.text(), /private/)
+    }
+    assert.equal((await fetch(`${at}/policy`)).status, 200)
+    assert.equal((await fetch(`${at}/`)).status, 200, 'an application route decides for itself')
+    assert.match(await production.banner(), /only module routes and functions declared anonymous: true/)
+  } finally {
+    await production.close()
+  }
+
+  const development = await boot({ KET_DEV: '1' })
+  try {
+    assert.equal((await fetch(`http://127.0.0.1:${development.port}/orders`)).status, 200)
+  } finally {
+    await development.close()
+  }
+})
+
+test('boot: a failed boot closes the store, the tenants and the log sink it opened', async () => {
+  const shop = defineModule({ name: 'shop' })
+  const failures = {
+    'before the server exists': {
+      serve: { resolveIdentity: async () => null },
+      code: 'E_PERMISSIONS_REQUIRED',
+    },
+    'while building the routes': {
+      serve: {
+        routes: () => {
+          throw Object.assign(new Error('bad route table'), { code: 'E_FIXTURE' })
+        },
+      },
+      code: 'E_FIXTURE',
+    },
+  }
+  for (const [when, { serve, code }] of Object.entries(failures)) {
+    const events: string[] = []
+    const app = defineDeployment({
+      name: 'shop',
+      modules: [shop],
+      headless: true,
+      serve: {
+        ...serve,
+        openStore: async () => {
+          const adapter = sqliteAdapter()
+          await adapter.open()
+          events.push('store opened')
+          return {
+            ...adapter,
+            close: async () => {
+              events.push('store closed')
+              await adapter.close()
+            },
+          }
+        },
+        openLog: () => ({
+          name: 'recording',
+          write: () => {},
+          close: async () => {
+            events.push('log closed')
+          },
+        }),
+      },
+    })
+    await assert.rejects(bootDeployment(app, { env: {}, port: 0, log: () => {} }), { code }, when)
+    assert.deepEqual(events, ['store opened', 'store closed', 'log closed'], when)
+  }
 })

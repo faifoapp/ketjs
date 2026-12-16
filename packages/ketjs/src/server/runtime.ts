@@ -22,7 +22,7 @@ export type BootedRuntime = {
   logger: Logger
 }
 
-type RuntimeOptions = {
+export type RuntimeOptions = {
   env?: Record<string, string | undefined>
   port?: number
   /** Which process role this is. A low-cardinality field on every record. */

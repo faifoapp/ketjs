@@ -45,7 +45,7 @@ import { readBody } from './body.ts'
 import learn_api from './modules/learn_api.ts'
 
 export const deployment = defineDeployment({
-  name: 'learn_api', modules: [learn_api], headless: true,
+  name: 'learn_api', modules: [learn_api], headless: true, companies: true,
   worker: { queues: { learning: 1 } },
   serve: { routes: ctx => ({
     '/': () => json({ app: 'learn_api', routes: ['/api/todos', '/api/todos/{id}'] }),

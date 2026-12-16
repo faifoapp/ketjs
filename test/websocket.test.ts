@@ -3,7 +3,11 @@ import { IncomingMessage } from 'node:http'
 import { Socket } from 'node:net'
 import { Duplex } from 'node:stream'
 import { test, type TestContext } from 'node:test'
-import { acceptWebSocket, type WebSocketMessage } from '../packages/ketjs/src/server/websocket.ts'
+import {
+  acceptWebSocket,
+  rejectUpgrade,
+  type WebSocketMessage,
+} from '../packages/ketjs/src/server/websocket.ts'
 
 const limit = 512
 
@@ -113,4 +117,78 @@ test('websocket: rejects an oversized fragmented message on the continuation hea
 
   assert.deepEqual(messages, [])
   assert.deepEqual(writes, [Buffer.from([0x88, 2, 0x03, 0xf1])]) // Close 1009.
+})
+
+test('websocket: a fragmented message costs its bytes, not its number of frames', (t) => {
+  const { receive, writes, messages } = fixture(t, 64 * 1024)
+  receive(maskedFrame(0x1, Buffer.from('a'), false))
+  const before = process.memoryUsage()
+  const empty = Buffer.concat(Array.from({ length: 10_000 }, () => maskedFrame(0x0, Buffer.alloc(0), false)))
+  for (let round = 0; round < 50; round++) receive(empty)
+  const after = process.memoryUsage()
+  const retained = after.heapUsed + after.external - before.heapUsed - before.external
+  assert.ok(retained < 48 * 1024 * 1024, `half a million empty frames retained ${retained} bytes`)
+
+  for (let index = 0; index < 1_000; index++) receive(maskedFrame(0x0, Buffer.from('b'), false))
+  receive(maskedFrame(0x0, Buffer.from('c')))
+  assert.deepEqual(messages, [`a${'b'.repeat(1_000)}c`])
+  receive(maskedFrame(0x2, Buffer.from([1, 2]), false))
+  receive(maskedFrame(0x0, Buffer.from([3])))
+  assert.deepEqual(messages[1], Uint8Array.from([1, 2, 3]))
+  assert.deepEqual(writes, [])
+})
+
+/** A peer that sent a request and reads nothing back: writes pile up in the socket. */
+const stalledSocket = (t: TestContext): Duplex => {
+  const socket = new Duplex({ read() {}, write() {} })
+  t.after(() => {
+    socket.destroy()
+  })
+  return socket
+}
+const upgradeRequest = (): IncomingMessage => {
+  const request = new IncomingMessage(new Socket())
+  request.method = 'GET'
+  request.headers = {
+    connection: 'upgrade',
+    'sec-websocket-version': '13',
+    'sec-websocket-key': Buffer.alloc(16).toString('base64'),
+  }
+  return request
+}
+
+test('websocket: pongs for a peer that never reads count against maxBufferedBytes', async (t) => {
+  const socket = stalledSocket(t)
+  const closed = Promise.withResolvers<number>()
+  acceptWebSocket(upgradeRequest(), socket, Buffer.alloc(0), {
+    pingIntervalMs: 0,
+    maxBufferedBytes: 4_096,
+    close: (_peer, code) => closed.resolve(code),
+  })
+  const ping = maskedFrame(0x9, Buffer.alloc(125))
+  for (let index = 0; index < 1_000 && !socket.destroyed; index++) socket.emit('data', ping)
+  assert.equal(socket.destroyed, true, `${socket.writableLength} bytes of pongs are queued`)
+  assert.equal(await closed.promise, 1013)
+})
+
+test('websocket: a peer that closes or disconnects without finishing is dropped', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const closing = stalledSocket(t)
+  acceptWebSocket(upgradeRequest(), closing, Buffer.alloc(0), { pingIntervalMs: 0 })
+  closing.emit('data', maskedFrame(0x8, Buffer.from([0x03, 0xe8])))
+  const leaving = stalledSocket(t)
+  acceptWebSocket(upgradeRequest(), leaving, Buffer.alloc(0), { pingIntervalMs: 0 })
+  leaving.emit('end')
+  assert.deepEqual([closing.destroyed, leaving.destroyed], [false, false])
+  t.mock.timers.tick(5_000)
+  assert.deepEqual([closing.destroyed, leaving.destroyed], [true, true])
+})
+
+test('websocket: a refused upgrade is dropped when the client keeps its side open', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const socket = stalledSocket(t)
+  rejectUpgrade(socket, 404, {}, 'not here')
+  assert.equal(socket.destroyed, false)
+  t.mock.timers.tick(5_000)
+  assert.equal(socket.destroyed, true)
 })

@@ -105,6 +105,9 @@ export function rejectUpgrade(
   body: string | Uint8Array = '',
 ): void {
   if (socket.destroyed) return
+  destroyAfterTimeout(socket)
+  // Nothing reads this socket any more, and unread input would hide the peer's FIN.
+  socket.resume()
   const bytes = typeof body === 'string' ? Buffer.from(body) : Buffer.from(body)
   let head: string
   try {
@@ -118,6 +121,19 @@ export function rejectUpgrade(
     return
   }
   socket.end(Buffer.concat([Buffer.from(head, 'latin1'), bytes]))
+}
+
+/**
+ * Destroy a socket whose peer does not finish closing.
+ *
+ * An upgraded socket has left the HTTP server's timeouts behind, and ending our
+ * side only asks the peer to end its own. Without a limit a client that never
+ * answers keeps the connection, and the server's shutdown, for as long as it likes.
+ */
+const destroyAfterTimeout = (socket: Duplex): void => {
+  const timer = setTimeout(() => socket.destroy(), CLOSE_TIMEOUT_MS)
+  timer.unref?.()
+  socket.once('close', () => clearTimeout(timer))
 }
 
 const validCloseCode = (code: number): boolean =>
@@ -228,15 +244,23 @@ export function acceptWebSocket(
   let received: { code: number; reason: string } | null = null
   let localCode: number | null = null
   let pending: Buffer = Buffer.alloc(0)
-  let fragments: Buffer[] | null = null
+  // The message being reassembled, in a buffer that at least doubles when it is
+  // full. A list of frames would cost a Buffer object each, and an empty frame
+  // counts nothing towards the byte budget, so the list itself had no limit.
+  let fragments: Buffer | null = null
   let fragmentOpcode = 0
   let fragmentBytes = 0
   let alive = true
-  let closeTimer: NodeJS.Timeout | null = null
+  let closing = false
   const decoder = new TextDecoder('utf-8', { fatal: true })
 
   const write = (bytes: Buffer): void => {
     if (!socket.destroyed && socket.writable) socket.write(bytes)
+  }
+  const expectClose = (): void => {
+    if (closing || socket.destroyed) return
+    closing = true
+    destroyAfterTimeout(socket)
   }
   const terminate = (code: number): void => {
     localCode ??= code
@@ -248,8 +272,7 @@ export function acceptWebSocket(
     state = 'closing'
     localCode = code
     write(frame(0x8, closePayload(code, reason)))
-    closeTimer = setTimeout(() => socket.destroy(), CLOSE_TIMEOUT_MS)
-    closeTimer.unref?.()
+    expectClose()
   }
   const fail = (error: unknown): void => {
     if (!(error instanceof ProtocolError)) observer.failed?.(error)
@@ -257,6 +280,13 @@ export function acceptWebSocket(
     if (state === 'open') startClose(code, '')
     // Nothing more from this peer is worth reading.
     socket.pause()
+  }
+  /** Whether the peer reads what it is sent. One that does not is dropped with 1013. */
+  const keepsUp = (): boolean => {
+    if (((socket as Duplex & { writableLength?: number }).writableLength ?? 0) <= maxBufferedBytes)
+      return true
+    terminate(1013)
+    return false
   }
   const run = (value: void | Promise<void> | undefined): void => {
     if (value && typeof (value as Promise<void>).then === 'function') (value as Promise<void>).catch(fail)
@@ -268,11 +298,7 @@ export function acceptWebSocket(
       return state === 'open'
     },
     send(message) {
-      if (state !== 'open') return false
-      if (((socket as Duplex & { writableLength?: number }).writableLength ?? 0) > maxBufferedBytes) {
-        terminate(1013)
-        return false
-      }
+      if (state !== 'open' || !keepsUp()) return false
       write(typeof message === 'string' ? frame(0x1, Buffer.from(message)) : frame(0x2, Buffer.from(message)))
       return true
     },
@@ -300,9 +326,16 @@ export function acceptWebSocket(
     switch (opcode) {
       case 0x0: {
         if (!fragments) throw new ProtocolError(1002)
-        fragments.push(payload)
+        // parse() has already counted this frame in fragmentBytes.
+        const at = fragmentBytes - payload.length
+        if (fragmentBytes > fragments.length) {
+          const grown = Buffer.allocUnsafe(Math.max(fragmentBytes, fragments.length * 2))
+          fragments.copy(grown, 0, 0, at)
+          fragments = grown
+        }
+        payload.copy(fragments, at)
         if (fin) {
-          const whole = Buffer.concat(fragments)
+          const whole = Buffer.from(fragments.subarray(0, fragmentBytes))
           fragments = null
           deliver(fragmentOpcode, whole)
         }
@@ -315,7 +348,7 @@ export function acceptWebSocket(
           deliver(opcode, payload)
           return
         }
-        fragments = [payload]
+        fragments = payload
         fragmentOpcode = opcode
         return
       }
@@ -339,10 +372,11 @@ export function acceptWebSocket(
           write(frame(0x8, code === 1005 ? Buffer.alloc(0) : closePayload(code, '')))
         }
         socket.end()
+        expectClose()
         return
       }
       case 0x9:
-        if (state === 'open') write(frame(0xa, payload))
+        if (state === 'open' && keepsUp()) write(frame(0xa, payload))
         return
       case 0xa:
         return
@@ -411,7 +445,9 @@ export function acceptWebSocket(
   let finished = false
   socket.on('data', onData)
   socket.on('end', () => {
-    if (!socket.destroyed) socket.end()
+    if (socket.destroyed) return
+    socket.end()
+    expectClose()
   })
   socket.on('error', () => {})
   socket.on('close', () => {
@@ -419,7 +455,6 @@ export function acceptWebSocket(
     finished = true
     state = 'closed'
     if (heartbeat) clearInterval(heartbeat)
-    if (closeTimer) clearTimeout(closeTimer)
     const code = received?.code ?? (localCode === 1013 ? 1013 : 1006)
     try {
       session.close?.(peer, code, received?.reason ?? '')

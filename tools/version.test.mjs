@@ -18,7 +18,7 @@ import {
 import { auditDocuments } from './version-documents.mjs'
 import { packedSizeBudgets, stagePackage, verifyPackedSize } from './release-files.mjs'
 import { matchesHistoricalCommit } from './version-history.mjs'
-import { npmPublishArgs, verifyGitHubRelease } from './release.mjs'
+import { npmPublishArgs, verifyGitHubRelease, waitForPublicPackages } from './release.mjs'
 import { NODE_ENGINES } from './node-security.mjs'
 
 /** @param {string} root @param {string} path @param {unknown} value */
@@ -208,6 +208,33 @@ test('a prerelease requires matching GitHub release metadata and explicitly publ
   const stableArgs = ['publish', 'fixture.tgz', '--access', 'public', '--provenance']
   assert.deepEqual(npmPublishArgs('1.0.0', 'fixture.tgz'), stableArgs)
   assert.deepEqual(npmPublishArgs('1.0.0-rc.1', 'fixture.tgz'), [...stableArgs, '--tag', 'next'])
+})
+
+test('the release waits until npm serves every tarball anonymously', async () => {
+  /** @type {string[]} */
+  const requested = []
+  let pauses = 0
+  /** @param {string} url */
+  const request = async (url) => {
+    requested.push(url)
+    // View Tools stays private for two rounds, and its tarball lags the metadata by one more.
+    if (url.endsWith('/ketjs-view-tools/1.2.3')) return { ok: pauses >= 2 }
+    if (url.endsWith('/ketjs-view-tools-1.2.3.tgz')) return { ok: pauses >= 3 }
+    return { ok: true }
+  }
+  const pause = async () => void pauses++
+  await waitForPublicPackages('1.2.3', { request, pause })
+  assert.equal(pauses, 3)
+  assert.equal(requested.filter((url) => url.endsWith('/ketjs-view-tools-1.2.3.tgz')).length, 2)
+  assert.equal(requested.filter((url) => url.endsWith('/@faifoapp/ketjs/1.2.3')).length, 1)
+
+  const offline = async () => {
+    throw new Error('offline')
+  }
+  await assert.rejects(
+    waitForPublicPackages('1.2.3', { request: offline, pause, attempts: 2 }),
+    /npm does not serve 1\.2\.3 of @faifoapp\/ketjs-view,/,
+  )
 })
 
 test('a version change synchronizes every mirror and detects drift without rewriting matching manifests', (t) => {

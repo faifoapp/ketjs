@@ -32,7 +32,7 @@ one refused, so a caller who may not call a function learns that and nothing abo
 | 6. Cross-site boundary | Session-authenticated writes | `403 E_HTTP_CSRF`, `415 E_HTTP_CONTENT_TYPE` |
 | 7. Tenant and identity | Every route that reads data | `400 E_UNKNOWN_TENANT`; `401` for a binding that requires sign-in |
 | 8. Permission | Function calls | `403 E_FN_NOT_PERMITTED` |
-| 9. Existence and input | Function calls | `404 E_UNKNOWN_FUNCTION`, `400 E_INVALID_INPUT`, `422` for a binding schema |
+| 9. Existence and input | Function calls | `404 E_UNKNOWN_FUNCTION`, `422 E_INVALID_INPUT` |
 | 10. Dry run and idempotency | Function calls | `400 E_NO_DRY_RUN`, `E_NOT_IDEMPOTENT`, `E_IDEMPOTENCY_CONFLICT` |
 | 11. Handler, effects and output | Function calls | Business codes; a deployment defect answers `500 E_INTERNAL` |
 

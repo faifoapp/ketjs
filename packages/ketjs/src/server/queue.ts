@@ -3,6 +3,7 @@
 // is in the same process as the code that enqueued the job.
 
 import { randomUUID } from 'node:crypto'
+import { DECIMAL_MAX_CHARS, parseDecimal } from '../data/changeset.ts'
 import { mysqlJobUniqueKeyChars, prepareMysqlJobs } from '../data/mysql-migrations.ts'
 import { KetError } from '../kernel/errors.ts'
 import { isDateText, parseType } from '../kernel/types.ts'
@@ -231,7 +232,6 @@ const JS_OF: Record<string, string> = {
   ref: 'string',
   int: 'number',
   float: 'number',
-  decimal: 'number',
   bool: 'boolean',
   date: 'string',
   datetime: 'string',
@@ -250,6 +250,17 @@ export function validateJobInput(job: string, manifest: Manifest, args: Record<s
       continue
     }
     if (!type.ok) continue
+    if (type.base === 'decimal') {
+      // The same values a function input accepts, kept as they were sent.
+      const parsed = parseDecimal(value)
+      if (!parsed.ok)
+        errors.push(
+          parsed.reason === 'size'
+            ? `input "${name}" exceeds the ${DECIMAL_MAX_CHARS}-character decimal limit`
+            : `input "${name}" expects a finite number or an exact decimal string`,
+        )
+      continue
+    }
     const want = JS_OF[type.base]
     if (want && typeof value !== want) errors.push(`input "${name}" expects ${want}, got ${typeof value}`)
     if (type.base === 'int' && typeof value === 'number' && !Number.isInteger(value))
@@ -308,14 +319,20 @@ const ensurePortableSchema = oncePerDatabase(async (target) => {
 const ensureSchema = (target: Adapter): Promise<void> =>
   target.name === 'mysql' ? prepareMysqlJobs(target) : ensurePortableSchema(target)
 
-const isDuplicateKey = (error: unknown): boolean =>
-  (error as { code?: unknown } | null)?.code === 'ER_DUP_ENTRY'
+const isDuplicateKey = (error: unknown): boolean => {
+  const { code, errcode } = (error ?? {}) as { code?: unknown; errcode?: unknown }
+  // MySQL, PostgreSQL (unique_violation) and SQLite (SQLITE_CONSTRAINT_UNIQUE).
+  return code === 'ER_DUP_ENTRY' || code === '23505' || errcode === 2067
+}
 
 const workerGuard = (pg: boolean, parameter: number, workerId?: string | null) => {
   if (workerId === undefined) return { sql: '', params: [] }
   if (workerId === null) return { sql: ' AND worker_id IS NULL', params: [] }
   return { sql: ` AND worker_id = ${pg ? `$${parameter}` : '?'}`, params: [workerId] }
 }
+
+/** The lease a rescuer saw expire. A renewed lease or a later attempt no longer matches. */
+type ExpiredLease = { job: DurableJob; at: string | Date }
 
 export async function createQueue(
   adapter: Adapter,
@@ -350,16 +367,27 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
     )
   }
 
+  // Both guarded updates below bind four parameters of their own first.
+  const leaseGuard = (workerId?: string | null, expired?: ExpiredLease) => {
+    const guard = workerGuard(pg, 5, workerId)
+    if (!expired) return guard
+    const next = 5 + guard.params.length
+    return {
+      sql: `${guard.sql} AND attempt = ${p(next)} AND lease_until < ${p(next + 1)}`,
+      params: [...guard.params, expired.job.attempt, expired.at],
+    }
+  }
+
   const retryExecuting = async (
     id: string,
     error: unknown,
     runAt: Date,
     workerId?: string | null,
-    known?: DurableJob,
+    expired?: ExpiredLease,
   ): Promise<boolean> => {
     const at = t(now())
-    const errors = await errorHistory(id, error, known)
-    const guard = workerGuard(pg, 5, workerId)
+    const errors = await errorHistory(id, error, expired?.job)
+    const guard = leaseGuard(workerId, expired)
     const result = await adapter.run(
       `UPDATE ket_job SET state = 'retryable', scheduled_at = ${p(1)}, errors = ${p(2)},
        lease_until = NULL, worker_id = NULL, updated_at = ${p(3)}
@@ -373,11 +401,11 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
     id: string,
     error: unknown,
     workerId?: string | null,
-    known?: DurableJob,
+    expired?: ExpiredLease,
   ): Promise<boolean> => {
     const at = t(now())
-    const errors = await errorHistory(id, error, known)
-    const guard = workerGuard(pg, 5, workerId)
+    const errors = await errorHistory(id, error, expired?.job)
+    const guard = leaseGuard(workerId, expired)
     const result = await adapter.run(
       `UPDATE ket_job SET state = 'discarded', errors = ${p(1)}, completed_at = ${p(2)},
        lease_until = NULL, worker_id = NULL, updated_at = ${p(3)}
@@ -609,14 +637,23 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
 
     async retryNow(id) {
       const at = t(now())
-      const result = await adapter.run(
-        `UPDATE ket_job SET state = 'available', scheduled_at = ${p(1)}, completed_at = NULL,
+      const result = await adapter
+        .run(
+          `UPDATE ket_job SET state = 'available', scheduled_at = ${p(1)}, completed_at = NULL,
          worker_id = NULL, lease_until = NULL,
          max_attempts = CASE WHEN max_attempts <= attempt THEN attempt + 1 ELSE max_attempts END,
          updated_at = ${p(2)}
          WHERE id = ${p(3)} AND state IN ('retryable', 'discarded')`,
-        [at, at, id],
-      )
+          [at, at, id],
+        )
+        .catch((error) => {
+          if (!isDuplicateKey(error)) throw error
+          throw new KetError({
+            code: 'E_JOB_UNIQUE_KEY_HELD',
+            message: `job "${id}" cannot be retried: a newer job with the same unique key is already live`,
+            hint: 'let that job finish, or cancel it first',
+          })
+        })
       if (result.changes === 1 && options.notify !== false && adapter.notifications)
         await adapter.notifications.publish(JOB_CHANNEL, (await get(id))?.queue ?? '')
       return result.changes === 1
@@ -634,13 +671,15 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
       let retried = 0
       let discarded = 0
       for (const job of rows.map(toJob)) {
-        // The observed worker id acts as the lease token. Concurrent rescuers can
-        // both see this row, but only one guarded transition can still own it.
+        // The observed worker, attempt and expiry act as the lease token. Concurrent
+        // rescuers can both see this row, and its worker can still renew it, but only
+        // one guarded transition wins.
+        const expired = { job, at: t(at) }
         if (job.attempt >= job.maxAttempts) {
-          if (await discardExecuting(job.id, new Error('worker lease expired'), job.workerId, job))
+          if (await discardExecuting(job.id, new Error('worker lease expired'), job.workerId, expired))
             discarded++
         } else {
-          if (await retryExecuting(job.id, new Error('worker lease expired'), at, job.workerId, job))
+          if (await retryExecuting(job.id, new Error('worker lease expired'), at, job.workerId, expired))
             retried++
         }
       }

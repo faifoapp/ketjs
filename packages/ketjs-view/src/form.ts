@@ -577,12 +577,12 @@ export function createForm<TValues extends FormValues = FormValues>(
       validate()
     },
     errors(field, visibleOnly = true) {
-      if (visibleOnly && !submittedState.peek() && !touchedState.peek().includes(field)) return []
-      return issuesState.peek().filter((held) => held.field === field)
+      if (visibleOnly && !submittedState() && !touchedState().includes(field)) return []
+      return issuesState().filter((held) => held.field === field)
     },
     formErrors(visibleOnly = true) {
-      if (visibleOnly && !submittedState.peek()) return []
-      return formErrorsOf(issuesState.peek())
+      if (visibleOnly && !submittedState()) return []
+      return formErrorsOf(issuesState())
     },
     validate,
     applyServerIssues(source) {

@@ -7,7 +7,8 @@
 
 import { parse } from './parser.ts'
 import type { Expr, Node } from './parser.ts'
-import { escapeHtml, isUrlAttribute, safeUrl } from '@faifoapp/ketjs-view'
+import { Output, textOf } from './output.ts'
+import { escapeHtml } from '@faifoapp/ketjs-view'
 import { KetError } from '../../kernel/errors.ts'
 
 export type Filter = (value: unknown, arg?: unknown) => unknown
@@ -79,15 +80,6 @@ const BASE_FILTERS: Record<string, Filter> = {
     ),
 }
 
-// An output that opens an attribute value, as in `href="{{ product.url }}"`. Text before
-// the output fixes the scheme otherwise (`href="/p/{{ id }}"`), so only this position
-// can choose one.
-const ATTRIBUTE_OPENING = /\s([a-z][a-z0-9:-]*)\s*=\s*["']?$/i
-const opensUrlAttribute = (text: string): boolean => {
-  const match = ATTRIBUTE_OPENING.exec(text)
-  return match !== null && isUrlAttribute(match[1] as string)
-}
-
 // Reads one own-property at a time. A drop is a null-prototype object, so there is
 // nothing above it to walk into even if a name slipped past the parser.
 const hasOwn = Object.prototype.hasOwnProperty
@@ -145,7 +137,7 @@ function compileExpr(e: Expr, o: Required<Pick<CompileOpts, 'filters' | 'name'>>
   }
   const src = compileExpr(e.src, o)
   const arg = e.arg ? compileExpr(e.arg, o) : null
-  const fn = o.filters[e.name]
+  const fn = Object.hasOwn(o.filters, e.name) ? o.filters[e.name] : undefined
   if (!fn) {
     throw new KetError({
       code: 'E_KTL_UNKNOWN_FILTER',
@@ -188,13 +180,11 @@ export function compileKtl(source: string, opts: CompileOpts = {}): Compiled {
 
   let iterations = 0
   const maxIterations = opts.maxIterations ?? (restricted ? 10_000 : Number.MAX_SAFE_INTEGER)
-  const compileNodes = (nodes: Node[]): Array<(s: Scope, out: string[]) => void> =>
-    nodes.map((n, index) => {
+  const compileNodes = (nodes: Node[]): Array<(s: Scope, out: Output) => void> =>
+    nodes.map((n) => {
       if (n.k === 'text') {
-        const v = n.value
-        return (_s, out) => {
-          out.push(v)
-        }
+        const text = textOf(n.value)
+        return (_s, out) => out.text(text)
       }
       if (n.k === 'out') {
         if (restricted && n.raw) {
@@ -206,11 +196,9 @@ export function compileKtl(source: string, opts: CompileOpts = {}): Compiled {
         }
         const t = compileExpr(n.expr, { filters, name, line: n.line })
         const raw = n.raw
-        const previous = nodes[index - 1]
-        const url = previous?.k === 'text' && opensUrlAttribute(previous.value)
         return (s, out) => {
-          const v = url ? safeUrl(t(s)) : t(s)
-          out.push(v == null ? '' : raw ? String(v) : escapeHtml(v))
+          const v = t(s)
+          out.value(v == null ? '' : raw ? String(v) : escapeHtml(v))
         }
       }
       if (n.k === 'if') {
@@ -259,7 +247,7 @@ export function compileKtl(source: string, opts: CompileOpts = {}): Compiled {
         jointsUsed.push(n.joint)
         const key = n.joint
         return (s, out) => {
-          out.push(opts.renderJoint ? opts.renderJoint(key, s) : '')
+          out.value(opts.renderJoint ? opts.renderJoint(key, s) : '')
         }
       }
       if (n.k === 'sections') {
@@ -269,7 +257,7 @@ export function compileKtl(source: string, opts: CompileOpts = {}): Compiled {
             message: `${at({ name, line: n.line })} uses sections`,
           })
         return (s, out) => {
-          out.push(opts.renderSections ? opts.renderSections(s) : '')
+          out.value(opts.renderSections ? opts.renderSections(s) : '')
         }
       }
       if (n.k === 'slot') {
@@ -282,7 +270,7 @@ export function compileKtl(source: string, opts: CompileOpts = {}): Compiled {
           })
         const slot = n.name
         return (s, out) => {
-          out.push(opts.renderSlot ? opts.renderSlot(slot, s) : '')
+          out.value(opts.renderSlot ? opts.renderSlot(slot, s) : '')
         }
       }
       if (n.k === 'render') {
@@ -301,7 +289,7 @@ export function compileKtl(source: string, opts: CompileOpts = {}): Compiled {
           // the callee must not be able to read the caller by accident, or on purpose.
           const inner = Object.create(null) as Scope
           for (const [k, thunk] of args) inner[k] = thunk(s)
-          out.push(opts.renderTemplate ? opts.renderTemplate(target, inner, where) : '')
+          out.value(opts.renderTemplate ? opts.renderTemplate(target, inner, where) : '')
         }
       }
       if (n.k === 'island') {
@@ -313,7 +301,7 @@ export function compileKtl(source: string, opts: CompileOpts = {}): Compiled {
         islandsUsed.push(n.name)
         const iname = n.name
         return (s, out) => {
-          out.push(opts.renderIsland ? opts.renderIsland(iname, s) : '')
+          out.value(opts.renderIsland ? opts.renderIsland(iname, s) : '')
         }
       }
       if (restricted)
@@ -324,7 +312,7 @@ export function compileKtl(source: string, opts: CompileOpts = {}): Compiled {
       regionsUsed.push(n.name)
       const rname = n.name
       return (s, out) => {
-        out.push(opts.renderRegion ? opts.renderRegion(rname, s) : '')
+        out.value(opts.renderRegion ? opts.renderRegion(rname, s) : '')
       }
     })
 
@@ -336,13 +324,13 @@ export function compileKtl(source: string, opts: CompileOpts = {}): Compiled {
     islandsUsed,
     render(scope) {
       iterations = 0
-      const out: string[] = []
+      const out = new Output()
       // sealScope() already hands over a null-prototype object; copying it again
       // on every render was pure waste.
       const safe: Scope =
         Object.getPrototypeOf(scope) === null ? scope : Object.assign(Object.create(null) as Scope, scope)
       for (const f of program) f(safe, out)
-      return out.join('')
+      return out.toString()
     },
   }
 }

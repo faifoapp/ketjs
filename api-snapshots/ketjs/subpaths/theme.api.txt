@@ -344,7 +344,9 @@ export declare class Query {
     preload(...names: string[]): Query;
     get touches(): string[];
     get effect(): 'read' | 'write';
-    toSQL(dialect?: Dialect): Sql;
+    toSQL(dialect?: Dialect, { timezone }?: {
+        timezone?: string;
+    }): Sql;
     toJSON(): {
         kind: QueryKind;
         model: string;

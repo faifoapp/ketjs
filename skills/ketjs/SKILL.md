@@ -46,7 +46,8 @@ you read in the pull request description. A change whose author cannot name the 
   application needs existing migrations, sessions, durable jobs, idempotency records, or stream
   cursors to remain readable.
 - **When using experimental APIs:** read the compatibility policy in `api.md`. Mirror, island stores,
-  form actions and edit sessions, and agent capability descriptors may change in minor releases.
+  form actions and edit sessions, agent capability descriptors, Service RPC, and the plumbing that page lists
+  under **Experimental names** may change in minor releases.
   Check the consumer's pinned version and review `upgrading.md` before upgrading it.
 - If the task matches no row below, read `index.md` and `api.md` to find the page. Do not guess.
 
@@ -104,7 +105,7 @@ call the legacy model migration writer against artifact history or edit markers.
 callbacks pass one statement at a time and leave transaction control to the runner. Read **Committed
 SQL artifacts** in `migrations.md` for baseline and manual backfills, and `deployment.md` for packaging.
 MySQL 8.4 instead uses additive SQL applied externally and a read-only catalog status gate.
-Use a catalog account with a direct database-wide `TRIGGER` grant and see the [MySQL migration guide](https://ketjs.dev/ketjs/migrations/#mysql-84-external-apply).
+Use a catalog account with a direct database-wide `TRIGGER` grant and see the [MySQL migration guide](https://ketjs.dev/docs/migrations/#mysql-8-4-external-apply).
 Use artifact generation for MySQL SQL output. On MySQL an indexed `text` field is `VARCHAR(191)`, so
 longer writes fail with `E_MYSQL_FIELD`, and a field that already shipped as TEXT cannot join a new
 index. Boot needs `CREATE` once for the `ket_sequence`, `ket_idem` and `ket_rate` system tables, and
@@ -275,7 +276,7 @@ tracingChannel('ketjs:job').subscribe({
     spans.set(span, tracer.startSpan('ketjs.job', {}, parent))
   },
   error(message) {
-    const { span, code } = message as TraceError
+    const { span, code } = message as unknown as TraceError
     spans.get(span)?.setStatus({ code: SpanStatusCode.ERROR, message: code })
   },
   end(message) {

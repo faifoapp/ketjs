@@ -78,7 +78,6 @@ export function renderMysqlMigration(before: Schema, after: Schema): string[] {
     }
   }
   const ops = migrationOperations(before, after)
-  if (!ops.length) mysqlMigrationError('a MySQL artifact must change the physical model schema')
   return ops.map((op) => {
     const table = after.tables[op.table]
     const bases = table ? mysqlColumnBases(table) : {}

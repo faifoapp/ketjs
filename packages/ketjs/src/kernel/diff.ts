@@ -9,6 +9,24 @@ import type { Manifest } from '../types.ts'
 export type Severity = 'breaking' | 'risky' | 'safe'
 export type DiffItem = { severity: Severity; code: string; message: string; hint?: string }
 
+/** One pathname pattern whatever its parameters are called: renaming `{id}` moves no URL. */
+const routeShape = (path: string) => path.replace(/\{[^}]*\}/g, '{}')
+
+type Inputs = Readonly<Record<string, string>>
+
+/** Inputs both sides accept whose type changed, or that a caller may no longer omit. */
+function changedInputs(before: Inputs, after: Inputs) {
+  const retyped: string[] = []
+  const required: string[] = []
+  for (const [arg, was] of Object.entries(before)) {
+    const now = after[arg]
+    if (now === undefined || now === was) continue
+    if (now.replace(/\?$/, '') !== was.replace(/\?$/, '')) retyped.push(arg)
+    else if (!now.endsWith('?')) required.push(arg)
+  }
+  return { retyped, required }
+}
+
 export function diffManifests(before: Manifest, after: Manifest): DiffItem[] {
   const out: DiffItem[] = []
   const push = (severity: Severity, code: string, message: string, hint?: string) =>
@@ -133,6 +151,34 @@ export function diffManifests(before: Manifest, after: Manifest): DiffItem[] {
         )
       }
     }
+    const inputs = changedInputs(bfn.input, afn.input)
+    for (const arg of inputs.retyped)
+      push(
+        'breaking',
+        'INPUT_TYPE_CHANGED',
+        `"${fkey}" input "${arg}" changed ${bfn.input[arg]} -> ${afn.input[arg]}`,
+        'callers still sending the old type are refused',
+      )
+    for (const arg of inputs.required)
+      push(
+        'breaking',
+        'INPUT_NOW_REQUIRED',
+        `"${fkey}" input "${arg}" became required`,
+        `keep it optional ("${afn.input[arg]}?") to stay compatible`,
+      )
+    for (const [name, was] of Object.entries(bfn.output)) {
+      const now = afn.output[name]
+      if (now === undefined)
+        push(
+          'breaking',
+          'OUTPUT_REMOVED',
+          `"${fkey}" no longer declares output "${name}"`,
+          'callers reading it receive nothing',
+        )
+      // Losing the "?" only promises more: a reader that allowed for null still works.
+      else if (now !== was && `${now}?` !== was)
+        push('breaking', 'OUTPUT_TYPE_CHANGED', `"${fkey}" output "${name}" changed ${was} -> ${now}`)
+    }
     if (bfn.returns !== undefined && afn.returns !== bfn.returns)
       push(
         'breaking',
@@ -201,6 +247,27 @@ export function diffManifests(before: Manifest, after: Manifest): DiffItem[] {
     )
   }
 
+  const routesByShape = (manifest: Manifest) =>
+    new Map(Object.entries(manifest.routes ?? {}).map(([path, route]) => [routeShape(path), { path, route }]))
+  const broutes = routesByShape(before)
+  const aroutes = routesByShape(after)
+  for (const [shape, { path, route }] of broutes) {
+    const next = aroutes.get(shape)
+    if (!next)
+      push(
+        'breaking',
+        'ROUTE_REMOVED',
+        `route "${path}" served by "${route.by}" was removed`,
+        'links, bookmarks and API clients using it now receive 404',
+      )
+    else if (!route.anonymous && next.route.anonymous)
+      push('risky', 'ROUTE_ANONYMOUS_GAINED', `route "${next.path}" can now be opened without signing in`)
+  }
+  for (const [shape, { path, route }] of aroutes) {
+    if (broutes.has(shape) || !route.anonymous) continue
+    push('risky', 'ROUTE_ADDED_ANONYMOUS', `new route "${path}" can be opened without signing in`)
+  }
+
   // A bundle or role template that grants more than it did: every role already
   // holding it gains the difference at deploy, with no grant changing.
   const widened = (
@@ -254,6 +321,21 @@ export function diffManifests(before: Manifest, after: Manifest): DiffItem[] {
           'already-enqueued records do not carry it',
         )
     }
+    const inputs = changedInputs(job.input, next.input)
+    for (const arg of inputs.retyped)
+      push(
+        'breaking',
+        'JOB_INPUT_TYPE_CHANGED',
+        `"${key}" input "${arg}" changed ${job.input[arg]} -> ${next.input[arg]}`,
+        'already-enqueued records carry the old type',
+      )
+    for (const arg of inputs.required)
+      push(
+        'breaking',
+        'JOB_INPUT_NOW_REQUIRED',
+        `"${key}" input "${arg}" became required`,
+        'already-enqueued records may not carry it',
+      )
     if (job.queue !== next.queue)
       push(
         'risky',

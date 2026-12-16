@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { test } from 'node:test'
 import {
   asc,
@@ -223,6 +223,40 @@ test('MySQL generates deterministic additive artifacts without a driver or open 
         ),
       /indexes unsupported field details \(json\); MySQL does not support KetJS indexes over JSON/,
     )
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('MySQL records a metadata-only model change in an artifact with no statements', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'ket-mysql-metadata-'))
+  const location = { directory, dialect: 'mysql' as const }
+  const schemaOf = (target: 'A' | 'B') =>
+    schemaFromManifest(
+      compose([
+        defineModule({
+          name: 'm',
+          models: {
+            A: { scope: 'shared', fields: { id: 'id' } },
+            B: { scope: 'shared', fields: { id: 'id' } },
+            C: { scope: 'shared', fields: { id: 'id', owner: `ref:m.${target}?` } },
+          },
+        }),
+      ]),
+    )
+  const generate = (target: 'A' | 'B') =>
+    generateMigrationArtifact(location, 'main', {
+      schema: schemaOf(target),
+      deployments: { m: schemaOf(target) },
+    })
+  try {
+    generate('A')
+    const second = generate('B')!
+    assert.deepEqual(second.artifact.statements, [])
+    assert.equal(generate('B'), null)
+    const chain = readMigrationArtifacts(location, 'main')
+    assert.equal(chain.length, 2)
+    assert.deepEqual(chain.at(-1)!.metadata.target.deployments.m, schemaOf('B'))
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }
@@ -485,6 +519,18 @@ test('MySQL deployment refuses partial history, recovers externally, and serves 
       { code: 'E_MYSQL_MIGRATION', message: /sequence table has not been prepared/ },
     )
     assert.deepEqual((await migrationArtifactStatus(adapter, chain)).pending, [])
+    // An artifact without SQL needs nothing from the operator.
+    const metadataOnly = { ...location, directory: mkdtempSync(join(directory, 'metadata-')) }
+    cpSync(first.path, join(metadataOnly.directory, basename(first.path)))
+    cpSync(second.path, join(metadataOnly.directory, basename(second.path)))
+    const renamedOwner = structuredClone(nextSchema)
+    renamedOwner.tables.inventory_item!.columns.label!.by = 'metadata only'
+    const third = generateMigrationArtifact(metadataOnly, 'main', {
+      schema: renamedOwner,
+      deployments: { inventory: renamedOwner },
+    })!
+    const settled = await migrationArtifactStatus(adapter, readMigrationArtifacts(metadataOnly, 'main'))
+    assert.partialDeepStrictEqual(settled, { verified: third.artifact.metadata.id, pending: [] })
     assert.equal((await adapter.introspect()).ket_migration_history, undefined)
     assert.equal((await adapter.introspect()).ket_sequence, undefined)
     assert.equal((await adapter.introspect()).ket_idem, undefined)
