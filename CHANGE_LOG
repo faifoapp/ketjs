@@ -5702,8 +5702,8 @@
       "version": "1.1.0-rc.4",
       "versionCommit": "88afd465e07f6e84822c119cc672e2b8ef717c16",
       "reason": "Fourth 1.1 release candidate with the fixes from the full framework review before the stable release",
-      "auditedCommit": "88afd465e07f6e84822c119cc672e2b8ef717c16",
-      "sourceDigest": "78955435169ee0b2955a8a90b95350b30cb0b56cfe630ee2f3648f83403ae9d5",
+      "auditedCommit": "53d728741a933413b77d5862bcaca70efe936173",
+      "sourceDigest": "07846b804722490427f3f82a5d25b4c123981b9cd3aa63cec4d451ee3c685440",
       "evidence": {
         "version": "1.1.0-rc.4",
         "mode": "candidate",
@@ -5731,10 +5731,10 @@
             "size": 6220
           },
           "@faifoapp/ketjs": {
-            "integrity": "sha512-qUmUrtbTqvduRu3jEFo5fCc07ayLZLsy9IskCuuZY4+zDmuUu6pagXAFzFcwZQa7/LxK2NO3WoY4+aHA/OqGbQ==",
-            "shasum": "fb9c3616163885ad4f6fb4db70d6a6df8d2af767",
+            "integrity": "sha512-A6xquQ0VKNsDIecO07O0fcLuQiz8SAjixHER9Lhv6lK2aopRBIhZV2tITIw4ZljJO5NhZYOHFPz1RJiqJS+YOA==",
+            "shasum": "fb7daed2ca27b22405df14f8d0416b24c0a80a9c",
             "version": "1.1.0-rc.4",
-            "size": 1276094
+            "size": 1276771
           },
           "@faifoapp/ketjs-postgres": {
             "integrity": "sha512-nwVdyx3gGoYD3t4fwjQ4Suae9qdtb6ETuVWwb3C3/KT8mxVdqYK0dD5RfIURTDYs/NJAO7pTxBtUWRgH+EQ8Pg==",
@@ -5883,7 +5883,7 @@
             "id": "pack-ketjs",
             "command": "npm pack --json --ignore-scripts --pack-destination <temporary> <temporary>/packages/ketjs",
             "exitCode": 0,
-            "logSha256": "b6ca94a7500cd842f5ba770456577c301e8aeabeca9751e0c9d4ba97877d8c89"
+            "logSha256": "bc8526be4ec0905c033e263ae4c8ed115d457f4f4cdf32e79ff9075a18c02a5a"
           },
           {
             "id": "pack-ketjs-postgres",
@@ -5901,37 +5901,37 @@
             "id": "docs-lock",
             "command": "npm install --package-lock-only --ignore-scripts --no-audit --no-fund",
             "exitCode": 0,
-            "logSha256": "8173dcb6ab13ee6df56dc820e279a5a26f832cf246bcd549fd6bbe6b32e1f46b"
+            "logSha256": "fc9d34ede89194a23256c98f1ac0609627bfd41542501303b1b097bc72af6146"
           },
           {
             "id": "docs-install",
             "command": "npm ci --ignore-scripts --no-audit --no-fund",
             "exitCode": 0,
-            "logSha256": "b65153cd716e8f1afe814f513ad67510211c69addd6e3f06577ad0a6912e1c3c"
+            "logSha256": "600bb7d24820eff3466d139a6e86ad0a556c96a6c459d13fa168332c5cb6f2d1"
           },
           {
             "id": "api-lock",
             "command": "npm install --package-lock-only --ignore-scripts --no-audit --no-fund",
             "exitCode": 0,
-            "logSha256": "a319f2a591cc3030ad831984f54be5e4e898f7587a9b28c18e43c74db0ce46a6"
+            "logSha256": "6ea79dbdf3d030b56a8e16197d46c860bbb3f52bbb3d967697775413e080ee02"
           },
           {
             "id": "api-install",
             "command": "npm ci --ignore-scripts --no-audit --no-fund",
             "exitCode": 0,
-            "logSha256": "51af5533dfee7c91d3de5e6d1f204baf099a7c76422685d306a7ac37a0e2796e"
+            "logSha256": "af7f7cd3b07e11d538033d65c009ad8a3fb20b8e46e9f199599f758560a9e7ed"
           },
           {
             "id": "view-lock",
             "command": "npm install --package-lock-only --ignore-scripts --no-audit --no-fund",
             "exitCode": 0,
-            "logSha256": "383a5e52412d6e52d950dc123bdc6be265e78b7b8ec8d753f1234f28a394d127"
+            "logSha256": "ead28cb8f0c47015fac2c71f902bf7a2b321bff75d2235f07f37e6889a1bb528"
           },
           {
             "id": "view-install",
             "command": "npm ci --ignore-scripts --no-audit --no-fund",
             "exitCode": 0,
-            "logSha256": "0ed9091e68cea8fa6e2ddff8e53165fa8875ba7344be780293785fa00d09bb2c"
+            "logSha256": "e1a9636fc94e0a7296f6f1eca3f6811baacded2093f67b2264375775cf26e844"
           },
           {
             "id": "docs-audit",
@@ -5943,7 +5943,7 @@
             "id": "docs-tests",
             "command": "node --test test/release.test.mjs test/content.test.mjs test/navigation.test.mjs test/search.test.mjs test/playground.test.mjs test/learning-data.test.mjs",
             "exitCode": 0,
-            "logSha256": "5b9448f9ecaf5c4e208950708c5efce3837b0ca49b2dade05fff261236e65ffb"
+            "logSha256": "cbb9e8673369e92cf1868dc283a3e142729558ee0291fd9111e2ad119004fe88"
           },
           {
             "id": "docs-check",
@@ -5955,19 +5955,19 @@
             "id": "docs-build",
             "command": "npm run build",
             "exitCode": 0,
-            "logSha256": "413fa20afea3749ec5b4a3e8263942ba673b33010a95f3f78be1f1ff64ddc115"
+            "logSha256": "741ec8746379e0f39986ef4f79800401a3472ff66fcc9219917b24e3722552d0"
           },
           {
             "id": "api-check",
             "command": "npm run check",
             "exitCode": 0,
-            "logSha256": "8d174819b9377738d9de6783e551a9ba2bb798f3d000cb0dd89f24d6bd0437fb"
+            "logSha256": "e9baa44431cf618f5d872e140b7fba9b2dd8b657de374670eaa9b55a67733ce5"
           },
           {
             "id": "api-tests",
             "command": "node --test dist/test/deployment.test.js dist/test/isolation.test.js dist/test/jobs.test.js",
             "exitCode": 0,
-            "logSha256": "318f845b2325791bb61b9f60b9d84e4e3ad6162c605840e7e5e344a826946f61"
+            "logSha256": "ed86a761d6b642cc4d62c519a3467eb601a2a763e94478ffa176e50a44f5b040"
           },
           {
             "id": "view-check",
@@ -5979,43 +5979,43 @@
             "id": "view-build",
             "command": "npm run build",
             "exitCode": 0,
-            "logSha256": "d4d5d54f7d639af9009eb07ed3bb6893038df99e3a4ef88619d49742ddf21438"
+            "logSha256": "047323819fb9629b884341933b7d6b6abbf92e34b26ebd416609d0307e170555"
           },
           {
             "id": "download-api-lock",
             "command": "npm install --package-lock-only --ignore-scripts --no-audit --no-fund",
             "exitCode": 0,
-            "logSha256": "d6ad5223a3faf328f5aaaefb12bc4397c748b7d6dc95094184565841fb8200d8"
+            "logSha256": "48fd69e3df915be8bb7b411b4c508e32f340b30c17eb139b9a1d6a1e9d7dff92"
           },
           {
             "id": "download-api-install",
             "command": "npm ci --ignore-scripts --no-audit --no-fund",
             "exitCode": 0,
-            "logSha256": "b231eba5782160626efaf755322aaa4da831318fdb5cd6d3d1552d6f1b7da80b"
+            "logSha256": "475e83fa1927ebc9988db2982e66f743429252d567f08a24776fd9b89c6a47f2"
           },
           {
             "id": "download-api-check",
             "command": "npm run check",
             "exitCode": 0,
-            "logSha256": "18cb7a783dabfe025e17f38d8c8d1b9b0606cec21169070a604bd1451fcfc5c7"
+            "logSha256": "b0aad57a84a8cf5841e5333793b64edf2cbcbb82031acd63b9f10c4d9892c43d"
           },
           {
             "id": "download-api-tests",
             "command": "node --test dist/test/deployment.test.js dist/test/isolation.test.js dist/test/jobs.test.js",
             "exitCode": 0,
-            "logSha256": "a53fa5478c43ac96f85807a94b0a0a74aef49435571557b7446f7da4ff248814"
+            "logSha256": "211644811bf32fc55281e21c846025f19e52c9a92a7a9b616854df99f2a48729"
           },
           {
             "id": "download-view-lock",
             "command": "npm install --package-lock-only --ignore-scripts --no-audit --no-fund",
             "exitCode": 0,
-            "logSha256": "53acbe2cb7e19bf5314c48a99e8268ca321bb90ddff94959f826337bd67bd190"
+            "logSha256": "7375040fba17cb748e760e92273804063c2f23ab233628276236c821d7587cb0"
           },
           {
             "id": "download-view-install",
             "command": "npm ci --ignore-scripts --no-audit --no-fund",
             "exitCode": 0,
-            "logSha256": "b5836b1c4de93c2cef65949d35d03c3ebe5f3411e3dcb78af95a024f73d1992b"
+            "logSha256": "9dfa0b025b3a05a02e3e936902248df22177d2cbe7e80e214994f44d472ac822"
           },
           {
             "id": "download-view-check",
@@ -6027,7 +6027,7 @@
             "id": "download-view-build",
             "command": "npm run build",
             "exitCode": 0,
-            "logSha256": "b4ab327666f93b802fa035b22620c3c04162a43136ec5d9828c2c205cc9eed2a"
+            "logSha256": "f70a293455cbfdb0d2461240d47f1381496611aad27cd6156e99fd956a4c560e"
           }
         ]
       }
