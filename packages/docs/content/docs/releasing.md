@@ -184,7 +184,8 @@ No publish command is part of either local script.
    prerelease suffix, select **Set as a pre-release** before publishing the GitHub release.
 5. Approve the protected `npm` environment when prompted.
 6. Confirm all framework packages and provenance attestations on npm.
-   The workflow repeats docs/lab/download verification against the public registry after publishing, then
+   npm accepts a package minutes before it serves it, so the workflow waits until every tarball can be
+   downloaded anonymously. It then repeats docs/lab/download verification against the public registry and
    rebuilds ketjs.dev through the documentation Deploy Hook. The build of the merge commit fails because it
    ran before publishing. The workflow fails if the rebuilt site does not show `{{VERSION}}`; in that case check
    the build in Cloudflare and run the **Deploy documentation** workflow again.

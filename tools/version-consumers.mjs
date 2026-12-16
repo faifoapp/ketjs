@@ -187,6 +187,12 @@ export async function verifyConsumers({
   const checks = []
   const run = runner(join(root, '.artifacts/version-audit/logs'), checks, root, temporary)
   const version = readVersion(root)
+  // npm resolves lock entries from its cache by integrity, and packing the candidates fills that cache with the
+  // same bytes. A separate cache makes a published check download from the registry.
+  const publicCache = join(temporary, 'public-npm-cache')
+  /** @param {string} id @param {string} directory */
+  const installPublished = (id, directory) =>
+    run(id, npm, ['ci', '--ignore-scripts', '--no-audit', '--no-fund', '--cache', publicCache], directory)
   try {
     const { tarballs, manifests } = packCandidates(root, temporary, run)
     /** @type {Record<string, string>} */
@@ -213,7 +219,7 @@ export async function verifyConsumers({
         )
           throw new Error(`${directory}: stale candidate lock for ${name}; run version:sync`)
       }
-      if (published) run(`${id}-install`, npm, ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], copy)
+      if (published) installPublished(`${id}-install`, copy)
       else prepareCandidate(copy, tarballs, manifests, run, id)
       for (const name of Object.keys(manifests).filter(
         (name) => readJson(join(copy, 'package-lock.json')).packages[`node_modules/${name}`],
@@ -274,8 +280,7 @@ export async function verifyConsumers({
         mkdirSync(dirname(join(target, path)), { recursive: true })
         writeFileSync(join(target, path), bytes)
       }
-      if (published)
-        run(`download-${id}-install`, npm, ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], target)
+      if (published) installPublished(`download-${id}-install`, target)
       else prepareCandidate(target, tarballs, manifests, run, `download-${id}`)
       run(`download-${id}-check`, npm, ['run', 'check'], target)
       if (id === 'api')
