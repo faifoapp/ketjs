@@ -11,6 +11,7 @@ import {
   validationIssue,
   valuesFromFormData,
 } from '@faifoapp/ketjs'
+import { effect } from '@faifoapp/ketjs-view'
 
 type Signup = {
   email: string
@@ -203,6 +204,22 @@ test('form state: touched, dirty, submit and server issues have one predictable 
   form.reset()
   assert.equal(form.dirty(), false)
   assert.equal(form.submitted(), false)
+  form.dispose()
+})
+
+test('form state: a view that reads the errors follows them', () => {
+  const form = createForm(signup, {})
+  const shown: string[][] = []
+  const stop = effect(() => {
+    shown.push([...form.errors('email'), ...form.formErrors()].map((issue) => issue.code))
+  })
+  form.touch('email')
+  form.set('email', 'person@example.test')
+  form.applyServerIssues([validationIssue(null, 'conflict', 'signup.conflict')])
+  stop()
+  assert.deepEqual(shown[0], [])
+  assert.ok(shown.some((codes) => codes.join() === 'required'))
+  assert.deepEqual(shown.at(-1), ['conflict'])
   form.dispose()
 })
 

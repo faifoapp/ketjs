@@ -116,9 +116,16 @@ boundary. Ordinary module data should never require it. The one ordinary use is 
 `json` output cannot close the element, so `{{ raw settings | json }}` inside
 `<script type="application/json">` reads back as the same value.
 
-An output that opens a URL attribute value, as in `href="{{ product.url }}"`, is checked like a bound
-URL attribute in a view: `javascript:`, `vbscript:` and non-media `data:` URLs render as an inert
-`unsafe:` URL. Text before the output, as in `href="/p/{{ product.handle }}"`, already fixes the scheme.
+Filters run from left to right, and each one takes what the one before it returned:
+`{{ name | default: "Guest" | truncate: 20 | upper }}`. A chain with a missing name or argument is a
+syntax error that names the line.
+
+The value of a URL attribute is checked like a bound URL attribute in a view: `javascript:`,
+`vbscript:` and non-media `data:` URLs render as an inert `unsafe:` URL. The check follows the whole
+value through blocks, loops, neighbouring outputs, whitespace and partials, so
+`href="{% if product.url %}{{ product.url }}{% endif %}"` is covered as `href="{{ product.url }}"` is.
+Template text that fixes the scheme first, as in `href="/p/{{ product.handle }}"`, ends it. Quote
+attribute values: escaping does not stop a space in the data from ending an unquoted one.
 See [URL attributes and inline script](/ketjs/rendering/#url-attributes-and-inline-script).
 
 ## Conditions and loops
@@ -139,7 +146,8 @@ See [URL attributes and inline script](/ketjs/rendering/#url-attributes-and-inli
 ```
 
 Inside a loop, `loop.index` is zero-based; `loop.first`, `loop.last`, and `loop.length` are also
-available. A non-array loop source renders nothing.
+available. A non-array loop source renders nothing. A block without its `{% endif %}` or `{% endfor %}`
+is a syntax error that names the line where it was opened.
 
 ## Render another template
 
@@ -159,7 +167,8 @@ recursive render chains fail with location-aware diagnostics and a depth limit.
 
 ## Regions
 
-A region renders another named template with the current scope:
+A region renders another named template with the current scope. Inside a loop that includes the loop
+variables and everything around the loop. Regions count against the same depth limit as partials:
 
 ```liquid
 {% comment %} File: src/themes/example/templates/layout.ktl {% endcomment %}
@@ -221,7 +230,7 @@ A page template renders its ordered placements:
 
 The theme provides a template named after each section type, such as `website.hero.ktl`. A section
 from a disabled module is skipped but remains in page data for later reinstall. A section unknown to
-the entire deployment leaves an HTML diagnostic comment.
+the entire deployment fails the render with `E_UNKNOWN_SECTION` and the list of available sections.
 
 `validateLayout()` checks a layout against this schema on the way in, and the renderer projects each
 placement to the declared settings on the way out: a stored layout that predates a schema change

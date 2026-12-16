@@ -66,6 +66,17 @@ An entry whose template starts or ends with a hole, such as a fragment around on
 together with what that hole shows at the time of the move, on the server-rendered page as after a
 client render.
 
+### Character references
+
+Static text and static attributes may use HTML character references. The template parser decodes
+them, so the server and the client show the same text: `&copy;`, `&#169;` and `&#xA9;` are all ©. A
+name the parser does not know is refused with `E_TEMPLATE_ENTITY`; write the character itself or its
+number instead. Bound values are data and are never decoded: a string that holds `&lt;` shows exactly
+those four characters.
+
+A template that ends inside a tag, a quoted attribute or a comment is refused with
+`E_TEMPLATE_SYNTAX` and the text where the open part starts.
+
 ## Events
 
 TSX uses event props such as `onClick`:
@@ -81,6 +92,33 @@ const Counter = () => (
 ```
 
 Handlers are not serialized into server HTML. Hydration attaches the listener once and updates its current callback without detach/reattach churn.
+
+## Form controls
+
+The `value`, `checked` and `selected` attributes are only the defaults of a control: a browser ignores
+them once the user has edited it. A changed binding to one of them therefore also sets the live
+property of the `<input>`, `<textarea>`, `<select>` or `<option>`:
+
+```tsx
+// File: src/ui/filter-form.tsx
+const search = signal('')
+const Filter = () => (
+  <form>
+    <input name="q" value={search()} onInput={(event) => search.set(event.target.value)} />
+    <button type="button" onClick={() => search.set('')}>Clear</button>
+  </form>
+)
+```
+
+- The property is written only when the binding changed and the control shows something else, so
+  typing keeps the caret and an IME composition. A binding that did not change leaves the edit alone.
+- A `value` binding on a `<select>` picks the option when the options arrive in the same or a later
+  render, until the user chooses another one. On a `<textarea>` it sets the text.
+- Server HTML has no `value` attribute for `<select>` and `<textarea>`. Such a binding is applied in the
+  browser; where the first paint matters, bind `selected` on the options or write the text as the content
+  of the `<textarea>`.
+- Hydration keeps what the user entered before the script arrived. Read the control on submission, or
+  in `mount()`, when the state behind the binding has to know about it.
 
 ## Signals
 
@@ -110,7 +148,8 @@ total.dispose()
 - `.peek()` reads without subscribing.
 - `computed()` settles before ordinary effects observe the graph.
 - `batch()` coalesces several writes into one flush.
-- `effect()` returns a disposer and may return its own cleanup callback.
+- `effect()` returns a disposer and may return its own cleanup callback. An effect that disposes itself
+  while it runs still runs the cleanup it returns.
 - A failing effect does not stop the others queued by the same write; the writer receives the error after the flush.
 - An effect that runs more than 100 times in one flush is reported as a `signal cycle` instead of hanging the page.
 
@@ -318,6 +357,9 @@ one. `key: []` therefore suits a singleton shell indicator, not repeated row wid
 During fragment reconciliation, an island with the same identity and unchanged props keeps its exact
 DOM node, signals, subscriptions, focus, and local state. If props changed, preservation requires an
 `update()` method; otherwise the old instance is disposed and the new server instance is hydrated.
+
+An island nested in a preserved island stays inside it and keeps running. The preserved island owns the
+DOM of its host, so what it nests changes only through its own view, not through the incoming page.
 
 ### Controllers and cleanup
 

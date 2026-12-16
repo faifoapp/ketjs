@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 import type { Plugin } from 'esbuild'
@@ -240,9 +240,17 @@ const listFiles = (directory: string): string[] => {
 // the same JSX transform or neither does: markup only hydrates with the one that rendered it.
 const jsxPlugins = (config: ResolvedViewConfig): Plugin[] => (config.compileJsx ? [ketJsxPlugin()] : [])
 
-async function bundleAssets(config: ResolvedViewConfig, write: boolean, dev = false): Promise<string[]> {
+interface Bundle {
+  /** Every file under assets/, including the ones public/ brought. */
+  assets: string[]
+  /** The files a page loads: the bundle itself, whatever else lies beside it. */
+  script?: string | undefined
+  style?: string | undefined
+}
+
+async function bundleAssets(config: ResolvedViewConfig, write: boolean, dev = false): Promise<Bundle> {
   const hasIslands = Object.keys(config.islands).length > 0
-  if (!hasIslands && config.styles.length === 0) return []
+  if (!hasIslands && config.styles.length === 0) return { assets: [] }
   const temporary = write ? null : mkdtempSync(join(tmpdir(), 'ket-view-check-'))
   const outdir = temporary ?? config.outDir
   const source = hasIslands
@@ -255,7 +263,8 @@ async function bundleAssets(config: ResolvedViewConfig, write: boolean, dev = fa
         loader: 'css' as const,
       }
   try {
-    await build({
+    const { metafile } = await build({
+      metafile: true,
       stdin: {
         resolveDir: config.root,
         ...source,
@@ -284,7 +293,15 @@ async function bundleAssets(config: ResolvedViewConfig, write: boolean, dev = fa
       write,
       plugins: jsxPlugins(config),
     })
-    return write ? listFiles(config.outDir).filter((file) => file.startsWith('assets/')) : []
+    if (!write) return { assets: [] }
+    const [path, entry] = Object.entries(metafile.outputs).find(([, output]) => output.entryPoint) ?? []
+    const published = (file: string | undefined) => file && `assets/${basename(file)}`
+    return {
+      assets: listFiles(config.outDir).filter((file) => file.startsWith('assets/')),
+      ...(hasIslands
+        ? { script: published(path), style: published(entry?.cssBundle) }
+        : { style: published(path) }),
+    }
   } finally {
     if (temporary) rmSync(temporary, { recursive: true, force: true })
   }
@@ -301,11 +318,10 @@ const documentHtml = (
   page: PageDefinition,
   htmlFile: string,
   body: string,
-  assets: readonly string[],
+  bundle: Bundle,
   reload: boolean,
 ): string => {
-  const css = assets.filter((file) => file.endsWith('.css'))
-  const js = assets.find((file) => file.endsWith('.js'))
+  const { script, style } = bundle
   const head = page.head
   const hasIslands = body.includes(' data-island="')
   const tags = [
@@ -325,7 +341,7 @@ const documentHtml = (
       (script) =>
         `<script src="${escapeHtml(script.src)}"${script.type ? ` type="${escapeHtml(script.type)}"` : ''}${script.defer ? ' defer' : ''}></script>`,
     ),
-    ...css.map((file) => `<link rel="stylesheet" href="${assetUrl(config, htmlFile, file)}">`),
+    ...(style ? [`<link rel="stylesheet" href="${assetUrl(config, htmlFile, style)}">`] : []),
     ...(head.structuredData ?? []).map((data) => {
       const json = JSON.stringify(data).replace(
         /[<>&\u2028\u2029]/g,
@@ -335,7 +351,9 @@ const documentHtml = (
     }),
   ]
   const scripts = [
-    ...(js && hasIslands ? [`<script type="module" src="${assetUrl(config, htmlFile, js)}"></script>`] : []),
+    ...(script && hasIslands
+      ? [`<script type="module" src="${assetUrl(config, htmlFile, script)}"></script>`]
+      : []),
     ...(reload
       ? [
           `<script>new EventSource('/__ket_view_events').onmessage=function(event){if(event.data==='reload')location.reload()}</script>`,
@@ -375,14 +393,14 @@ export async function buildProject(
   const stagedConfig = { ...config, outDir: stage }
   try {
     if (existsSync(config.publicDir)) cpSync(config.publicDir, stage, { recursive: true })
-    const assets = await bundleAssets(stagedConfig, true, options.reload ?? false)
+    const bundle = await bundleAssets(stagedConfig, true, options.reload ?? false)
     const output = []
     for (const { route, page } of pages) {
       const file = outputFile(stagedConfig, route)
       const body = renderToStaticString(page.view())
       validateIslands(config, body)
       mkdirSync(dirname(file), { recursive: true })
-      writeFileSync(file, documentHtml(stagedConfig, page, file, body, assets, options.reload ?? false))
+      writeFileSync(file, documentHtml(stagedConfig, page, file, body, bundle, options.reload ?? false))
       output.push({ route, file: join(config.outDir, relative(stage, file)) })
     }
     rmSync(backup, { recursive: true, force: true })
@@ -394,7 +412,7 @@ export async function buildProject(
       if (!existsSync(config.outDir) && existsSync(backup)) renameSync(backup, config.outDir)
       throw error
     }
-    return { outDir: config.outDir, pages: output, assets }
+    return { outDir: config.outDir, pages: output, assets: bundle.assets }
   } catch (error) {
     rmSync(stage, { recursive: true, force: true })
     if (!existsSync(config.outDir) && existsSync(backup)) renameSync(backup, config.outDir)

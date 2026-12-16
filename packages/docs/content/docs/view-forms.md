@@ -57,7 +57,8 @@ const submitted = await formState.submit(async (values) => {
 
 The controller exposes read-only signals for `values`, `issues`, `touched`, `dirty`, `valid`, `submitted`,
 and `submitting`. `errors(field)` hides untouched errors until that field is touched or the form is
-submitted. `applyServerIssues()` replaces the displayed issues with the server's issues.
+submitted. `errors()` and `formErrors()` are reactive: a view that calls them updates when the issues do.
+`applyServerIssues()` replaces the displayed issues with the server's issues.
 Call `dispose()` when a controller outlives its island or component.
 
 This low-level controller treats a resolved handler as success, does not interpret a Fetch response,
@@ -108,7 +109,7 @@ retains its client key in the accepted result alongside its assigned ID.
 | `committed` | Replace values and baseline with accepted values; advance revision; clear dirty state. |
 | `invalid` | Preserve draft and revision; show all issues, including multiple issues per field. |
 | `conflict` | Preserve draft and revision; let the application load current state and offer reconciliation. |
-| `unknown` | Preserve the exact mutation ID and submitted values; lock editing until retry resolves the intent. |
+| `unknown` | Preserve the exact mutation ID and submitted values; lock editing until retry resolves the intent. Only the transport and its receipt lead here: an effect that throws while the outcome is published is reported as an uncaught error. |
 
 Concurrent `submit()` calls share one promise. The first implementation locks edits during submission;
 it does not silently merge typing over an in-flight snapshot. `retry()` sends the same intent after a
@@ -137,7 +138,9 @@ The application supplies status/retry copy using `session.status()` or `onOutcom
 
 The default reader preserves repeated controls, unchecked boolean checkboxes and empty selections.
 The default writer assigns array entries to repeated text, textarea, or single-select controls in
-form order. Submit buttons keep their declared values: the clicked submitter's name and value enter
+form order. It checks the radio, checkbox or option whose `value` the field type reads back as the held
+value: a `bool` radio pair may use `true`/`false` or `1`/`0`, and an `int` group uses the digits. A single
+checkbox of a `bool` field shows the boolean whatever its `value` is. Submit buttons keep their declared values: the clicked submitter's name and value enter
 the draft during submission rather than being overwritten by the current session value.
 Disabled controls are not interpreted as clear operations. Set `read` and `write` for a custom editor
 whose state is not represented by the form's named controls, and `control` to resolve nested issues to

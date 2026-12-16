@@ -49,8 +49,9 @@ export async function serveProject(
 
   const clients = new Set<ServerResponse>()
   const server = createServer((request, response) => {
-    const url = new URL(request.url ?? '/', 'http://localhost')
-    if (dev && url.pathname === '/__ket_view_events') {
+    // Not through URL: a target like `//` names no host there, and throwing here ends the server.
+    const path = (request.url ?? '/').split(/[?#]/, 1)[0] as string
+    if (dev && path === '/__ket_view_events') {
       response.writeHead(200, {
         'cache-control': 'no-cache',
         connection: 'keep-alive',
@@ -61,7 +62,7 @@ export async function serveProject(
       request.on('close', () => clients.delete(response))
       return
     }
-    const file = fileFor(config.outDir, url.pathname)
+    const file = fileFor(config.outDir, path)
     if (!file) return send(response, 404, 'Not found')
     response.writeHead(200, {
       'cache-control': dev ? 'no-store' : 'public, max-age=0',

@@ -11,12 +11,15 @@
 // carrying a second map around.
 
 import { readdirSync, readFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
 import { KetError } from '../kernel/errors.ts'
 
 const EXT = '.ktl'
 
 export function loadTemplates(dir: URL | string): Record<string, string> {
-  const base = typeof dir === 'string' ? new URL(`file://${dir}`) : dir
+  // Without its last slash the URL names a file, and the templates would be read beside it.
+  const base = new URL(typeof dir === 'string' ? pathToFileURL(dir) : dir)
+  if (!base.pathname.endsWith('/')) base.pathname += '/'
   let names: string[]
   try {
     names = readdirSync(base).filter((n) => n.endsWith(EXT))

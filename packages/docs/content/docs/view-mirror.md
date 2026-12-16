@@ -154,9 +154,14 @@ export const cancelOrder = mirror.write({
   older answer cannot land on top. A failure rolls each patch back, unless something newer has already
   replaced it, including a server answer equal to the patch. An aborted write has an unknown outcome,
   even when the transport answers after the abort, so it resolves to `aborted` and the entries it
-  patched are loaded again instead.
+  patched are loaded again instead. When the last overlapping write of an entry settles, an observed
+  entry is loaded again if its data misses an answer: a patch dropped a load, or a failed patch lay
+  under another one.
 - **`invalidates`** returns tags after success. Observed entries with those tags reload, and the others
   become stale.
+- **A view that throws does not change the outcome.** When an effect fails while a load, a page or a write
+  publishes its result, the result stands, a write is not sent again, and the error is reported as an
+  uncaught one.
 
 ## Pages
 
@@ -189,9 +194,9 @@ A refetch reloads as many pages as are loaded, following `next()` again from the
 
 | Operation | Use |
 | --- | --- |
-| `invalidate(tag)` or `invalidate((tags, key) => boolean)` | Mark matching entries stale; observed ones reload while attached. |
+| `invalidate(tag)` or `invalidate((tags, key) => boolean)` | Mark matching entries stale; observed ones reload while attached. An entry that is loading with no observer stays stale when that load lands. |
 | `prefetch({ key, load, parse })` | Load a key now, attached or not: route preloading or a server render. |
-| `seed(key, value)` | Store an answer you already hold. It is trusted and not parsed. |
+| `seed(key, value)` | Store an answer you already hold. It is trusted and not parsed, and replaces a load that started before it. |
 | `peek(key)` | Read a cached value without observing it. |
 | `snapshot()`, `restore(snapshot)` | Hand cached answers from a server render to the browser. |
 | `dispose()` | Abort every load and write and drop every entry. |
