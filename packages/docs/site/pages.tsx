@@ -23,7 +23,7 @@ const Footer = () => (
       <p>One framework for your entire stack.</p>
       <p class="metadata">MIT licensed. Built with ketjs-view.</p>
       <p class="metadata">
-        APIs may change before 1.0. This release is intended for evaluation, not production workloads.
+        Stable 1.x releases follow Semantic Versioning. <a href="/docs/support-policy/">Support policy</a>
       </p>
     </div>
     <nav aria-label="Resources">
@@ -158,7 +158,6 @@ function Home({ page, content }: { page: ContentPage; content: ContentPage[] }) 
             Node.js 24.24.0+ or 26.15.0+ <span>·</span> MIT licensed <span>·</span>{' '}
             <Badge label={frameworkVersion} tone="info" />
           </p>
-          <p class="metadata">APIs may change before 1.0.</p>
         </div>
         <div class="hero-foundation">
           <span>APIs and data</span>
@@ -274,7 +273,6 @@ function Home({ page, content }: { page: ContentPage; content: ContentPage[] }) 
           variant="primary"
           icon="chevron-right"
         />
-        <p class="metadata">APIs may change before 1.0.</p>
       </section>
     </main>
   )

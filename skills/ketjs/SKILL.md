@@ -104,7 +104,7 @@ call the legacy model migration writer against artifact history or edit markers.
 callbacks pass one statement at a time and leave transaction control to the runner. Read **Committed
 SQL artifacts** in `migrations.md` for baseline and manual backfills, and `deployment.md` for packaging.
 MySQL 8.4 instead uses additive SQL applied externally and a read-only catalog status gate.
-Use a catalog account with a direct database-wide `TRIGGER` grant and see the [MySQL migration guide](https://ketjs.dev/ketjs/migrations/#mysql-84-external-apply).
+Use a catalog account with a direct database-wide `TRIGGER` grant and see the [MySQL migration guide](https://ketjs.dev/docs/migrations/#mysql-8-4-external-apply).
 Use artifact generation for MySQL SQL output. On MySQL an indexed `text` field is `VARCHAR(191)`, so
 longer writes fail with `E_MYSQL_FIELD`, and a field that already shipped as TEXT cannot join a new
 index. Boot needs `CREATE` once for the `ket_sequence`, `ket_idem` and `ket_rate` system tables, and

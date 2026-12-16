@@ -1,7 +1,7 @@
 {
   "name": "@faifoapp/ketjs",
   "version": "1.1.0-rc.3",
-  "description": "Ket — a zero-dependency, module-composable, theme-driven fullstack framework for Node.",
+  "description": "Module-composable, SSR-first full-stack TypeScript framework for Node.js.",
   "type": "module",
   "license": "MIT",
   "main": "./dist/index.js",

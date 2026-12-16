@@ -333,7 +333,7 @@ implements ketjs's public `Adapter` contract; core does not import a PostgreSQL 
 - Use ESM and Node.js 24.24.0 or later on 24.x, or 26.15.0 or later.
 - Depend on package entrypoints, not file layout.
 - Generate types from the exact composed app with `ket types`.
-- Pin versions while ketjs remains pre-release. `ket new` writes the exact release, and overrides the
+- Install the same exact version of every ketjs package. `ket new` writes the exact release, and overrides the
   view runtime used by Spec so one renderer is installed.
 - Review manifest and migration diffs when upgrading.
 - Treat identifiers persisted in databases, queues, storage, and cookies as compatibility contracts even

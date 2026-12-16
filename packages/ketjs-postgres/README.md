@@ -2,9 +2,8 @@
 
 The PostgreSQL datastore adapter for KetJS.
 
-> **KetJS PostgreSQL 1.0 release candidate.** Use the same exact candidate version as the core
-> package and rehearse the [datastore upgrade](../docs/content/docs/upgrading.md#persisted-format-contracts)
-> on a staging copy.
+> Use the same exact version as the core package, and rehearse the
+> [datastore upgrade](https://ketjs.dev/docs/upgrading/#persisted-format-contracts) on a staging copy.
 
 Install the adapter and its optional peer driver:
 

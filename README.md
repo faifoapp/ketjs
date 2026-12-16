@@ -8,30 +8,18 @@
 **Build modular fullstack applications. Keep the contracts explicit.**
 
 ketjs brings your data model, business operations, web UI, background jobs, and agent capabilities
-into one composed application. Start with SQLite, add PostgreSQL when you need it, and reuse the
-same modules across multiple deployments.
+into one composed application. Start with SQLite, move to PostgreSQL or MySQL when you need it, and
+reuse the same modules across multiple deployments.
 
 Server-rendered pages. Reactive islands. Durable workflows. A small dependency surface.
-
-The root [VERSION](VERSION) is the single source of the coordinated release version, including the
-documentation site and learning downloads. npm manifests and locks are generated mirrors. Every version
-change has a commit with a `Version-Reason` trailer and executable documentation/lab evidence in
-[CHANGE_LOG](CHANGE_LOG). See [Publishing packages](https://ketjs.dev/docs/releasing/) for the workflow.
-
-The active repository is [faifoapp/ketjs](https://github.com/faifoapp/ketjs). Framework packages
-use the `@faifoapp` npm scope; the current release is `1.1.0-rc.3` under the `next` tag.
-Install `@faifoapp/ketjs@next`, and pin companion packages to the same exact version.
-The standalone persisted-upgrade fixture retains its frozen dependencies and runs outside the
-current workspace compilation. The private documentation site bridges its legacy design-system
-dependency to the same `@faifoapp/ketjs-view` runtime instance.
 
 **[Get started](#get-started)** · [Create a static site](#static-site) ·
 [View packages](#a-small-core-optional-adapters)
 
 > [!NOTE]
-> **ketjs 1.0 release candidate.** Pin the same exact candidate version across the framework
-> packages you use. Review the [1.0 upgrade guide](packages/docs/content/docs/upgrading.md#current-release-changes)
-> and rehearse the application and datastore upgrade in staging before rolling it out.
+> Stable 1.x releases follow Semantic Versioning; the [support policy](https://ketjs.dev/docs/support-policy/)
+> lists supported runtimes and databases. Install the same exact version of every `@faifoapp` framework
+> package. Upgrading from 0.9.0? Start with the [upgrade guide](https://ketjs.dev/docs/upgrading/#changes-in-1-0).
 
 ## Compose your application from modules
 
@@ -43,7 +31,7 @@ so incompatible combinations are caught before the application serves requests.
 One workspace can ship several deployments, each with its own immutable module selection. Share
 common features while keeping each deployment's schema, permissions, routes, and workers aligned.
 For model schema changes, opt into [committed SQL migrations](packages/docs/content/docs/migrations.md#committed-sql-artifacts)
-to review and commit SQL before applying it to SQLite or PostgreSQL.
+to review and commit SQL before applying it. MySQL deployments always use this workflow.
 
 ```mermaid
 %% File: README.md
@@ -60,6 +48,7 @@ flowchart TB
   agents --> runtime
   runtime --> sqlite["SQLite"]
   runtime --> postgres["PostgreSQL - optional adapter"]
+  runtime --> mysql["MySQL 8.4 - optional adapter"]
 ```
 
 ## Business logic with enforceable boundaries
@@ -98,7 +87,7 @@ flowchart LR
 ## Keep workflows durable
 
 Enqueue jobs in the same transaction as your business data. A separate worker process runs the
-committed work using leases and retries, backed by SQLite or PostgreSQL. Redis is not required.
+committed work using leases and retries, backed by SQLite, PostgreSQL or MySQL. Redis is not required.
 
 Resume streams from a cursor, store blobs through a tenant-namespaced local or S3-compatible
 storage contract, and declare printable documents beside their owning module. ketjs provides
@@ -136,8 +125,8 @@ has no runtime dependencies.
 | [`@faifoapp/ketjs-view-tools`](packages/ketjs-view-tools) | Static page building, asset bundling, and development tools |
 | [`@faifoapp/create-view`](packages/create-view) | Static-site scaffolding |
 
-These packages share one framework release; MySQL joined them in 1.1.0-rc.1. KetSuite, its design system, Flow, and Website
-clients live outside this repository and consume ketjs from npm.
+These packages share one framework release. KetSuite, its design system, Flow, and Website clients
+live outside this repository and consume ketjs from npm.
 
 [Lantern](packages/lantern/README.md) turns an OpenAPI 3 document into an API reference and request
 console. Serve it as a static site or mount it with the optional KetJS module adapter. It builds
@@ -170,7 +159,7 @@ Add `@faifoapp/ketjs-postgres` when you need the PostgreSQL adapter. For MySQL 8
 
 ### Authenticated API starter
 
-The current coordinated release includes the session starter. Add `--auth=session`:
+For an application with sign-in already wired, add `--auth=session`:
 
 ```bash
 # Run from: /path/to/projects
@@ -191,7 +180,7 @@ the [authentication starter guide](https://ketjs.dev/docs/auth-starter/) for the
 
 ```bash
 # Run from: /path/to/projects
-npm create @faifoapp/view@next my-site
+npm create @faifoapp/view@latest my-site
 cd my-site
 npm install
 npm run dev
@@ -210,6 +199,12 @@ transactions, scope, permissions, decimals, time, jobs and tests.
 
 Read [AGENTS.md](AGENTS.md) for repository boundaries, contribution rules, and local verification
 scope. Each package's README describes its public purpose and entry points.
+
+The root [VERSION](VERSION) is the single source of the coordinated release version, including the
+documentation site and learning downloads. npm manifests and locks are generated mirrors. Every version
+change has a commit with a `Version-Reason` trailer and executable documentation/lab evidence in
+[CHANGE_LOG](CHANGE_LOG). See [Publishing packages](https://ketjs.dev/docs/releasing/) for the workflow.
+Stable releases use npm's `latest` tag and release candidates use `next`.
 
 The [public API snapshots](api-snapshots/) record each published framework entry point's export
 names, TypeScript declarations, and the workspace declarations those signatures rely on. Both

@@ -4,7 +4,7 @@ Static-site tooling for `@faifoapp/ketjs-view`. It renders marker-free page HTML
 JavaScript, and preserves hydration markers only inside explicit islands. Its dependencies are
 ketjs-view, esbuild, and acorn with acorn-jsx for the optional JSX compiler; it does not install the server framework, database adapters or service SDKs.
 
-Use `npm create @faifoapp/view@next my-site` to start a project, then run `npm run dev`.
+Use `npm create @faifoapp/view@latest my-site` to start a project, then run `npm run dev`.
 
 ## Pages and content collections
 

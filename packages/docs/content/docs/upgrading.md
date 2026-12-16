@@ -21,10 +21,9 @@ for the affected contracts, or [Changes in 0.9.0](#changes-in-0-9-0) for the pre
 The 1.1 line adds the optional MySQL 8.4 adapter `@faifoapp/ketjs-mysql` without changing SQLite or
 PostgreSQL deployments. Adopting MySQL is an explicit datastore choice: follow
 [MySQL 8.4 external apply](/docs/migrations/#mysql-8-4-external-apply) for its schema workflow.
-From 1.1.0-rc.3, MySQL also supports indexed text fields, idempotency keys, rate limits, durable jobs,
-schedules and the worker. 1.1.0-rc.2 was tagged with these changes but never published to npm, because
-its `@faifoapp/ketjs` tarball exceeded the packed-size budget; upgrade from 1.1.0-rc.1 directly to
-1.1.0-rc.3. Startup creates their framework tables, so an upgraded MySQL deployment keeps
+MySQL supports indexed text fields, idempotency keys, rate limits, durable jobs, schedules and the
+worker. Deployments that started on 1.1.0-rc.1 gain these on upgrade; 1.1.0-rc.2 was never published to
+npm. Startup creates their framework tables, so an upgraded MySQL deployment keeps
 `CREATE` on the startup account and grants the runtime account the privileges listed in the
 [MySQL adapter guide](https://github.com/faifoapp/ketjs/tree/master/packages/ketjs-mysql#readme).
 
@@ -83,7 +82,7 @@ compatibility checks before upgrading an existing datastore.
 
 ## Changes in 1.0
 
-Use this checklist when upgrading from 0.9.0 to the 1.0 release candidate.
+Use this checklist when upgrading from 0.9.0 to any 1.x release. The first stable 1.x release is 1.1.0.
 
 | Area | What changes | What to do |
 | --- | --- | --- |
@@ -102,7 +101,7 @@ Use this checklist when upgrading from 0.9.0 to the 1.0 release candidate.
 | [Queue and idempotency schema setup](/docs/migrations/#adapter-contract) | SQLite and PostgreSQL reuse completed setup across transactions for the same opened datastore. | Custom adapters can opt in by implementing `databaseIdentity` and `afterCommit` according to the adapter contract. |
 | [SMTP transport](/docs/integrations/#smtp-transport) | The core package adds `smtpTransport()` at `@faifoapp/ketjs/smtp`. | To use SMTP, return this transport from `serve.openTransport`. Existing providers can stay in place. |
 | [Scaffolded containers](/docs/deployment/#containerize-a-scaffolded-application) | Both `ket new` starters generate a multi-stage `Dockerfile` and `.dockerignore`. The image runs as a non-root user and checks `/_ket/health/ready`. | Commit the npm lockfile before building and follow the deployment guide for persistent data and worker configuration. |
-| [Prerelease publishing](/docs/releasing/#publish) | The release workflow publishes coordinated SemVer prereleases to npm's `next` tag and preserves `latest` for stable releases. | Pin the same exact candidate version across the framework packages you use. |
+| [Prerelease publishing](/docs/releasing/#publish) | The release workflow publishes coordinated SemVer prereleases to npm's `next` tag and preserves `latest` for stable releases. | Install the same exact version of every framework package you use. |
 
 ## Changes in 0.9.0
 
