@@ -73,7 +73,7 @@ handler, and use primitive field selectors to isolate unchanged field views.
 The 0.3.0 line introduced typed HTTP function bindings, explicit result cardinality and OpenAPI export.
 When publishing an existing function through HTTP, declare its `returns` shape and the route's public
 projection. Review [HTTP contracts and OpenAPI](/docs/openapi/) before exposing an endpoint.
-[Spec](/spec/) can render the resulting contract without changing the API implementation.
+[Lantern](/docs/lantern/) can render the resulting contract without changing the API implementation.
 
 Server-rendered islands must be hydrated by the same ketjs-view version and JSX build that rendered
 them, so deploy the server and client bundles of a view upgrade together. Read the remaining

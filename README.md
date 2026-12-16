@@ -103,7 +103,7 @@ HTML previews and deterministic PDF rendering for those report contracts.
 | Transactional form actions | Shared nested contracts, scoped drafts, revision-aware commands and atomic retry receipts |
 | HTTP function bindings and OpenAPI | REST-style operations derived from server functions, checked both ways, with a generated OpenAPI 3.1 document |
 | Service RPC (Experiment) | Opt-in unary calls between deployments over [HTTP/JSON, Connect, or native gRPC](packages/docs/content/docs/service-rpc.md) |
-| API reference | New applications can build a static [Spec](https://ketjs.dev/spec/) reference with `npm run api:docs` |
+| API reference | New applications can build a static reference with `npm run api:docs`; [Lantern](https://ketjs.dev/docs/lantern/) is the current renderer |
 | Sessions, permissions, and tenant isolation | Explicit identity and access boundaries for business operations |
 | Agent capability descriptors | Discoverable operations with declared permissions and effects |
 | Menus and localization | Module-owned navigation and messages that compose with the application |

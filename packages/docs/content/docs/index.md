@@ -17,7 +17,7 @@ For step-by-step projects, follow [Learn ketjs](/learn/). These Docs explain the
 2. [Directory structure](/docs/project-structure/) — locate module declarations, workspace configuration and emitted artifacts.
 3. [Configuration](/docs/configuration/) — select the workspace, deployment and runtime services.
 
-For a browsable API reference and request console, use [Spec](/spec/). It turns your OpenAPI contract into a standalone static site.
+For a browsable API reference and request console, use [Lantern](/docs/lantern/). It turns your OpenAPI contract into a static site, or serves it from your ketjs application.
 
 ## Browse by ketjs responsibility
 
@@ -139,6 +139,7 @@ Look up an exported API, CLI command or configuration field once you know which 
 
 1. [Public API](/docs/api/)
 2. [CLI and configuration](/docs/cli-config/)
+3. [Lantern API reference](/docs/lantern/)
 
 </section>
 
@@ -177,4 +178,4 @@ Check the current package boundaries and upgrade requirements. Review design dec
 
 This site documents ketjs. KetSuite, its design system, Flow and product clients use the framework but have their own source, releases and documentation. See [Release notes](/docs/release-notes/) for the package boundaries.
 
-Use [Learn ketjs](/learn/) for guided exercises, the [Playground](/playground/) for browser experiments, and the [Blog](/blog/) for explanations of the engineering choices behind these contracts.
+Use [Learn ketjs](/learn/) for guided exercises and the [Playground](/playground/) for browser experiments.

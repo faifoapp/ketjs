@@ -2,7 +2,7 @@
 
 The private site for **https://ketjs.dev**, built with native ketjs-view TSX, Markdown content and
 `ket-view build`. Its deployment artifact is `dist/`; it requires no application server or database.
-Home, Docs, Spec, Learn, Examples and Blog use the public Faifo Design system from npm.
+Home, Docs, Learn, Examples and Blog use the public Faifo Design system from npm.
 
 ## Local development
 
@@ -80,7 +80,7 @@ documentation** by hand to rebuild.
 ## Content and rendering
 
 - `content/home.md` supplies homepage copy and feature data. Other Markdown collections supply
-  docs, the `/spec/` introduction, learning content, runnable examples and project posts. Docs use explicit frontmatter group/order
+  docs, learning content, runnable examples and project posts. Docs use explicit frontmatter group/order
   following ketjs responsibilities; the overview explains each group and links task-specific paths.
   Each file requires title and description frontmatter; filename determines its slug.
 - Form documentation has three entry points: [Form validation](content/docs/form-validation.md)
@@ -119,11 +119,11 @@ A stable scrollbar gutter prevents
 short/long-page shifts, and an external classic head script applies saved theme before first paint.
 Mobile search, theme and navigation use accessible icon controls.
 
-The main navigation contains Docs, Spec, Learn, Playground and Blog. Spec is a native standalone
-editorial route with installation, scaffold, static hosting and server-rendering examples; the
-content loader also includes it in search and the sitemap. The menu uses the same reserved label
-slots, active-route semantics and mobile navigation as the other sections. Search ranks exact and
-prefix title matches before prose matches, keeping Spec discoverable within the eight-result limit.
+The main navigation contains Docs, Learn and Playground. Existing Blog posts keep their URLs and
+stay in search and the sitemap, but no menu links to them. The OpenAPI reference guide is the docs
+page `content/docs/lantern.md`; `public/_redirects` sends the former `/spec/` route to it, and its
+screenshots are in `public/lantern/`. Search ranks exact and prefix title matches before prose
+matches within the eight-result limit.
 Blog has its own editorial recipe:
 a 72rem canvas, an explicitly selected featured article, then the remaining articles by publication
 date (newest first). Native story rows own their editorial heading, summary and metadata; related
