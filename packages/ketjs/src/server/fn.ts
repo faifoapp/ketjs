@@ -60,13 +60,19 @@ export function validateInput(fnKey: string, manifest: Manifest, args: Record<st
   }
   for (const [name, tspec] of Object.entries(sig)) {
     const t = parseType(tspec)
+    // compose() refuses this; a manifest from anywhere else must not turn the check off.
+    if (!t.ok)
+      throw new KetError({
+        code: 'E_BAD_TYPE',
+        message: `${fnKey} input ${name}: ${t.reason}`,
+        hint: 'compose the manifest again; compose() refuses a signature it cannot check',
+      })
     const v = args?.[name]
     if (v == null) {
-      if (t.ok && !t.optional)
+      if (!t.optional)
         add(name, 'required', `missing required input "${name}" (${tspec})`, { expected: tspec })
       continue
     }
-    if (!t.ok) continue
     const want = JS_OF[t.base]
     if (want && typeof v !== want) {
       add(name, 'type', `input "${name}" expects ${t.base} (${want}), got ${typeof v}`, {
