@@ -6,7 +6,7 @@ order: 6
 ---
 
 KetJS coordinates the following packages under one version. MySQL joined the inventory in 1.1.0-rc.1, and
-Lantern joins it with the first release after 1.1.0-rc.4:
+Lantern in 1.1.0-rc.5:
 
 1. `@faifoapp/ketjs-view`
 2. `@faifoapp/ketjs-view-tools`

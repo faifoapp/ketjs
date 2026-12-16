@@ -131,8 +131,7 @@ These packages share one framework release. KetSuite, its design system, Flow, a
 live outside this repository and consume ketjs from npm.
 
 [Lantern](packages/lantern/README.md) turns an OpenAPI 3 document into an API reference and request
-console. Serve it as a static site or mount it with the optional KetJS module adapter. It joins the
-shared version with the first release after 1.1.0-rc.4; npm has 1.0.0-rc.6 until then.
+console. Serve it as a static site or mount it with the optional KetJS module adapter.
 
 ## Get started
 

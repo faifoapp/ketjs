@@ -58,8 +58,7 @@ but `MessageKey` is unchanged, so existing custom catalogs need no new keys.
 ## Inside a KetJS server
 
 Install Lantern at the same version as the KetJS server. The adapter uses its public route and
-request contracts, and npm refuses a different version. For Lantern 1.0.0-rc.6, follow the
-[setup in the KetJS docs](https://ketjs.dev/docs/lantern/#use-lantern-in-a-new-project) instead.
+request contracts, and npm refuses a different version.
 
 ```sh
 # Run from: /path/to/api-project
