@@ -37,7 +37,7 @@ Check startup, graceful shutdown, a real API request, a worker execution and a r
 
 Read release notes, compare manifests, review database compatibility, and rebuild under the target version. Test the behavior your deployment uses. Keep rollback artifacts and decide whether the schema change permits rolling back the application independently.
 
-This exercise uses ketjs 1.1.0-rc.3. A successful local lab does not show that your own application is ready for production: rehearse its deployment, backup and upgrade in staging, and check the [support policy](/docs/support-policy/).
+This exercise uses ketjs 1.1.0-rc.4. A successful local lab does not show that your own application is ready for production: rehearse its deployment, backup and upgrade in staging, and check the [support policy](/docs/support-policy/).
 
 ## Write the handoff
 
