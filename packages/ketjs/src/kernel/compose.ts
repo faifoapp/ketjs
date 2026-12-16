@@ -1484,6 +1484,20 @@ export function compose(
           message: `island "${name}" client path must stay inside the module assets directory`,
         })
       }
+      const load = (def as { load?: unknown }).load
+      if (load !== undefined && load !== 'eager' && load !== 'idle') {
+        diag.add({
+          code: 'E_ISLAND_LOAD',
+          module: m.name,
+          message: `island "${name}" load must be "eager" or "idle"`,
+        })
+      } else if (load === 'idle' && !(typeof client === 'string' && client)) {
+        diag.add({
+          code: 'E_ISLAND_LOAD',
+          module: m.name,
+          message: `island "${name}" loads at idle but declares no client module`,
+        })
+      }
       manifest.islands[name] = {
         by: m.name,
         props: { ...(def.props ?? {}) },
@@ -1493,6 +1507,7 @@ export function compose(
               client: {
                 src: `/_ket/asset/${m.name}/${client}`,
                 export: def.export ?? 'default',
+                ...(load === 'idle' ? { load: 'idle' as const } : {}),
               },
             }
           : {}),

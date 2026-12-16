@@ -10,6 +10,8 @@ import { verifyPackedSize } from './release-files.mjs'
 
 export const requiredChecks = [
   'producer-build',
+  'lantern-build',
+  'lantern-check',
   'docs-install',
   'docs-audit',
   'docs-tests',

@@ -14,8 +14,8 @@ ketjs does not choose a public API prefix, authentication scheme, documentation 
 Those are application decisions. This separation lets the same framework support a storefront API, an internal
 service API, or no public HTTP API at all.
 
-Use [Spec](/spec/) to render an exported document as a static API reference and request console.
-The current ketjs {{VERSION}} release scaffolds the exporter and Spec build commands in new applications.
+Use [Lantern](/docs/lantern/) to render an exported document as an API reference and request console.
+The current ketjs {{VERSION}} release scaffolds the exporter and a reference build command in new applications.
 
 ## Function bindings
 
@@ -525,8 +525,8 @@ published, and which renderer consumes it, remain application decisions.
 
 ## Reading the document
 
-[Spec](/spec/) is a static API reference and try-it
-console from KetSuite. A new `ket new` project includes it as a pinned development tool:
+[Lantern](/docs/lantern/) is an API reference and try-it console for OpenAPI documents. A project created by
+`ket new` has a command that builds a static reference:
 
 ```sh
 # Run from: shop/
@@ -534,11 +534,12 @@ npm run api:docs
 ```
 
 This runs the project's OpenAPI generator, then builds the reference in `.ket/api-docs`. Serve that directory
-with your static host. Its try-it console uses the document's `servers`; without a server it uses the page's
+with your static host. The command still uses Lantern's predecessor, `@ketvietlab/ketspec`;
+[replace it with Lantern](/docs/lantern/#use-lantern-in-a-new-project) to get the current interface. Its try-it console uses the document's `servers`; without a server it uses the page's
 origin. Generate the public server address before hosting documentation on a different origin.
 
-The application owns the document and hosting. ketjs does not mount a documentation route or require Spec at
-runtime; another OpenAPI renderer can consume the same file.
+The application owns the document and hosting. ketjs does not mount a documentation route unless you
+[add Lantern's](/docs/lantern/#serve-it-from-a-ketjs-application); another OpenAPI renderer can consume the same file.
 
 ## Generic function transport is separate
 

@@ -31,13 +31,11 @@ for (const file of files) {
   assert.ok(!page.includes('[object Object]'), `${file}: template object leaked into output`)
   const header = page.match(/<header class="site-header">([\s\S]*?)<\/header>/)?.[1]
   assert.ok(header, `${file}: site header`)
-  assert.equal((header.match(/href="\/spec\/"/g) ?? []).length, 2, `${file}: desktop and mobile Spec links`)
-  if (route === '/spec/')
-    assert.equal(
-      (header.match(/href="\/spec\/" aria-current="page"/g) ?? []).length,
-      2,
-      'Spec must be current in both navigation layouts',
-    )
+  assert.deepEqual(
+    [...header.matchAll(/<a href="(\/[^"]+)"/g)].map(([, href]) => href),
+    ['/docs/', '/learn/', '/playground/', '/docs/', '/learn/', '/playground/', '/search/'],
+    `${file}: desktop and mobile main navigation`,
+  )
   for (const [, key] of page.matchAll(/data-key="([^"]*)"/g))
     assert.equal(key, '[]', `${file}: singleton island keys must not contain content`)
   // With scripting on, a browser reads noscript content as text, so a hydration marker in
@@ -66,7 +64,7 @@ for (const file of files) {
     assert.ok(page.includes('data-island="documentation"'))
     assert.ok(page.includes(data.title))
   }
-  for (const [, href] of page.matchAll(/\shref="([^"]+)"/g)) {
+  for (const [, href] of page.matchAll(/(?:\shref|<img\s[^>]*?src)="([^"]+)"/g)) {
     const url = new URL(href.replaceAll('&amp;', '&'), `https://ketjs.dev${route}`)
     if (url.origin !== 'https://ketjs.dev') continue
     links++
@@ -83,9 +81,16 @@ for (const file of files) {
   }
 }
 assert.ok(existsSync('dist/sitemap.xml') && existsSync('dist/robots.txt'))
-assert.ok(existsSync('dist/spec/index.html'), 'Spec must be a generated standalone route')
-assert.ok(readFileSync('dist/sitemap.xml', 'utf8').includes('https://ketjs.dev/spec/'))
-assert.ok(JSON.parse(readFileSync('dist/search-index.json', 'utf8')).some((item) => item.route === '/spec/'))
+for (const line of readFileSync('dist/_redirects', 'utf8').trim().split('\n')) {
+  const [source, target] = line.split(' ')
+  // A trailing splat covers the whole former section, so its directory must be gone.
+  assert.ok(
+    !source.endsWith('/*') || !existsSync(join('dist', source.slice(0, -2))),
+    `${source}: pages hide it`,
+  )
+  assert.ok(!existsSync(join('dist', source, 'index.html')), `${source}: a page hides this redirect`)
+  assert.ok(existsSync(join('dist', target, 'index.html')), `${source}: missing redirect target ${target}`)
+}
 if (errors.length) {
   console.error(errors.slice(0, 25).join('\n'))
   throw new Error(`${errors.length} invalid internal links`)

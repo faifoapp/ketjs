@@ -64,6 +64,11 @@ export type IslandDefinition<Props extends IslandProps = IslandProps> = {
   client?: string
   /** Named browser export; defaults to `default`. */
   export?: string
+  /**
+   * `eager` (default) loads the module before hydration. `idle` loads it after paint or at the
+   * first interaction, for a dialog nobody sees yet; it must read its initial state on mount.
+   */
+  load?: 'eager' | 'idle'
 }
 /** Heterogeneous registry entry; prefer defineIsland<Props>() when authoring one. */
 export type AnyIslandDefinition = IslandDefinition

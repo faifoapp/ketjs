@@ -5,13 +5,14 @@ This file is the canonical repository guide for coding agents and contributors.
 ## Repository scope
 
 The coordinated ketjs framework consists of `ketjs`, `ketjs-view`, `ketjs-postgres`, `ketjs-mysql`,
-`ketjs-view-tools` and `create-view`. KetSuite, the design system, Flow and Website clients live
+`ketjs-view-tools`, `create-view` and `lantern`. KetSuite, the design system, Flow and Website clients live
 in the KetSuite source and consume ketjs from npm; do not add them back here.
 The framework marketing and documentation site lives in `packages/docs`; it is a private,
 independently installed ketjs-view consumer for `ketjs.dev`, not a published framework package.
-Lantern, the OpenAPI reference and request console, lives in `packages/lantern`. Install, build,
-test, and pack it in that directory. It consumes published dependencies and has its own lockfile
-and version, outside the framework workspaces, version mirrors, release, and audit inventory.
+Lantern, the OpenAPI reference and request console, lives in `packages/lantern`. It shares `VERSION`,
+the version audit and the release with the other packages, but not the root workspaces: after the root
+build, install, build, test, and pack it in that directory with its own lockfile. Its renderer version
+follows Faifo Design instead of `VERSION`, and its tarball carries both (`bundleDependencies`).
 The root build and public API snapshot tooling select the framework workspaces listed in
 `package.json`, not every package directory.
 A framework change a consumer needs is released from this repository and then adopted by version.
@@ -82,7 +83,7 @@ in the same change.
 
 - Root `VERSION` is the only authored framework version. Change it and run `npm run version:sync`;
   package manifests, npm locks, scaffold constants and the browser-safe docs version are generated mirrors.
-  Keep independent KetSuite/Spec/design-system versions and historical/minimum-version documentation intact.
+  Keep independent KetSuite, `@ketvietlab/ketspec` and design-system versions and historical/minimum-version documentation intact.
 - Current-version Markdown uses `{{VERSION}}`; the docs compiler expands it before parsing and when
   generating standalone learning downloads. Do not hardcode a new current version into guides.
 - Commit VERSION, generated mirrors and the completed documentation changes with exactly one meaningful

@@ -1,7 +1,9 @@
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
+import { promisify } from 'node:util'
+import { brotliCompress, constants as zlib, gzip } from 'node:zlib'
 import { context } from 'esbuild'
-import type { BuildContext, Plugin } from 'esbuild'
+import type { BuildContext, Metafile, Plugin } from 'esbuild'
 
 export type IslandEntry = {
   entry: string
@@ -10,9 +12,39 @@ export type IslandEntry = {
 }
 
 export type IslandBuildConfig = {
-  islands: Readonly<Record<string, IslandEntry>>
+  /** Island browser modules, by island name. */
+  islands?: Readonly<Record<string, IslandEntry>>
+  /**
+   * Every other browser entry of the deployment: dialogs, a shell behavior, a grid. They are
+   * bundled in the same graph as the islands, so code they share is downloaded once.
+   */
+  clients?: Readonly<Record<string, IslandEntry>>
+  /**
+   * Project-relative directory, inside a module assets directory, that receives the shared
+   * chunks of a production build. Defaults to the directory of the first entry's output.
+   */
+  chunks?: string
+  /** Write `.br` and `.gz` beside each production output. Defaults to true. */
+  compress?: boolean
   /** Project-relative files or directories used exclusively by browser code. */
   browserOnly?: readonly string[]
+}
+
+/** The URL the server answers shared chunks under, whatever module directory holds them. */
+export const CHUNK_URL = '/_ket/chunk/'
+
+/** A shared chunk's file name. The hash names its content, so the file never changes. */
+export const CHUNK_FILE = /^ket-chunk-[A-Z0-9]{8,}\.mjs$/u
+
+export type ClientCompiler = {
+  /**
+   * Builds the entries the changed files reach and returns the bytes of each entry that was
+   * rebuilt. A production compiler also writes them to their outputs.
+   */
+  build(changed: ReadonlySet<string>, resolutionChanged?: boolean): Promise<ReadonlyMap<string, Uint8Array>>
+  /** The shared chunks of the last build, by file name. */
+  chunks(): ReadonlyMap<string, Uint8Array>
+  close(): Promise<void>
 }
 
 /** A missing dependency graph, or a resolution change, invalidates that build. */
@@ -38,43 +70,136 @@ const projectPath = (root: string, path: string): string => {
 const sharedRuntime: Plugin = {
   name: 'ket-shared-view-runtime',
   setup(build) {
-    build.onResolve({ filter: /^@faifoapp\/ketjs-view(?:\/jsx-runtime)?$/ }, ({ path }) => ({
-      path: path.endsWith('/jsx-runtime') ? '/_ket/view/jsx-runtime.js' : '/_ket/view/index.js',
-      external: true,
-    }))
+    // Every browser entry of the package, so a store or a mirror shares the runtime's signals.
+    build.onResolve(
+      { filter: /^@faifoapp\/ketjs-view(?:\/(?:jsx-runtime|jsx-dev-runtime|store|mirror|i18n))?$/ },
+      ({ path }) => {
+        const subpath = path.slice('@faifoapp/ketjs-view'.length + 1)
+        return { path: `/_ket/view/${subpath || 'index'}.js`, external: true }
+      },
+    )
   },
 }
 
-/** Keeps a distinct esbuild graph and rebuild context for each island. */
+const OUTDIR = '.ket-client-build'
+const ENTRY_FILE = /^entry-(\d+)\.mjs$/u
+const CHUNK_IMPORT = /(["'])\.\/(ket-chunk-[A-Z0-9]{8,}\.mjs)\1/gu
+const STALE_CHUNK = /^ket-chunk-[A-Z0-9]{8,}\.mjs(?:\.br|\.gz)?$/u
+const COMPRESS_MIN = 1024
+const brotli = promisify(brotliCompress)
+const gzipped = promisify(gzip)
+
+/** Writes a file with its compressed copies, which the KetJS asset server prefers. */
+export async function writeCompressed(file: string, bytes: Uint8Array, compress = true): Promise<void> {
+  await mkdir(dirname(file), { recursive: true })
+  await writeFile(file, bytes)
+  // Below a kilobyte the headers cost more than compression saves.
+  if (!compress || bytes.byteLength < COMPRESS_MIN) {
+    await Promise.all([rm(`${file}.br`, { force: true }), rm(`${file}.gz`, { force: true })])
+    return
+  }
+  const [br, gz] = await Promise.all([
+    brotli(bytes, {
+      params: {
+        [zlib.BROTLI_PARAM_QUALITY]: zlib.BROTLI_MAX_QUALITY,
+        [zlib.BROTLI_PARAM_SIZE_HINT]: bytes.byteLength,
+      },
+    }),
+    gzipped(bytes, { level: 9 }),
+  ])
+  // Written after the original, so a server comparing times never takes them for stale.
+  await Promise.all(
+    [
+      [`${file}.br`, br],
+      [`${file}.gz`, gz],
+    ].map(([path, packed]) =>
+      (packed as Buffer).byteLength < bytes.byteLength
+        ? writeFile(path as string, packed as Buffer)
+        : rm(path as string, { force: true }),
+    ),
+  )
+}
+
+const declaredEntries = (config: IslandBuildConfig): [string, IslandEntry][] => {
+  const groups = [config?.islands, config?.clients]
+  if (groups.every((group) => group === undefined))
+    throw new Error('ket.dev.json must declare an islands or clients object')
+  const entries: [string, IslandEntry][] = []
+  const seen = new Set<string>()
+  for (const group of groups) {
+    if (group === undefined) continue
+    if (!group || typeof group !== 'object' || Array.isArray(group))
+      throw new Error('ket.dev.json islands and clients must be objects')
+    for (const [name, definition] of Object.entries(group)) {
+      if (seen.has(name)) throw new Error(`Client entry "${name}" is declared twice`)
+      seen.add(name)
+      entries.push([name, definition])
+    }
+  }
+  return entries
+}
+
+/**
+ * Builds every browser entry of a deployment in one esbuild graph with code splitting.
+ *
+ * Each entry keeps its own output, so an island's `client` path does not change. What two
+ * entries share (a design system, its icons, a Markdown parser) goes into a `ket-chunk-<hash>`
+ * file once, imported by its absolute URL, so a browser downloads and caches it a single time.
+ * `@faifoapp/ketjs-view` stays external: the server provides one copy under `/_ket/view/`.
+ */
 export async function createIslandCompiler(
   root: string,
   config: IslandBuildConfig,
-  { production = false }: { production?: boolean } = {},
-): Promise<{
-  build(changed: ReadonlySet<string>, resolutionChanged?: boolean): Promise<ReadonlyMap<string, Uint8Array>>
-  close(): Promise<void>
-}> {
-  if (!config?.islands || typeof config.islands !== 'object' || Array.isArray(config.islands))
-    throw new Error('ket.dev.json must declare an islands object')
-  const contexts = new Map<string, { context: BuildContext; output?: string }>()
-  const inputs = new Map<string, ReadonlySet<string> | undefined>()
-  const close = async () => {
-    await Promise.all([...contexts.values()].map(({ context }) => context.dispose()))
+  {
+    production = false,
+    chunkUrl = CHUNK_URL,
+  }: {
+    production?: boolean
+    /** URL prefix the built code imports shared chunks from. */
+    chunkUrl?: string
+  } = {},
+): Promise<ClientCompiler> {
+  const declared = declaredEntries(config)
+  if (!chunkUrl.startsWith('/') || !chunkUrl.endsWith('/'))
+    throw new Error('chunkUrl must start and end with "/"')
+  const names: string[] = []
+  const sources: string[] = []
+  const outputs = new Map<string, string>()
+  for (const [name, definition] of declared) {
+    if (!/^[\w][\w.:-]*$/u.test(name)) throw new Error(`Invalid island build name: ${name}`)
+    if (typeof definition?.entry !== 'string') throw new Error(`Island "${name}" requires an entry path`)
+    const entry = projectPath(root, definition.entry)
+    const output = definition.output && projectPath(root, definition.output)
+    if (production && !output) throw new Error(`Island "${name}" requires output for a production build`)
+    if (production && output === entry) throw new Error(`Island "${name}" cannot overwrite its entry`)
+    if (production && [...outputs.values()].includes(output as string))
+      throw new Error(`More than one island writes ${output}`)
+    names.push(name)
+    sources.push(entry)
+    if (output) outputs.set(name, output)
   }
-  try {
-    for (const [name, definition] of Object.entries(config.islands)) {
-      if (!/^[\w][\w.:-]*$/u.test(name)) throw new Error(`Invalid island build name: ${name}`)
-      if (typeof definition?.entry !== 'string') throw new Error(`Island "${name}" requires an entry path`)
-      const entry = projectPath(root, definition.entry)
-      const output = definition.output && projectPath(root, definition.output)
-      if (production && !output) throw new Error(`Island "${name}" requires output for a production build`)
-      if (production && output === entry) throw new Error(`Island "${name}" cannot overwrite its entry`)
-      if (production && [...contexts.values()].some((existing) => existing.output === output))
-        throw new Error(`More than one island writes ${output}`)
-      const compiler = await context({
+  const chunkDir = config.chunks
+    ? projectPath(root, config.chunks)
+    : names.length && outputs.has(names[0]!)
+      ? dirname(outputs.get(names[0]!)!)
+      : undefined
+  if (
+    production &&
+    chunkDir &&
+    [...outputs.values()].some((output) => CHUNK_FILE.test(relative(chunkDir, output)))
+  )
+    throw new Error('An island output cannot be named like a shared chunk')
+
+  const outdir = resolve(root, OUTDIR)
+  const compiler: BuildContext | undefined = names.length
+    ? await context({
         absWorkingDir: root,
-        entryPoints: [entry],
+        entryPoints: sources.map((source, index) => ({ in: source, out: `entry-${index}` })),
+        outdir,
+        outExtension: { '.js': '.mjs' },
+        chunkNames: 'ket-chunk-[hash]',
         bundle: true,
+        splitting: true,
         format: 'esm',
         platform: 'browser',
         target: 'es2022',
@@ -86,36 +211,102 @@ export async function createIslandCompiler(
         minify: production,
         logLevel: 'silent',
       })
-      contexts.set(name, { context: compiler, ...(output ? { output } : {}) })
-      inputs.set(name, undefined)
-    }
-  } catch (error) {
-    await close()
-    throw error
+    : undefined
+  const inputs = new Map<string, ReadonlySet<string> | undefined>(names.map((name) => [name, undefined]))
+  let built = new Map<string, Uint8Array>()
+  let chunks = new Map<string, Uint8Array>()
+  const close = async () => {
+    await compiler?.dispose()
   }
+
+  const rewrite = (text: string): Uint8Array =>
+    new TextEncoder().encode(
+      text.replace(CHUNK_IMPORT, (_match, quote: string, file: string) => quote + chunkUrl + file + quote),
+    )
+
+  /** Everything an entry's output reads: its own inputs and those of each chunk it imports. */
+  const graphs = (metafile: Metafile): Map<string, Set<string>> => {
+    const byOutput = new Map(
+      Object.entries(metafile.outputs).map(([path, output]) => [resolve(root, path), output]),
+    )
+    const result = new Map<string, Set<string>>()
+    names.forEach((name, index) => {
+      const files = new Set<string>()
+      const pending = [join(outdir, `entry-${index}.mjs`)]
+      const visited = new Set<string>()
+      while (pending.length) {
+        const path = pending.pop() as string
+        if (visited.has(path)) continue
+        visited.add(path)
+        const output = byOutput.get(path)
+        if (!output) continue
+        for (const input of Object.keys(output.inputs)) files.add(resolve(root, input))
+        for (const imported of output.imports)
+          if (!imported.external) pending.push(resolve(root, imported.path))
+      }
+      result.set(name, files)
+    })
+    return result
+  }
+
   return {
     async build(changed, resolutionChanged) {
-      const built = new Map<string, Uint8Array>()
-      const next = new Map<string, ReadonlySet<string>>()
-      for (const name of affectedIslandBuilds(inputs, changed, resolutionChanged)) {
-        const build = contexts.get(name)
-        if (!build) throw new Error(`Unknown island build: ${name}`)
-        const result = await build.context.rebuild()
-        if (result.outputFiles?.length !== 1 || !result.metafile)
-          throw new Error(`Island "${name}" must compile to a single JavaScript file`)
-        built.set(name, result.outputFiles[0]!.contents)
-        next.set(name, new Set(Object.keys(result.metafile.inputs).map((path) => resolve(root, path))))
+      if (!compiler) return new Map()
+      const affected = affectedIslandBuilds(inputs, changed, resolutionChanged)
+      if (!affected.length) return new Map()
+      const result = await compiler.rebuild()
+      if (!result.metafile || !result.outputFiles) throw new Error('The client build produced no output')
+      const nextBuilt = new Map<string, Uint8Array>()
+      const nextChunks = new Map<string, Uint8Array>()
+      for (const file of result.outputFiles) {
+        const local = relative(outdir, file.path)
+        if (CHUNK_FILE.test(local)) {
+          nextChunks.set(local, rewrite(file.text))
+          continue
+        }
+        const index = ENTRY_FILE.exec(local)?.[1]
+        const name = index === undefined ? undefined : names[Number(index)]
+        if (!name) throw new Error(`Client entries must compile to JavaScript only, not ${local}`)
+        if (/["']\.\/entry-\d+\.mjs["']/u.test(file.text))
+          throw new Error(
+            `Client entry "${name}" imports another entry; move the shared code into a module both import`,
+          )
+        nextBuilt.set(name, rewrite(file.text))
+      }
+      // A file shared by several entries can move into a chunk and change entries that never
+      // read it, so what changed is decided by the bytes as well as by the graph.
+      const changedEntries = new Map<string, Uint8Array>()
+      for (const [name, bytes] of nextBuilt) {
+        const previous = built.get(name)
+        if (affected.includes(name) || !previous || Buffer.compare(previous, bytes) !== 0)
+          changedEntries.set(name, bytes)
       }
       if (production) {
-        for (const [name, bytes] of built) {
-          const output = contexts.get(name)?.output as string
-          await mkdir(dirname(output), { recursive: true })
-          await writeFile(output, bytes)
+        const compress = config.compress !== false
+        if (nextChunks.size && !chunkDir) throw new Error('Shared chunks need a chunks directory')
+        await Promise.all([
+          ...[...changedEntries].map(([name, bytes]) =>
+            writeCompressed(outputs.get(name) as string, bytes, compress),
+          ),
+          ...[...nextChunks].map(([file, bytes]) =>
+            writeCompressed(join(chunkDir as string, file), bytes, compress),
+          ),
+        ])
+        if (chunkDir) {
+          const present = await readdir(chunkDir).catch(() => [] as string[])
+          await Promise.all(
+            present
+              .filter((file) => STALE_CHUNK.test(file) && !nextChunks.has(file.replace(/\.(?:br|gz)$/u, '')))
+              .map((file) => rm(join(chunkDir, file), { force: true })),
+          )
         }
       }
-      for (const [name, files] of next) inputs.set(name, files)
-      return built
+      for (const [name, files] of graphs(result.metafile)) inputs.set(name, files)
+      built = nextBuilt
+      chunks = nextChunks
+      return changedEntries
     },
+    chunks: () => chunks,
     close,
   }
 }

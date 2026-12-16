@@ -73,11 +73,23 @@ hosts do.
 
 For a KetJS deployment, `ket dev --source` uses the compiler exported by
 `@faifoapp/ketjs-view-tools/island-build`. The project's `ket.dev.json` maps
-island names to source entries and their production output paths. `ket-view islands`
-emits the production bundles. Each entry is bundled as one browser ESM module.
-The compiler keeps independent import graphs for incremental builds in development.
+island names (`islands`) and other browser entries such as dialogs or a shell (`clients`)
+to source entries and their production output paths. `ket-view islands` (alias `ket-view clients`)
+emits the production bundles.
+
+All entries are bundled in one esbuild graph with code splitting. Code that several entries share
+goes into `ket-chunk-<hash>.mjs` files in the `chunks` directory, which must be inside a module
+assets directory and defaults to the directory of the first output. Entries import chunks from
+`/_ket/chunk/`, where the KetJS server serves them as immutable. `@faifoapp/ketjs-view` and its
+subpaths stay external and load from `/_ket/view/`. A production build writes `.br` and `.gz`
+copies beside each output unless `compress` is `false`, and removes chunks it no longer writes.
+
+`createIslandCompiler(root, config, { production, chunkUrl })` returns a compiler whose `build()`
+returns the entries whose output changed and whose `chunks()` returns the last build's chunks.
+`writeCompressed()` writes a file with its compressed copies.
 Build adapters that already collect esbuild inputs can share the selection policy
-through `affectedIslandBuilds`.
+through `affectedIslandBuilds`. See
+[Development islands](../docs/content/docs/quick-start.md#shared-chunks-and-other-browser-entries).
 
 ## Compile JSX
 

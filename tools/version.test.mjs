@@ -1,10 +1,28 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join, dirname } from 'node:path'
-import { producers, consumers, materializeVersion, readVersion, readJson } from './version.mjs'
+import {
+  ROOT,
+  consumers,
+  externallyPinned,
+  materializeVersion,
+  producers,
+  readJson,
+  readVersion,
+} from './version.mjs'
 import { candidateManifest, registryLock } from './version-consumers.mjs'
 import {
   auditRequired,
@@ -16,7 +34,12 @@ import {
   versionCommit,
 } from './version-audit.mjs'
 import { auditDocuments } from './version-documents.mjs'
-import { packedSizeBudgets, stagePackage, verifyPackedSize } from './release-files.mjs'
+import {
+  packedSizeBudgets,
+  stagePackage,
+  verifyBundledDependencies,
+  verifyPackedSize,
+} from './release-files.mjs'
 import { matchesHistoricalCommit } from './version-history.mjs'
 import { npmPublishArgs, verifyGitHubRelease, waitForPublicPackages } from './release.mjs'
 import { NODE_ENGINES } from './node-security.mjs'
@@ -88,6 +111,42 @@ test('every published package has a packed-size budget enforced on its real tarb
     new RegExp(`budget-fixture grew to ${packed.size} packed bytes \\(limit ${packed.size - 1}\\)`),
   )
 })
+test('Lantern shares the framework version and packs the one renderer Faifo Design pins', (t) => {
+  const directory = join(ROOT, 'packages/lantern')
+  const manifest = readJson(join(directory, 'package.json'))
+  const { packages } = readJson(join(directory, 'package-lock.json'))
+  const renderer = '@faifoapp/ketjs-view'
+  assert.equal(manifest.version, readVersion())
+  assert.equal(manifest.peerDependencies['@faifoapp/ketjs'], readVersion())
+  assert.equal(packages['node_modules/faifo-design'].dependencies[renderer], manifest.dependencies[renderer])
+  assert.equal(packages[`node_modules/${renderer}`].version, manifest.dependencies[renderer])
+  assert.deepEqual(manifest.bundleDependencies, Object.keys(manifest.dependencies))
+
+  // Staging leaves node_modules behind except the dependencies the tarball must carry.
+  const root = mkdtempSync(join(tmpdir(), 'ketjs-package-bundle-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const bundle = {
+    name: 'bundle',
+    version: '1.0.0',
+    dependencies: { '@scope/kept': '1.0.0' },
+    bundleDependencies: ['@scope/kept'],
+  }
+  put(root, 'source/package.json', bundle)
+  put(root, 'source/node_modules/@scope/kept/package.json', { name: '@scope/kept', version: '1.0.0' })
+  put(root, 'source/node_modules/@scope/kept/index.js', 'export {}\n')
+  put(root, 'source/node_modules/build-only/index.js', 'export {}\n')
+  // npm drops bundled dependencies when it packs through a symlinked directory.
+  mkdirSync(join(root, 'real'))
+  symlinkSync(join(root, 'real'), join(root, 'link'), 'junction')
+  const staged = stagePackage(join(root, 'source'), join(root, 'link/staged'))
+  const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+  const output = execute(root, npm, ['pack', '--json', '--dry-run', '--ignore-scripts', staged])
+  const [packed] = JSON.parse(output.slice(output.indexOf('[')))
+  verifyBundledDependencies(bundle, packed)
+  assert.throws(() => verifyBundledDependencies(bundle, { bundled: [] }), /packed without @scope\/kept/)
+  assert.deepEqual(readdirSync(join(staged, 'node_modules')), ['@scope'])
+  assert.ok(statSync(join(staged, 'node_modules/@scope/kept/index.js')).isFile())
+})
 /** @param {import('node:test').TestContext} t */
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'ketjs-version-contract-'))
@@ -96,7 +155,7 @@ function fixture(t) {
   /** @type {import('./version-types.d.ts').PackageLock} */
   const lock = { version: '0.4.0', packages: { '': { version: '0.4.0' } } }
   put(root, 'package.json', { name: 'fixture', version: '0.4.0' })
-  for (const { name, directory } of producers) {
+  for (const { name, directory, standalone } of producers) {
     const manifest = {
       name,
       version: '0.4.0',
@@ -104,7 +163,13 @@ function fixture(t) {
       dependencies: { '@faifoapp/ketjs-view': '0.4.0' },
     }
     put(root, `${directory}/package.json`, manifest)
-    lock.packages[directory] = structuredClone(manifest)
+    if (standalone)
+      put(root, `${directory}/package-lock.json`, {
+        name,
+        version: '0.4.0',
+        packages: { '': structuredClone(manifest) },
+      })
+    else lock.packages[directory] = structuredClone(manifest)
   }
   put(root, 'package-lock.json', lock)
   for (const directory of consumers) {
@@ -378,10 +443,17 @@ test('a prerelease synchronizes mirrors and retains the previous stable CHANGE_L
   put(root, 'VERSION', `${version}\n`)
   assert.throws(() => materializeVersion({ root, check: true }), /stale generated mirrors/)
   materializeVersion({ root })
-  for (const { directory } of producers) {
+  for (const { name, directory, standalone } of producers) {
     const manifest = readJson(join(root, directory, 'package.json'))
     assert.equal(manifest.version, version)
-    assert.equal(manifest.dependencies['@faifoapp/ketjs-view'], version)
+    const held = externallyPinned[name]?.includes('@faifoapp/ketjs-view')
+    assert.equal(manifest.dependencies['@faifoapp/ketjs-view'], held ? '0.4.0' : version)
+    if (standalone) {
+      const lock = readJson(join(root, directory, 'package-lock.json'))
+      assert.equal(lock.version, version)
+      assert.equal(lock.packages[''].version, version)
+      assert.deepEqual(lock.packages[''].dependencies, manifest.dependencies)
+    }
     assert.equal(manifest.engines.node, NODE_ENGINES)
   }
   const lock = readJson(join(root, 'packages/docs/package-lock.json'))
