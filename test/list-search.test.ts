@@ -1,16 +1,21 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  asc,
   compileListFilter,
   compose,
   defineListSearch,
   defineModule,
   encodeListState,
   eq,
+  from,
+  migrateOne,
   parseListState,
+  sqliteAdapter,
   table,
+  tableNameFor,
 } from '@faifoapp/ketjs'
-import type { FilterNode, ListState } from '@faifoapp/ketjs'
+import type { FilterNode, FilterOperator, ListState } from '@faifoapp/ketjs'
 
 const model = defineModule({
   name: 'searchable',
@@ -108,6 +113,75 @@ test('list search: a local datetime day compiles to a UTC half-open range across
   const json = JSON.stringify(expr)
   assert.match(json, /2026-03-08T05:00:00\.000Z/)
   assert.match(json, /2026-03-09T04:00:00\.000Z/)
+})
+
+test('list search: every datetime operator reads its value in the given timezone', async (t) => {
+  const adapter = sqliteAdapter()
+  await adapter.open()
+  t.after(() => adapter.close())
+  await migrateOne(adapter, manifest)
+  // 22 August in Ho Chi Minh City runs from 17:00Z on the 21st to 17:00Z on the 22nd.
+  const rows = {
+    a: '2026-08-21T16:59:59.999Z',
+    b: '2026-08-21T17:00:00.000Z',
+    c: '2026-08-22T03:30:00.000Z',
+    d: '2026-08-22T16:59:59.999Z',
+    e: '2026-08-22T17:00:00.000Z',
+  }
+  for (const [id, at] of Object.entries(rows))
+    await adapter.run(
+      `INSERT INTO ${tableNameFor('searchable.Item')} (id, name, kind, amount, active, "createdAt") VALUES (?, ?, ?, ?, ?, ?)`,
+      [id, id, 'x', 1, true, at],
+    )
+  const datetimes = defineListSearch({
+    key: 'items-datetime',
+    path: '/items',
+    filterable: [
+      {
+        key: 'createdAt',
+        label: 'Created',
+        col: I.createdAt!,
+        type: 'datetime',
+        operators: ['equals', 'notEquals', 'gt', 'gte', 'lt', 'lte', 'between', 'anyOf', 'isSet', 'isNotSet'],
+      },
+    ],
+  } as Parameters<typeof defineListSearch>[0])
+  const matching = async (operator: FilterOperator, value?: unknown) => {
+    const next = { ...state([{ kind: 'rule', field: 'createdAt', operator, value }]), presets: [] }
+    next.q = undefined
+    const expr = compileListFilter(datetimes, next, { timezone: 'Asia/Ho_Chi_Minh' })!
+    const { text, params } = from(I).where(expr).orderBy(asc(I.id!)).toSQL()
+    return (await adapter.all(text, params)).map((row) => row.id).join('')
+  }
+  // A date alone is the whole local day.
+  const day = '2026-08-22'
+  assert.equal(await matching('lt', day), 'a')
+  assert.equal(await matching('equals', day), 'bcd')
+  assert.equal(await matching('gt', day), 'e')
+  assert.equal(await matching('gte', day), 'bcde')
+  assert.equal(await matching('lte', day), 'abcd')
+  assert.equal(await matching('notEquals', day), 'ae')
+  assert.equal(await matching('between', [day, '2026-08-23']), 'bcd')
+  assert.equal(await matching('anyOf', ['2026-08-21', '2026-08-23']), 'ae')
+  // With a time it is one instant, as local wall time or with its own offset.
+  for (const at of ['2026-08-22T10:30', '2026-08-22T03:30:00Z', '2026-08-22T05:30:00+02:00']) {
+    assert.equal(await matching('equals', at), 'c', at)
+    assert.equal(await matching('notEquals', at), 'abde')
+    assert.equal(await matching('gt', at), 'de')
+    assert.equal(await matching('gte', at), 'cde')
+    assert.equal(await matching('lt', at), 'ab')
+    assert.equal(await matching('lte', at), 'abc')
+    assert.equal(await matching('between', [at, '2026-08-23']), 'cd')
+  }
+  assert.equal(await matching('isSet'), 'abcde')
+  for (const [operator, value] of [
+    ['gt', 'soon'],
+    ['equals', '2026-02-30'],
+    ['lte', null],
+    ['between', [day]],
+    ['between', [day, 'later']],
+  ] as const)
+    await assert.rejects(matching(operator, value), { code: 'E_LIST_FILTER' }, operator)
 })
 
 test('list search: stale URL fields are dropped while invalid custom filters are rejected', () => {

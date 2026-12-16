@@ -89,6 +89,18 @@ import { deleteFrom, eq } from '@faifoapp/ketjs'
 await ctx.db.del(deleteFrom(Orders).where(eq(Orders.id, orderId)))
 ```
 
+Only `ctx.db.del()` runs a delete query. `ctx.db.all()`, `one()` and `count()` refuse one with
+`E_NOT_A_READ`, because they carry neither the append-only refusal nor the dry run and write record. A
+delete cannot be ordered, limited or offset on SQLite or PostgreSQL and fails with `E_DELETE_LIMIT`:
+read the ids first and delete with `inArray(Orders.id, ids)`.
+
+A `datetime` value in a predicate, in `ctx.db.select()` or in an update filter is read exactly as a
+write reads it: a `Date`, text with an offset, or text without one in the deployment timezone. All name
+one instant and match the stored row on every database. A value that is none of these fails with
+`E_INVALID_DATETIME`. A date alone is UTC midnight here too; for a whole local day use
+`localDayRange(day, timezone)` or a list filter. Code that renders a query itself passes the timezone:
+`query.toSQL('postgres', { timezone })`.
+
 A delete query has a write effect. The context checks every model touched by an expression or preload
 against the current function or job's declarations before the adapter executes SQL.
 
@@ -125,6 +137,22 @@ Each result has `key`, `count`, and `aggregates`. Supported aggregates are `coun
 `countDistinct`, `sum`, `avg`, `min`, and `max`. Group queries use the same declared-effect and row
 scope checks as ordinary reads. Date buckets accept `day`, ISO `week`, `month`, `quarter`, and `year`;
 SQLite and PostgreSQL produce the same stable local-calendar keys.
+
+MySQL does not support grouped queries, date buckets or aggregates: `ctx.db.group()` and a bucket
+predicate fail with `E_MYSQL_QUERY` before any SQL is sent. Reduce the selected rows in the function, or
+keep a summary table that the writes maintain.
+
+Keys and aggregates have the same types on SQLite and PostgreSQL, those of an ordinary read:
+
+| Value | Type |
+| --- | --- |
+| `count`, `countDistinct`, and `avg` of `int` or `float` | number |
+| `int` key, `sum`, `min`, `max` | number; past the safe integer range, text on PostgreSQL and a driver error on SQLite, as in an ordinary read |
+| `float` key, `sum`, `min`, `max` | number |
+| `decimal` key and every `decimal` aggregate | exact canonical string |
+| `bool` key, `min` (all true), `max` (any true) | boolean |
+| `date`, `datetime` | `YYYY-MM-DD`, ISO-8601 UTC text |
+| Any value over no rows, such as `sum` of only nulls | `null` |
 
 `{ fn: 'count', as: 'rows' }` renders `COUNT(*)`. Add `col` to count only non-null values, for example
 `{ fn: 'count', col: Orders.total, as: 'priced' }`. Row and group ordering is explicit and portable:
@@ -167,6 +195,12 @@ forged base could select SQL semantics that do not match the physical column.
 `defineListSearch()` declares explicit allowlists for searchable, filterable, groupable, and sortable
 fields. `parseListState()` and `encodeListState()` make the URL canonical state, while
 `compileListFilter()` turns the validated filter tree into parameterized expressions.
+
+Pass the reader's timezone to `compileListFilter(spec, state, { timezone })`. A `datetime` filter value
+with a time is the instant a write of it would store: text with an offset, or local wall time in that
+timezone. A date alone is that whole local day, so `lt`, `equals` and `gt` split the rows between
+them, `lte` includes the day and `between` runs from the start of the first day up to the start of the
+second. A value that is neither fails with `E_LIST_FILTER`.
 
 Custom filters support nested `and`/`or` groups. Default limits are four levels, 25 rules, three group
 levels, and ten open group paths. Unknown URL presets, groups, and sorts are dropped with warnings;

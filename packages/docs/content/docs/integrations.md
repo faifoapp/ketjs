@@ -375,6 +375,12 @@ depends on how far the store can reach.
 | `memoryStreamStore()` | woken by the store's own bus | not reachable — the store is that process |
 | `dbStreamStore(postgres)` | woken by the bus | woken by `LISTEN`/`NOTIFY` |
 | `dbStreamStore(sqlite)` | woken by the bus | found on the next read |
+| `dbStreamStore(mysql)` | not supported | not supported |
+
+The database stream store does not run on MySQL 8.4. A MySQL deployment boots, and the first operation
+on a stream fails with `E_MYSQL_MIGRATION` instead of keeping the chunks in memory. Set
+`serve.streamStore` to a custom store, or to `memoryStreamStore()` when one process both writes and
+reads every stream.
 
 A store says which case it is in through `notifies`, and `tail` picks its fallback interval from that:
 five seconds when it can be told, 250ms when the read is the only way news arrives. Pass `pollMs`
