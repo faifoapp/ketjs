@@ -19,6 +19,9 @@ import type { Ctx } from '@faifoapp/ketjs'
 import { createTestDeployment } from '@faifoapp/ketjs/testing'
 import { scaffold } from '../packages/ketjs/src/scaffold/index.ts'
 import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
 import { Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -541,6 +544,28 @@ test('ket new: writes a deployment whose workspace composes', async () => {
     pkg.overrides['@ketvietlab/ketspec']?.['@faifoapp/ketjs-view'],
     pkg.dependencies['@faifoapp/ketjs'],
   )
+})
+
+test('ket new: both starters pass the Biome check their own scripts run', (t) => {
+  // The template pins the version this repository installs, so the check is the one a user gets.
+  const root = new URL('../../', import.meta.url)
+  const pinned = (path: string) =>
+    (JSON.parse(readFileSync(path, 'utf8')) as { devDependencies: Record<string, string> }).devDependencies[
+      '@biomejs/biome'
+    ]
+  for (const auth of ['none', 'session'] as const) {
+    const dir = mkdtempSync(join(tmpdir(), 'ket-new-biome-'))
+    t.after(() => rmSync(dir, { recursive: true, force: true }))
+    scaffold('shop', dir, { auth })
+    assert.equal(pinned(join(dir, 'package.json')), pinned(fileURLToPath(new URL('package.json', root))))
+    // The generated configuration reads .gitignore, which Biome looks for in a repository.
+    assert.equal(spawnSync('git', ['init', '--quiet'], { cwd: dir }).status, 0)
+    const checked = spawnSync(fileURLToPath(new URL('node_modules/.bin/biome', root)), ['check', '.'], {
+      cwd: dir,
+      encoding: 'utf8',
+    })
+    assert.equal(checked.status, 0, `${auth}: ${checked.stdout}${checked.stderr}`)
+  }
 })
 
 test('ket new: refuses to overwrite rather than eat work', () => {
