@@ -17,6 +17,18 @@ const indexControls = (elements: Control[]) => {
   return index
 }
 
+// What a control can submit for each boolean: the spellings the `bool` field type accepts.
+const BOOLEANS = new Map([
+  [true, ['true', '1', 'on']],
+  [false, ['false', '0']],
+])
+
+/** Whether submitting `text` gives `held`: how a held value finds its radio, checkbox or option. */
+const encodes = (text: string, held: unknown): boolean =>
+  typeof held === 'boolean'
+    ? (BOOLEANS.get(held) as string[]).includes(text)
+    : held != null && String(held) === text
+
 /**
  * Native controls are an adapter, not the source of truth for custom editors.
  *
@@ -133,14 +145,14 @@ export function attachForm<T extends FormValues, R>(
           (element.type === 'checkbox' || element.type === 'radio')
         ) {
           const checked = Array.isArray(value)
-            ? value.includes(element.value)
-            : typeof value === 'boolean'
+            ? value.some((held) => encodes(element.value, held))
+            : typeof value === 'boolean' && element.type === 'checkbox'
               ? value
-              : value === element.value
+              : encodes(element.value, value)
           if (element.checked !== checked) element.checked = checked
         } else if (element instanceof HTMLSelectElement && element.multiple) {
           for (const option of element.options) {
-            const selected = Array.isArray(value) && value.includes(option.value)
+            const selected = Array.isArray(value) && value.some((held) => encodes(option.value, held))
             if (option.selected !== selected) option.selected = selected
           }
         } else if (
@@ -154,7 +166,11 @@ export function attachForm<T extends FormValues, R>(
           const position = positions.get(element.name) ?? 0
           const held = Array.isArray(value) ? value[position] : value
           positions.set(element.name, position + 1)
-          const next = held == null ? '' : String(held)
+          const option =
+            typeof held === 'boolean' && element instanceof HTMLSelectElement
+              ? [...element.options].find((candidate) => encodes(candidate.value, held))
+              : undefined
+          const next = option?.value ?? (held == null ? '' : String(held))
           if (element.value !== next) element.value = next
         }
       }
