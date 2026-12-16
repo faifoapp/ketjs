@@ -81,7 +81,7 @@ These facts were checked in the source and decide several contracts below:
 | An `idempotency-key` on a function not declared `idempotent` is refused with `E_NOT_IDEMPOTENT`. | `packages/ketjs/src/server/fn.ts` |
 | A `transactional` function requires an idempotency key. | `packages/ketjs/src/server/fn.ts` |
 | A function binding spells a `decimal` computed as a number as its exact text and a `Date` as its ISO instant. The generic transport does not. | `packages/ketjs/src/server/http-binding.ts` |
-| `ket types` already emits `KetFunctions` with input and output types. It ignores `returns`, so a `many` function is typed as one row. | `packages/ketjs/src/codegen/dts.ts` |
+| `ket types` already emits `KetFunctions` with input and output types. The output follows `returns`, so a `many` function is typed as an array. | `packages/ketjs/src/codegen/dts.ts` |
 | `allowFor` decides per request, from the database. It cannot be evaluated when a bundle is built. | `packages/ketjs/src/server/boot.ts` |
 
 ## Architecture
@@ -153,7 +153,7 @@ Effects are enforced on the server, so a read descriptor cannot hide a write.
   are strings; `int` and `float` are numbers; `bool` is a boolean; `json` is `unknown`. A `?` field may be
   absent or null.
 - **`returns`** shapes the value: `one` is a row, `optional` a row or `null`, `many` an array of rows and `none`
-  is `null`. `KetClient` in `ket types` gains the same shaping in the same phase, so the two never disagree.
+  is `null`. `KetClient` in `ket types` already has this shaping; both use the same code, so the two never disagree.
 - **The parser is built at runtime from the descriptor**, not generated as code. It checks the shape that
   `returns` promises and every declared field against its type, and it copies only declared fields into a new
   object. A violation makes the Mirror load `failed`, as any parse error does.
@@ -203,7 +203,7 @@ the client calls an `onSkew` callback once. It never reloads the page on its own
 ### P2: `ket client`
 
 - The generator, the refusals in C2, and `--check`.
-- `returns` shaping in `ket types`, generated from the same code.
+- The `returns` shaping `ket types` already applies, shared rather than repeated.
 - A fixture that compares a generated descriptor with the composed manifest of a test deployment.
 
 ### P3: server render and skew

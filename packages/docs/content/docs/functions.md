@@ -98,7 +98,8 @@ permission inventory marks its response shape as unprojected.
 Once declared, `returns` is enforced when the handler finishes: a mismatch fails with `E_OUTPUT_NOT_SHAPED` before
 any field is projected. `none` cannot be combined with `output` fields, and an unknown value fails composition
 with `E_FUNCTION_RETURNS`. Changing a declared `returns` is a breaking change (`RETURNS_CHANGED`) in the manifest
-diff. Undeclared, nothing is checked, so existing functions keep their behaviour.
+diff, and the types `ket types` generates have the declared shape. Undeclared, nothing is checked, so existing
+functions keep their behaviour.
 [HTTP function bindings](/ketjs/openapi/#function-bindings) require it.
 
 Signatures validate the transport contract. Use changesets for domain validation and mass-assignment
