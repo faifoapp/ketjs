@@ -823,6 +823,47 @@ const requestUrl = (req: IncomingMessage): URL => {
   }
 }
 
+/**
+ * Where a stream request resumes.
+ *
+ * The header wins, because EventSource sends it only when it reconnects, to the URL
+ * it was first opened with. It always names the last chunk received. So does a
+ * `from` with a decimal point, while a whole number there is the next batch to
+ * read, as `since()` returns it. Ids are therefore sent with a decimal point.
+ */
+const streamCursor = (url: URL, req: IncomingMessage): { from: number; after: number } => {
+  const received = String(req.headers['last-event-id'] ?? '').trim()
+  const given = received || (url.searchParams.get('from') ?? '').trim()
+  const from = Number(given)
+  // The sequence column is a 32-bit integer, so no cursor is ever larger.
+  if (!(from >= 0 && from < 2 ** 31))
+    throw new KetError({
+      code: 'E_STREAM_CURSOR',
+      message: 'a stream resumes from a sequence it sent, or from the beginning',
+      hint: 'send the last event id as Last-Event-ID or ?from=, or omit both',
+    })
+  return { from, after: received || given.includes('.') ? from : -1 }
+}
+
+const streamEventId = (seq: number): string => (Number.isInteger(seq) ? `${seq}.0` : String(seq))
+
+/** Wait until a response can take more. False when its reader left or stopped reading. */
+const writableAgain = (res: ServerResponse, gone: AbortSignal, timeoutMs: number): Promise<boolean> =>
+  new Promise((resolve) => {
+    const settle = (ready: boolean) => {
+      clearTimeout(timer)
+      res.off('drain', drained)
+      gone.removeEventListener('abort', left)
+      resolve(ready)
+    }
+    const drained = () => settle(true)
+    const left = () => settle(false)
+    const timer = setTimeout(left, timeoutMs)
+    res.once('drain', drained)
+    gone.addEventListener('abort', left, { once: true })
+    if (gone.aborted) left()
+  })
+
 const decodeRequestPath = (value: string): string => {
   try {
     return decodeURIComponent(value)
@@ -1214,8 +1255,8 @@ export async function createHttpServer(
         return res.end(browserBootstrap(clients, islandNames, behaviors, buildId, Boolean(devIslands)))
       }
 
-      // Resumable stream: the client reconnects with ?from=<cursor> and gets
-      // exactly what it missed, never a duplicate and never a gap.
+      // Resumable stream: the client reconnects with the last id it received and
+      // gets exactly what it missed, never a duplicate and never a gap.
       if (url.pathname.startsWith('/_ket/stream/')) {
         route = '/_ket/stream'
         const publicId = decodeRequestPath(url.pathname.slice('/_ket/stream/'.length))
@@ -1224,7 +1265,7 @@ export async function createHttpServer(
         // framework endpoint closed, and null does not reveal whether a topic exists.
         const id = await o.resolveStream?.(publicId, url, req)
         if (!id) return json(res, 404, { code: 'E_STREAM_NOT_FOUND', message: 'stream not found' })
-        const from = Number(url.searchParams.get('from') ?? 0)
+        const { from, after } = streamCursor(url, req)
         res.writeHead(200, {
           'content-type': 'text/event-stream',
           'cache-control': 'no-cache',
@@ -1262,13 +1303,21 @@ export async function createHttpServer(
         // back like any other query.
         return withDb(url, req, async (adapter) => {
           const streams = await streamsFor(adapter)
+          const timeoutMs = o.streamTimeoutMs ?? 30_000
           for await (const chunk of streams.tail(id, from, {
-            timeoutMs: o.streamTimeoutMs ?? 30_000,
+            timeoutMs,
             signal: gone.signal,
             ...(o.streamPollMs === undefined ? {} : { pollMs: o.streamPollMs }),
           })) {
             if (!open || res.writableEnded) return
-            res.write(`id: ${chunk.seq}\ndata: ${JSON.stringify(chunk.data)}\n\n`)
+            if (chunk.seq <= after) continue
+            const event = `id: ${streamEventId(chunk.seq)}\ndata: ${JSON.stringify(chunk.data)}\n\n`
+            // A reader that stops reading must not make this process hold the rest of
+            // the stream for it. Its cursor lets it come back for what it missed.
+            if (!res.write(event) && !(await writableAgain(res, gone.signal, timeoutMs))) {
+              if (open) res.destroy()
+              return
+            }
           }
           if (!open || res.writableEnded) return
           res.write('event: done\ndata: {}\n\n')

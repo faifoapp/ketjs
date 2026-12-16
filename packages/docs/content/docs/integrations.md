@@ -331,8 +331,16 @@ for await (const chunk of streams.tail('generation:42', cursor, {
 ```
 
 Writes are buffered by time and count, so one token is not one database transaction. A writer
-recovers its sequence once when opened; a resumed reader receives no gap and no duplicate. Call
-`sweep()` to remove completed streams after their grace period.
+recovers its sequence once when opened; a resumed reader receives no gap and no duplicate. A batch holds
+at most 1,000 chunks, whatever `flushEvery` says. Call `sweep()` to remove completed streams after their
+grace period.
+
+A batch written in the background can fail, for example while the database is unreachable. The next
+`flush()` or `end()` throws that error, and later batches are not stored, so a reader never sees a gap.
+Await `end()` and treat its rejection as a failed stream.
+
+A cursor has two forms. A whole number, as `nextSeq` returns it, is the next batch to read. The sequence
+of a chunk, such as `2.003`, resumes after that chunk.
 
 Use `memoryStreamStore()` for one-process ephemeral work and `dbStreamStore(adapter)` when streams must
 survive reloads or be visible across processes.
@@ -414,13 +422,35 @@ stream that has a producer and an end. A deployment watching something that chan
 opposite: a long connection so a client is not reconnecting all day, and a long fallback read because
 the notification, not the read, is how news arrives.
 
+A client reconnects with the id of the last event it received and gets exactly the chunks after it.
+`EventSource` does this itself through the `Last-Event-ID` header. Another client can send that header or
+`?from=<id>`:
+
+| Request | Delivers |
+| --- | --- |
+| no cursor | the stream from its beginning |
+| `Last-Event-ID: 2.003` or `?from=2.003` | the chunks after that event |
+| `Last-Event-ID: 3.0` or `?from=3.0` | the chunks after that event, the first of its batch |
+| `?from=3` | batch 3 and later, the meaning of `nextSeq` |
+| both | `Last-Event-ID` wins |
+
+The header wins because a browser sends it only when it reconnects, to the URL it first opened, whose
+`from` is out of date by then. Treat an event id as text: `3.0` parsed as a number becomes `3`, which
+delivers the first chunk of that batch again. A cursor that is not a sequence is refused with
+`400 E_STREAM_CURSOR`.
+
+A reader that stops reading does not make the process hold the rest of the stream. ketjs waits for the
+connection to take more, for at most `streamTimeoutMs`, then drops it, and the client resumes from its
+last event.
+
 Returning `null`, or omitting the resolver, returns `404` without reading the stream store. The
 high-level deployment API exposes the same seam as `serve.resolveStream` and returns the matching
 writers as `BootedDeployment.streams`. The writer and resolver must deliberately share one namespace;
 ketjs does not infer it from an actor or from an untrusted header.
 
-This closes HTTP exposure but does not make one deployment-wide stream store durable per tenant. A
-database-per-tenant deployment still needs to choose the backing-store ownership model explicitly.
+With a database per tenant, the endpoint reads the database of the tenant the request resolves to, as
+described in [Whose database a stream belongs to](#whose-database-a-stream-belongs-to). Only an explicit
+`serve.streamStore` is shared by every tenant; its topics must then name the tenant.
 
 ## Infrastructure boundaries
 
