@@ -42,7 +42,7 @@ The version in these commands matches this guide, including when it covers a pre
 version explicit when running `npx` inside an existing ketjs project so it uses the intended CLI.
 
 The generated deployment listens on `http://127.0.0.1:3000`. Its first boot creates
-`.ket/deployment.db`, applies the composed schema, and serves the workspace's first deployment.
+`.ket/notes.db` (named after the deployment), applies the composed schema, and serves the workspace's first deployment.
 
 The scaffold contains:
 
@@ -190,8 +190,8 @@ npx ket call notes.list --against http://127.0.0.1:3000
 The deployment does not scope by company, so every request reads and writes one global table. Until
 an application enables sessions, `npm run dev` sets `KET_DEV=1`, and the development identity lets every
 function be called without signing in. It is a development convenience, not production authentication.
-`npm start` does not set it: every caller is anonymous and may call only functions declared
-`anonymous: true`, such as `notes.list`.
+`npm start` does not set it: every caller is anonymous and may reach only module routes and functions
+declared `anonymous: true`, such as `notes.list`.
 
 For rows per company, set `companies: true` on the deployment and `scope: 'company'` on the model; see
 [company scope](/docs/models/#company-scope-is-opt-in). Requests then act in `KET_COMPANY`, `default`

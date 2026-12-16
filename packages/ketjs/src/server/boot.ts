@@ -499,6 +499,29 @@ export async function bootDeploymentFromSpec(
   o: BootDeploymentOptions,
   composed?: Manifest,
 ): Promise<BootedDeployment> {
+  // A boot that fails has no caller to close it, so it gives back what it opened,
+  // in reverse. An embedding process would otherwise keep a pool nobody can reach.
+  const opened: Array<() => unknown> = []
+  try {
+    return await openDeployment(spec, o, composed, opened)
+  } catch (error) {
+    for (const release of opened.reverse()) {
+      try {
+        await release()
+      } catch {
+        /* the reason the boot failed is the one worth reporting */
+      }
+    }
+    throw error
+  }
+}
+
+async function openDeployment(
+  spec: DeploymentSpec,
+  o: BootDeploymentOptions,
+  composed: Manifest | undefined,
+  opened: Array<() => unknown>,
+): Promise<BootedDeployment> {
   const serve = spec.serve ?? {}
   // Checked before anything renders, so a bad order stops the boot instead of
   // the first page.
@@ -508,12 +531,13 @@ export async function bootDeploymentFromSpec(
   // `logSink` is the deployment's operational sink. Different things, and the
   // older name is public API, so the new one is the one that gets qualified.
   const { config, modules, manifest, log: logSink, logger } = await bootRuntimeFromSpec(spec, o, composed)
+  opened.push(async () => {
+    await logSink.flush?.()
+    await logSink.close?.()
+  })
   const rpcDiagnostics = new Diagnostics()
   const rpcBindings = checkServiceRpc(spec.serviceRpc, manifest, spec.name, rpcDiagnostics)
-  if (!rpcDiagnostics.ok) {
-    await logSink.close?.()
-    rpcDiagnostics.throwIfAny()
-  }
+  rpcDiagnostics.throwIfAny()
   // Off: one global scope. No request, session or development header carries a company.
   const byCompany = scopesByCompany(manifest)
   const baseStorage = await (serve.openStorage ?? storageFromConfig)(config)
@@ -533,13 +557,9 @@ export async function bootDeploymentFromSpec(
   const prepareModels = deploymentModelPreparation(spec, manifest, config.migrateOnBoot)
   const adapter: Adapter | null = serve.tenants ? null : await (serve.openStore ?? sqliteStore)(config)
   if (adapter) {
-    try {
-      const count = await prepareModels(adapter)
-      if (count) log(`  migrate: ${count} operation(s)`)
-    } catch (error) {
-      await adapter.close().catch(() => {})
-      throw error
-    }
+    opened.push(() => adapter.close())
+    const count = await prepareModels(adapter)
+    if (count) log(`  migrate: ${count} operation(s)`)
   }
 
   /**
@@ -651,6 +671,7 @@ export async function bootDeploymentFromSpec(
         ...themeFactory,
         sessions,
       })
+  opened.push(() => tenants.close())
 
   /**
    * Sessions, when the deployment asks for them. Absent, the header shim stays and the
@@ -960,6 +981,7 @@ export async function bootDeploymentFromSpec(
           logger,
         })
       : null
+  if (serviceRpc) opened.push(() => serviceRpc.close())
 
   const ctx: ServeContext = {
     resolveSectionData: (layout, siteId, url, req) => resolveSectionData(layout, siteId, url, req),
@@ -1154,12 +1176,13 @@ export async function bootDeploymentFromSpec(
   const moduleRoutes: Record<string, HttpRouteEntry> = {}
   for (const [path, entry] of Object.entries(manifest.routes)) {
     const handler: Route = async (url, req, params) => {
-      // Closed unless the module said otherwise. A browser is sent to the sign-in
-      // page carrying where it was going; anything else gets the status, because a
-      // redirect to an HTML form is a useless answer to a fetch().
-      if (authenticationEnabled && !entry.anonymous) {
+      // Closed unless the module said otherwise, or this is the development identity.
+      // A browser is sent to the sign-in page carrying where it was going; anything
+      // else gets the status, because a redirect to an HTML form is a useless answer
+      // to a fetch(). With no authentication there is no sign-in page to send it to.
+      if (!developmentIdentity && !entry.anonymous) {
         if (!(await sessionRecordOf(url, req))) {
-          const wantsHtml = String(req.headers.accept ?? '').includes('text/html')
+          const wantsHtml = authenticationEnabled && String(req.headers.accept ?? '').includes('text/html')
           return wantsHtml
             ? withHeaders(text('', { status: 303 }), {
                 location: `/login?next=${encodeURIComponent(url.pathname + url.search)}`,
@@ -1683,6 +1706,8 @@ export async function bootDeploymentFromSpec(
     ...(pages?.previewResolve ? { previewPath } : {}),
   })
 
+  opened.push(() => server.close())
+
   const port = await server.listen(config.port, config.host)
 
   const banner = async () => {
@@ -1736,7 +1761,7 @@ export async function bootDeploymentFromSpec(
             : `\n  Development identity: every function may be called without signing in.` +
               `\n  KET_DEV=1 enables this; never set it in production.`
           : `\n  No authentication: every caller is anonymous${byCompany ? ` in company "${config.defaultCompany}"` : ''}` +
-            `\n  and may call only functions declared anonymous: true.`
+            `\n  and may reach only module routes and functions declared anonymous: true.`
     return (
       `\n  ${spec.name} is running\n\n` +
       rows.map(([k, v]) => (k ? `    ${(k as string).padEnd(w)}  ${v as string}` : '')).join('\n') +

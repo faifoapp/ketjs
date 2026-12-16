@@ -2510,7 +2510,9 @@ deployment cannot ship with development identity switched on in its source.
 **Without it, a caller is a stranger.** The same stranger D36 defined for a deployment with sessions:
 only `anonymous: true` functions, and the company is the one the operator configured in
 `KET_COMPANY`, never one the request names. A public, read-only deployment keeps working unchanged
-when its operations are declared anonymous; everything else answers `403 E_FN_NOT_PERMITTED`.
+when its operations are declared anonymous; everything else answers `403 E_FN_NOT_PERMITTED`. Module
+routes follow the same rule: one that omits `anonymous` answers `401`, because D36 left a deployment
+without sessions alone only while the header shim was its identity.
 
 **Not decided by the bind address.** Refusing to listen beyond loopback would miss the commonest
 production shape — a proxy on the same host forwarding to `127.0.0.1` — and would also refuse a

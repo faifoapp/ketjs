@@ -33,8 +33,8 @@ without `--against` set that flag. It is read from the environment only and cann
 `serve.defaults`.
 
 Any other runtime without authentication, including `npm start` and `ket serve`, ignores these headers.
-Every caller is anonymous and may call only functions declared `anonymous: true`; other functions
-answer `403 E_FN_NOT_PERMITTED`. With `companies: true` the caller acts in the `KET_COMPANY` company. Production applications should
+Every caller is anonymous and may reach only module routes and functions declared `anonymous: true`;
+other module routes answer `401` and other functions `403 E_FN_NOT_PERMITTED`. With `companies: true` the caller acts in the `KET_COMPANY` company. Production applications should
 configure sessions and resolve current account state.
 
 ## Enable sessions

@@ -50,7 +50,11 @@ and the OpenAPI generator.
 
 ## Anonymous routes
 
-Routes default to requiring a session. Public endpoints must opt in:
+Module routes default to requiring an identity: a session, or the one `serve.resolveIdentity` returns.
+Without it a browser is sent to `/login` and every other client gets `401`. The default holds when the
+deployment configures no authentication at all: nobody can sign in, so the route answers `401` to every
+caller. Only the development identity (`KET_DEV=1` without authentication) opens it. Public endpoints
+must opt in:
 
 ```tsx
 // File: src/modules/order/routes.tsx
@@ -101,6 +105,10 @@ const app = defineDeployment({
   },
 })
 ```
+
+An application route has no such default: it is reachable by every caller, and its handler checks
+`ctx.requestIdentityOf(url, req)` when it needs an identity. Functions it calls through `ctx.call` still
+enforce their own exposure.
 
 Prefer module routes when install state should control availability. Keep application-level
 orchestration in `serve.routes`.
