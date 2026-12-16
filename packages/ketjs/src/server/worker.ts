@@ -9,7 +9,7 @@ import { createContext } from './ctx.ts'
 import { sqliteStore } from './config.ts'
 import { jobHandler } from '../kernel/handlers.ts'
 import { createQueue, JOB_CHANNEL } from './queue.ts'
-import { claimDue } from './schedule.ts'
+import { claimDue, dueSchedules } from './schedule.ts'
 import { pruneRateSlots } from './ratelimit.ts'
 import { KetError } from '../kernel/errors.ts'
 import { bootRuntimeFromSpec } from './runtime.ts'
@@ -307,14 +307,45 @@ export async function bootWorkerFromSpec(
       timedOut = true
       controller.abort(new Error(`job timed out after ${meta.timeoutMs}ms`))
     }, meta.timeoutMs)
-    const heartbeat = setInterval(
-      () => {
-        void queue.heartbeat(job.id, workerId, leaseMs).then((held) => {
-          if (!held) controller.abort(new Error('job lease was lost or cancelled'))
+    // The queue writes leases with the system clock, whatever clock this worker was given.
+    let leaseUntil = job.leaseUntil === null ? Date.now() + leaseMs : Date.parse(job.leaseUntil)
+    let leaseTimer: ReturnType<typeof setTimeout> | undefined
+    let beating = false
+    let settled = false
+    // A failed heartbeat says nothing about the lease, which holds until its deadline.
+    // After it, another worker may run this job, so this attempt has to stop.
+    const stopAtDeadline = () => {
+      leaseTimer ??= setTimeout(
+        () => controller.abort(new Error('job lease expired: its heartbeat could not be recorded')),
+        Math.max(0, leaseUntil - Date.now()),
+      )
+    }
+    const beat = async () => {
+      if (beating) return stopAtDeadline()
+      beating = true
+      const sentAt = Date.now()
+      try {
+        const held = await queue.heartbeat(job.id, workerId, leaseMs)
+        if (settled) return
+        clearTimeout(leaseTimer)
+        leaseTimer = undefined
+        if (held) leaseUntil = sentAt + leaseMs
+        else controller.abort(new Error('job lease was lost or cancelled'))
+      } catch (error) {
+        if (settled) return
+        stopAtDeadline()
+        logger.child({ tenant: tenant.key || null }).log({
+          level: 'warn',
+          event: 'job_heartbeat_failed',
+          fn: job.job,
+          error,
+          fields: { workerId, jobId: job.id, leaseUntil: new Date(leaseUntil).toISOString() },
         })
-      },
-      Math.max(1_000, Math.floor(leaseMs / 3)),
-    )
+      } finally {
+        beating = false
+      }
+    }
+    const heartbeat = setInterval(() => void beat(), Math.max(1_000, Math.floor(leaseMs / 3)))
 
     log({
       event: 'started',
@@ -464,6 +495,8 @@ export async function bootWorkerFromSpec(
     } finally {
       clearTimeout(timeout)
       clearInterval(heartbeat)
+      settled = true
+      clearTimeout(leaseTimer)
       controllers.delete(job.id)
     }
   }
@@ -510,7 +543,7 @@ export async function bootWorkerFromSpec(
     cursor = (cursor + 1) % tenantKeys.length
     for (const key of ordered) {
       if (closing || totalActive() >= maxConcurrency) break
-      await source.with(key, async (tenant) => {
+      const pass = source.with(key, async (tenant) => {
         const queue = await createQueue(tenant.adapter)
         if (now().getTime() - (rescuedAt.get(key) ?? 0) >= Math.max(1_000, Math.floor(leaseMs / 3))) {
           await queue.rescue()
@@ -535,6 +568,13 @@ export async function bootWorkerFromSpec(
           startClaimed(key, name, jobs)
         }
       })
+      // The caller decides what a single database's failure means. With tenants, one
+      // broken database is not a reason for the others to stop working.
+      if (source.singleAdapter) await pass
+      else
+        await pass.catch((error) =>
+          logger.child({ tenant: key || null }).error('worker_tick_error', error, { workerId }),
+        )
     }
     return claimed
   }
@@ -542,10 +582,10 @@ export async function bootWorkerFromSpec(
   /**
    * Move every due schedule forward, in every tenant, and enqueue what moved.
    *
-   * Claim first, enqueue second: a crash between the two loses one tick rather than
-   * running it twice, which is the right way round for anything that touches money.
-   * A tenant that throws does not stop the rest — one broken database is not a
-   * reason for every other tenant to stop keeping time.
+   * Each tick is claimed and enqueued in one transaction, so a failure between the
+   * two leaves the tick for the next sweep and never enqueues it twice. A job or a
+   * tenant that throws does not stop the rest: one broken database is not a reason
+   * for every other tenant to stop keeping time.
    */
   const sweepSchedules = async (): Promise<number> => {
     if (!scheduled || closing) return 0
@@ -556,36 +596,48 @@ export async function bootWorkerFromSpec(
       const at = logger.child({ tenant: key || null })
       try {
         await source.with(key, async (tenant) => {
-          const claims = await claimDue(tenant.adapter, tenant.live, {
-            now: now(),
-            timezone: config.defaultTimezone,
-          })
-          if (!claims.length) return
-          const queue = await createQueue(tenant.adapter, { notify: config.queueNotify })
-          for (const claim of claims) {
-            const meta = tenant.live.jobs[claim.job]
+          const clock = { now: now(), timezone: config.defaultTimezone }
+          const due = await dueSchedules(tenant.adapter, tenant.live, clock)
+          if (!due.length) return
+          // Before the transactions below: MySQL cannot create a table inside one.
+          await createQueue(tenant.adapter)
+          for (const job of due) {
+            const meta = tenant.live.jobs[job]
             if (!meta) continue
-            await queue.enqueue(
-              claim.job,
-              {},
-              {
-                queue: meta.queue,
-                maxAttempts: meta.maxAttempts,
-                actor: null,
-                // No company: the framework knows which tenants exist and does not
-                // know what a company is. A job with per-company work declares
-                // crossCompany, reads them, and enqueues per company from there.
-                scope: { company: null, companies: null, branch: null, branches: null },
-                uniqueKey: `schedule:${claim.tick}`,
-              },
-            )
-            fired += 1
-            at.log({
-              level: 'info',
-              event: 'schedule_fired',
-              fn: claim.job,
-              fields: { tick: claim.tick, skipped: claim.skipped },
-            })
+            try {
+              const claims = await tenant.adapter.tx(async (tx) => {
+                const claimed = await claimDue(tx, { ...tenant.live, jobs: { [job]: meta } }, clock)
+                if (!claimed.length) return claimed
+                const queue = await createQueue(tx, { notify: config.queueNotify })
+                for (const claim of claimed)
+                  await queue.enqueue(
+                    claim.job,
+                    {},
+                    {
+                      queue: meta.queue,
+                      maxAttempts: meta.maxAttempts,
+                      actor: null,
+                      // No company: the framework knows which tenants exist and does not
+                      // know what a company is. A job with per-company work declares
+                      // crossCompany, reads them, and enqueues per company from there.
+                      scope: { company: null, companies: null, branch: null, branches: null },
+                      uniqueKey: `schedule:${claim.tick}`,
+                    },
+                  )
+                return claimed
+              })
+              for (const claim of claims) {
+                fired += 1
+                at.log({
+                  level: 'info',
+                  event: 'schedule_fired',
+                  fn: claim.job,
+                  fields: { tick: claim.tick, skipped: claim.skipped },
+                })
+              }
+            } catch (error) {
+              at.log({ level: 'error', event: 'schedule_error', fn: job, error })
+            }
           }
         })
       } catch (error) {
@@ -650,6 +702,35 @@ export async function bootWorkerFromSpec(
     }
   }
 
+  const shutdown = async (): Promise<void> => {
+    closing = true
+    wake()
+    if (loop) await loop
+    const settled = Promise.allSettled([...inFlight]).then(() => undefined)
+    let graceful = false
+    let graceTimer: ReturnType<typeof setTimeout> | undefined
+    await Promise.race([
+      settled.then(() => {
+        graceful = true
+      }),
+      new Promise<void>((resolve) => {
+        graceTimer = setTimeout(resolve, shutdownGrace)
+      }),
+    ])
+    if (graceTimer) clearTimeout(graceTimer)
+    if (!graceful)
+      for (const controller of controllers.values()) controller.abort(new Error('worker shutting down'))
+    if (sweepTimer) clearInterval(sweepTimer)
+    await sweeping
+    await unsubscribe?.()
+    await source.close()
+    await baseTransport.close?.()
+    logger.info('shutdown', { workerId })
+    await sink.flush?.()
+    await sink.close?.()
+  }
+  let closed: Promise<void> | null = null
+
   return {
     workerId,
     sweepSchedules,
@@ -657,34 +738,9 @@ export async function bootWorkerFromSpec(
     runOnce,
     drain,
     start,
-    async close() {
-      if (closing) return
-      closing = true
-      wake()
-      if (loop) await loop
-      const settled = Promise.allSettled([...inFlight]).then(() => undefined)
-      let graceful = false
-      let graceTimer: ReturnType<typeof setTimeout> | undefined
-      await Promise.race([
-        settled.then(() => {
-          graceful = true
-        }),
-        new Promise<void>((resolve) => {
-          graceTimer = setTimeout(resolve, shutdownGrace)
-        }),
-      ])
-      if (graceTimer) clearTimeout(graceTimer)
-      if (!graceful)
-        for (const controller of controllers.values()) controller.abort(new Error('worker shutting down'))
-      if (sweepTimer) clearInterval(sweepTimer)
-      await sweeping
-      await unsubscribe?.()
-      await source.close()
-      await baseTransport.close?.()
-      logger.info('shutdown', { workerId })
-      await sink.flush?.()
-      await sink.close?.()
-    },
+    // Everyone who asks to close waits for the one drain: npm forwards a signal its
+    // process group already received, and the second must not exit under the first.
+    close: () => (closed ??= shutdown()),
   }
 }
 

@@ -13,8 +13,8 @@ import {
   mysqlDecimalType,
   mysqlStoreValue,
 } from '../data/mysql-dialect.ts'
-import { table, type Query } from '../data/query.ts'
-import { eq, inArray, makeCol } from '../data/expr.ts'
+import { table, type AggregateSpec, type Query } from '../data/query.ts'
+import { eq, inArray, makeCol, type Col } from '../data/expr.ts'
 import { from } from '../data/query.ts'
 import {
   canonicalDecimal,
@@ -337,6 +337,17 @@ export function createContext(o: {
       .filter(([, f]) => f.base === 'int')
       .map(([n]) => n)
 
+  const normalizeDatetime = (model: string, field: string, value: unknown): string => {
+    const instant = parseDateTime(value, timezone)
+    if (instant !== null) return instant
+    throw new KetError({
+      code: 'E_INVALID_DATETIME',
+      module: operation.by,
+      message: `"${fnKey}" gave ${JSON.stringify(value)} for ${model}.${field}, which is not an ISO-8601 date-time`,
+      hint: 'use an ISO-8601 instant such as 2026-10-21T03:00:00Z, or a Date',
+    })
+  }
+
   const encodeRow = (model: string, row: Row): Row => {
     const cols = decimalsOf(model)
     const stamps = datetimesOf(model)
@@ -354,19 +365,7 @@ export function createContext(o: {
      * passes through — keeps the two datastores byte-identical, and makes the
      * stored text sort chronologically, which is what a range query compares.
      */
-    for (const c of stamps) {
-      const held = out[c]
-      if (held == null) continue
-      const instant = parseDateTime(held, timezone)
-      if (instant === null)
-        throw new KetError({
-          code: 'E_INVALID_DATETIME',
-          module: operation.by,
-          message: `"${fnKey}" wrote ${JSON.stringify(held)} to ${model}.${c}, which is not an ISO-8601 date-time`,
-          hint: 'write an ISO-8601 instant such as 2026-10-21T03:00:00Z, or a Date',
-        })
-      out[c] = instant
-    }
+    for (const c of stamps) if (out[c] != null) out[c] = normalizeDatetime(model, c, out[c])
     for (const c of datesOf(model)) {
       const held = out[c]
       if (held == null || isDateText(held)) continue
@@ -402,6 +401,29 @@ export function createContext(o: {
     )
   }
 
+  const decodeInteger = (value: unknown): unknown =>
+    typeof value === 'string' && Number.isSafeInteger(Number(value)) ? Number(value) : value
+
+  /** A group key, or an aggregate that is a value of its column, as an ordinary read gives it. */
+  const decodeGrouped = (col: Col, value: unknown): unknown => {
+    if (value == null) return value
+    if (col.base === 'decimal') return canonicalDecimal(value) ?? normalizeDecimal(col.model, col.name, value)
+    if (col.base === 'bool') return Boolean(value)
+    if (col.base === 'int') return decodeInteger(value)
+    if (col.base === 'json' && dialect === 'sqlite' && typeof value === 'string') return JSON.parse(value)
+    return value
+  }
+
+  const decodeAggregate = (aggregate: AggregateSpec, value: unknown): unknown => {
+    if (value == null) return value
+    if (!aggregate.col || aggregate.fn === 'count' || aggregate.fn === 'countDistinct') return Number(value)
+    // The average of integers is a fraction, which PostgreSQL returns as NUMERIC text.
+    if (aggregate.fn === 'avg' && aggregate.col.base !== 'decimal') return Number(value)
+    // SQLite can add booleans up; their sum is a number, not a boolean.
+    if (aggregate.fn === 'sum' && aggregate.col.base === 'bool') return value
+    return decodeGrouped(aggregate.col, value)
+  }
+
   const decodeRows = (model: string, rows: Row[]): Row[] => {
     const bools = booleansOf(model)
     const json = dialect === 'sqlite' ? jsonOf(model) : []
@@ -417,9 +439,7 @@ export function createContext(o: {
           throw new KetError({ code: 'E_MYSQL_FIELD', message: `${model}.${c} is not 0 or 1 in MySQL` })
         row[c] = Boolean(row[c])
       }
-    for (const row of rows)
-      for (const c of ints)
-        if (typeof row[c] === 'string' && Number.isSafeInteger(Number(row[c]))) row[c] = Number(row[c])
+    for (const row of rows) for (const c of ints) row[c] = decodeInteger(row[c])
     for (const row of rows)
       for (const c of json) if (typeof row[c] === 'string') row[c] = JSON.parse(row[c] as string)
     return rows
@@ -640,22 +660,37 @@ export function createContext(o: {
     return rows
   }
 
+  // A delete run by a read method would skip what db.del does around it: the
+  // append-only refusal, the dry run and the write record.
+  const refuseDelete = (q: Query, method: string): void => {
+    if (q.kind !== 'delete') return
+    throw new KetError({
+      code: 'E_NOT_A_READ',
+      module: operation.by,
+      message: `"${fnKey}" passed a delete query to db.${method}`,
+      hint: 'run it with db.del(query)',
+    })
+  }
+
   const db: Ctx['db'] = {
     async all(q) {
+      refuseDelete(q, 'all')
       checkQuery(q)
-      const { text, params } = scoped(q).toSQL(dialect)
+      const { text, params } = scoped(q).toSQL(dialect, { timezone })
       return fillPreloads(q, decodeRows(q.model, await tracedAll(adapter, fnKey, text, params)))
     },
     async one(q) {
+      refuseDelete(q, 'one')
       checkQuery(q)
-      const { text, params } = scoped(q).limit(1).toSQL(dialect)
+      const { text, params } = scoped(q).limit(1).toSQL(dialect, { timezone })
       const rows = await fillPreloads(q, decodeRows(q.model, await tracedAll(adapter, fnKey, text, params)))
       return rows[0] ?? null
     },
     async count(q) {
+      refuseDelete(q, 'count')
       const c = scoped(q).count()
       checkQuery(c)
-      const { text, params } = c.toSQL(dialect)
+      const { text, params } = c.toSQL(dialect, { timezone })
       const rows = await tracedAll(adapter, fnKey, text, params)
       return Number((rows[0] as { count: number }).count)
     },
@@ -664,30 +699,21 @@ export function createContext(o: {
         throw new KetError({ code: 'E_NOT_A_GROUP', message: 'db.group requires query.groupBy(...)' })
       checkQuery(q)
       const grouped = scoped(q)
-      const { text, params } = grouped.toSQL(dialect)
+      const { text, params } = grouped.toSQL(dialect, { timezone })
       const rows = await tracedAll(adapter, fnKey, text, params)
-      return rows.map((row) => {
-        const aggregates: Record<string, unknown> = {}
-        for (const aggregate of grouped.aggregates) {
-          const value = row[aggregate.as]
-          const computedDecimal =
-            aggregate.col?.base === 'decimal' && aggregate.fn !== 'count' && aggregate.fn !== 'countDistinct'
-          aggregates[aggregate.as] =
-            value == null || !computedDecimal
-              ? value
-              : (canonicalDecimal(value) ?? normalizeDecimal(grouped.model, aggregate.col!.name, value))
-        }
-        return {
-          key: grouped.groups.map((group, index) => {
-            const value = row[`__group${index}`]
-            return value == null || group.interval || group.col.base !== 'decimal'
-              ? value
-              : (canonicalDecimal(value) ?? normalizeDecimal(grouped.model, group.col.name, value))
-          }),
-          count: Number(row.__count),
-          aggregates,
-        }
-      })
+      return rows.map((row) => ({
+        key: grouped.groups.map((group, index) => {
+          const value = row[`__group${index}`]
+          return group.interval ? value : decodeGrouped(group.col, value)
+        }),
+        count: Number(row.__count),
+        aggregates: Object.fromEntries(
+          grouped.aggregates.map((aggregate) => [
+            aggregate.as,
+            decodeAggregate(aggregate, row[aggregate.as]),
+          ]),
+        ),
+      }))
     },
     async del(q) {
       refuseAppendOnly(q.model, 'delete from')
@@ -704,9 +730,10 @@ export function createContext(o: {
         })
       }
       checkQuery(q)
+      // Rendered first, so a query that cannot run is refused by a dry run as well.
+      const { text, params } = scoped(q).toSQL(dialect, { timezone })
       record({ op: 'delete', model: q.model, where: {} })
       if (dryRun) return { changes: 0 }
-      const { text, params } = scoped(q).toSQL(dialect)
       return tracedRun(adapter, fnKey, text, params)
     },
     async commit(cs, where) {
@@ -732,7 +759,12 @@ export function createContext(o: {
       const t = adapter.quoteIdent(tableNameFor(model))
       const kind = scopeOf(model)
       const open = kind === 'shared' || operation.crossCompany
-      const predicate = forMysql(model, where, true)
+      const instants = Object.fromEntries(
+        datetimesOf(model)
+          .filter((field) => where[field] != null)
+          .map((field) => [field, normalizeDatetime(model, field, where[field])]),
+      )
+      const predicate = forMysql(model, { ...where, ...instants }, true)
       const keys = Object.keys(predicate)
       fresh()
       const conds = keys.map((k) => equalPredicate(model, k, predicate[k]))

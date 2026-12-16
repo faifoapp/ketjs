@@ -138,3 +138,16 @@ test('a number taken inside a transaction goes back when the transaction does', 
     ref: 'D00002',
   })
 })
+
+test('a number JavaScript cannot hold exactly is refused instead of rounded', async (t) => {
+  const adapter = await open(t)
+  const last = { scope: acme, start: Number.MAX_SAFE_INTEGER - 1 }
+  assert.equal(await nextSequenceNumber(adapter, 'sale.order', last), Number.MAX_SAFE_INTEGER - 1)
+  await assert.rejects(
+    nextSequenceNumber(adapter, 'sale.move', { scope: acme, start: Number.MAX_SAFE_INTEGER + 1 }),
+    { code: 'E_SEQUENCE_RANGE' },
+  )
+  assert.equal(await nextSequenceNumber(adapter, 'sale.order', last), Number.MAX_SAFE_INTEGER)
+  for (const take of [nextSequenceNumber, peekSequenceNumber])
+    await assert.rejects(take(adapter, 'sale.order', last), { code: 'E_SEQUENCE_RANGE' })
+})

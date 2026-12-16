@@ -2,6 +2,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { statSync } from 'node:fs'
+import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { assertAdapter } from './adapter.ts'
 import type { Adapter, FieldBase, Row } from '../types.ts'
@@ -163,6 +164,40 @@ const decodeDecimalAverageState = (value: unknown): DecimalAverageState => {
 const encodeDecimalAverageState = (state: DecimalAverageState): string =>
   `${String(state.requestedScale)}|${state.count}|${state.sumScale}|${state.coefficient}`
 
+/** How long an operation waits for another connection's write lock. */
+const BUSY_WAIT_MS = 5_000
+
+/** SQLITE_BUSY and its extended codes. */
+const isBusy = (error: unknown): boolean =>
+  (Number((error as { errcode?: unknown } | null)?.errcode) & 0xff) === 5
+
+/**
+ * Try again while another connection holds the lock.
+ *
+ * node:sqlite has a `timeout` option for this, but it blocks the thread, and the
+ * holder can be another adapter in this process: its transaction could then never
+ * reach COMMIT.
+ */
+const whenUnlocked = async <T>(
+  attempt: () => T | Promise<T>,
+  retryable: (error: unknown) => boolean = isBusy,
+): Promise<T> => {
+  let deadline: number | undefined
+  for (let wait = 2; ; wait = Math.min(wait * 2, 50)) {
+    try {
+      return await attempt()
+    } catch (error) {
+      deadline ??= performance.now() + BUSY_WAIT_MS
+      if (!retryable(error) || performance.now() >= deadline) throw error
+    }
+    await delay(wait * (0.5 + Math.random() / 2))
+  }
+}
+
+// Outside a transaction each statement commits on its own, so a script that failed
+// halfway cannot be run again. A semicolon inside a literal only costs the retry.
+const isOneStatement = (sql: string): boolean => !sql.replace(/[\s;]+$/, '').includes(';')
+
 export function sqliteAdapter(path = ':memory:'): Adapter {
   return makeSqliteAdapter(path, false)
 }
@@ -225,6 +260,10 @@ function makeSqliteAdapter(path: string, readOnly: boolean): Adapter {
     )
     return result
   }
+
+  // Each attempt takes its own turn in the queue, so reads on this connection are
+  // not held up behind a write that is waiting for another connection.
+  const statement = <T>(work: () => T): Promise<T> => whenUnlocked(() => serialize(work))
 
   const quoteIdent = (name: string): string => `"${String(name).replace(/"/g, '""')}"`
   const columnSql = (column: { base: FieldBase }): string => SQL[column.base] ?? 'TEXT'
@@ -393,7 +432,8 @@ function makeSqliteAdapter(path: string, readOnly: boolean): Adapter {
           },
           result: (maximum) => (maximum === '' ? null : String(maximum)),
         })
-        if (!readOnly) db.exec('PRAGMA journal_mode = WAL')
+        const connection = db
+        if (!readOnly) await whenUnlocked(() => connection.exec('PRAGMA journal_mode = WAL'))
         db.exec('PRAGMA foreign_keys = ON')
         databaseIdentity = {}
       })
@@ -406,26 +446,30 @@ function makeSqliteAdapter(path: string, readOnly: boolean): Adapter {
       })
     },
     async exec(sql) {
-      await serialize(() => execDirect(sql))
+      const work = () => execDirect(sql)
+      await (isOneStatement(sql) ? statement(work) : serialize(work))
     },
     async all(sql, params = []) {
-      return serialize(() => allDirect(sql, params))
+      return statement(() => allDirect(sql, params))
     },
     async run(sql, params = []) {
-      return serialize(() => runDirect(sql, params))
+      return statement(() => runDirect(sql, params))
     },
     async tx<T>(fn: (tx: Adapter) => Promise<T>) {
-      return serialize(async () => {
+      let began = false
+      const attempt = async (): Promise<T> => {
         const connection = need()
         const scoped = scopedTransactionAdapter()
-        let began = false
         let result: T
         const marker = { active: true }
         try {
-          connection.exec('BEGIN')
+          // Take the write lock now. A deferred transaction that reads first and writes
+          // later fails without remedy when another connection wrote in between.
+          connection.exec(readOnly ? 'BEGIN' : 'BEGIN IMMEDIATE')
           began = true
           result = await transactionContext.run(marker, () => fn(scoped.adapter))
-          connection.exec('COMMIT')
+          // Without WAL a reader can hold up COMMIT, which leaves the transaction open.
+          await whenUnlocked(() => connection.exec('COMMIT'))
         } catch (error) {
           if (began) {
             try {
@@ -441,12 +485,17 @@ function makeSqliteAdapter(path: string, readOnly: boolean): Adapter {
         }
         for (const callback of scoped.afterCommit) callback()
         return result
-      })
+      }
+      // Only BEGIN is tried again. Once it succeeded the body has run.
+      return whenUnlocked(
+        () => serialize(attempt),
+        (error) => !began && isBusy(error),
+      )
     },
     quoteIdent,
     columnSql,
     async introspect() {
-      return serialize(introspectDirect)
+      return statement(introspectDirect)
     },
   }
   return assertAdapter(a)

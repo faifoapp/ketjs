@@ -1,4 +1,5 @@
 import { KetError } from '../kernel/errors.ts'
+import { isDateText } from '../kernel/types.ts'
 import {
   and,
   eq,
@@ -17,7 +18,7 @@ import {
 } from './expr.ts'
 import type { Col, Expr } from './expr.ts'
 import type { GroupInterval } from './time.ts'
-import { localDateTimeToUtc, localDayRange } from './time.ts'
+import { localDayRange, parseDateTime } from './time.ts'
 
 export type ListFieldType = 'text' | 'number' | 'boolean' | 'selection' | 'reference' | 'date' | 'datetime'
 export type FilterOperator =
@@ -293,6 +294,44 @@ export function validateListState(spec: ListSearchShape, state: ListState): void
 }
 
 const wildcard = (value: unknown): string => String(value ?? '').replace(/[\\%_]/g, '\\$&')
+/**
+ * A datetime rule. A value with a time is the instant a write of it would store. A
+ * date alone is that whole day in the reader's timezone, so `lt`, `equals` and `gt`
+ * split the rows between them and `lte` includes the day it names.
+ */
+const datetimeExpr = (field: FilterFieldSpec, rule: FilterRule, timezone: string): Expr => {
+  const invalid = (): never => {
+    throw new KetError({ code: 'E_LIST_FILTER', message: `invalid value for ${field.key}.${rule.operator}` })
+  }
+  /** The first instant of a value, and for a day the first instant after it. */
+  const span = (value: unknown): { start: string; end: string | null } => {
+    if (isDateText(value)) {
+      const [start, end] = localDayRange(value, timezone)
+      return { start, end }
+    }
+    return { start: parseDateTime(value, timezone) ?? invalid(), end: null }
+  }
+  if (rule.operator === 'between') {
+    if (!Array.isArray(rule.value) || rule.value.length !== 2) return invalid()
+    return and(gte(field.col, span(rule.value[0]).start), lt(field.col, span(rule.value[1]).start))
+  }
+  const within = (value: unknown): Expr => {
+    const { start, end } = span(value)
+    return end === null ? eq(field.col, start) : and(gte(field.col, start), lt(field.col, end))
+  }
+  if (rule.operator === 'anyOf')
+    return or(...(Array.isArray(rule.value) ? rule.value : [rule.value]).map(within))
+  const { start, end } = span(rule.value)
+  if (rule.operator === 'equals') return within(rule.value)
+  if (rule.operator === 'notEquals')
+    return end === null ? ne(field.col, start) : or(lt(field.col, start), gte(field.col, end))
+  if (rule.operator === 'gt') return end === null ? gt(field.col, start) : gte(field.col, end)
+  if (rule.operator === 'gte') return gte(field.col, start)
+  if (rule.operator === 'lt') return lt(field.col, start)
+  if (rule.operator === 'lte') return end === null ? lte(field.col, start) : lt(field.col, end)
+  return invalid()
+}
+
 const ruleExpr = (field: FilterFieldSpec, rule: FilterRule, timezone: string): Expr => {
   const value = rule.value
   if (rule.operator === 'contains') return ilike(field.col, `%${wildcard(value)}%`, true)
@@ -302,12 +341,8 @@ const ruleExpr = (field: FilterFieldSpec, rule: FilterRule, timezone: string): E
     const comparison = { equals: '=', notEquals: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' } as const
     return numericCompare(field.col, comparison[rule.operator as keyof typeof comparison], value)
   }
-  if (field.type === 'datetime' && rule.operator === 'equals' && typeof value === 'string') {
-    const [start, end] = /^\d{4}-\d{2}-\d{2}$/.test(value)
-      ? localDayRange(value, timezone)
-      : [localDateTimeToUtc(value, timezone), localDateTimeToUtc(value, timezone)]
-    return end === start ? eq(field.col, start) : and(gte(field.col, start), lt(field.col, end))
-  }
+  if (field.type === 'datetime' && rule.operator !== 'isSet' && rule.operator !== 'isNotSet')
+    return datetimeExpr(field, rule, timezone)
   if (rule.operator === 'equals') return eq(field.col, value)
   if (rule.operator === 'notEquals') return ne(field.col, value)
   if (rule.operator === 'gt') return gt(field.col, value)
@@ -319,16 +354,10 @@ const ruleExpr = (field: FilterFieldSpec, rule: FilterRule, timezone: string): E
   if (rule.operator === 'isFalse') return eq(field.col, false)
   if (rule.operator === 'isSet') return isNotNull(field.col)
   if (rule.operator === 'isNotSet') return isNull(field.col)
-  if (rule.operator === 'between' && Array.isArray(value) && value.length === 2) {
-    if (field.type === 'datetime' && value.every((part) => typeof part === 'string'))
-      return and(
-        gte(field.col, localDateTimeToUtc(String(value[0]), timezone)),
-        lt(field.col, localDateTimeToUtc(String(value[1]), timezone)),
-      )
+  if (rule.operator === 'between' && Array.isArray(value) && value.length === 2)
     return field.type === 'number'
       ? and(numericCompare(field.col, '>=', value[0]), numericCompare(field.col, '<', value[1]))
       : and(gte(field.col, value[0]), lt(field.col, value[1]))
-  }
   throw new KetError({ code: 'E_LIST_FILTER', message: `invalid value for ${field.key}.${rule.operator}` })
 }
 

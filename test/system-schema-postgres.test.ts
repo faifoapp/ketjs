@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
-import { callFn, compose, createIdempotency, createQueue, defineModule, queueFor } from '@faifoapp/ketjs'
+import {
+  callFn,
+  compose,
+  createIdempotency,
+  createQueue,
+  defineModule,
+  nextSequenceNumber,
+  peekSequenceNumber,
+  queueFor,
+} from '@faifoapp/ketjs'
 import type { Adapter } from '@faifoapp/ketjs'
 import { postgresAdapter } from '@faifoapp/ketjs-postgres'
 import { adminUrl, live } from './postgres-live.ts'
@@ -148,5 +157,66 @@ test('PostgreSQL producers upgrade an existing queue without losing jobs', {
     } finally {
       await Promise.all(peers.map((peer) => peer.close()))
     }
+  })
+})
+
+const sequenceScope = { scope: { company: null } }
+const nextType = async (db: Adapter) =>
+  (
+    await db.all(
+      "SELECT data_type FROM information_schema.columns WHERE table_name = 'ket_sequence' AND column_name = 'next'",
+    )
+  )[0]?.data_type
+
+test('PostgreSQL transactions can take the first number of a database concurrently', {
+  ...live,
+  timeout: 30_000,
+}, async () => {
+  await withDatabase(async (db, url) => {
+    for (let round = 0; round < 5; round += 1) {
+      await db.exec('DROP TABLE IF EXISTS ket_sequence')
+      // A new adapter each round is a process that has not prepared the table yet.
+      const pool = postgresAdapter(url, { max: 10 })
+      await pool.open()
+      try {
+        const numbers = await Promise.all(
+          Array.from({ length: 10 }, () =>
+            pool.tx((tx) => nextSequenceNumber(tx, 'sale.order', sequenceScope)),
+          ),
+        )
+        assert.deepEqual(
+          numbers.sort((a, b) => a - b),
+          [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+        )
+      } finally {
+        await pool.close()
+      }
+    }
+  })
+})
+
+test('PostgreSQL sequences count past 32 bits and widen a table from an earlier release', {
+  ...live,
+  timeout: 15_000,
+}, async () => {
+  await withDatabase(async (db) => {
+    const large = { ...sequenceScope, start: 3_000_000_000 }
+    await db.exec('CREATE TABLE ket_sequence (id TEXT PRIMARY KEY, next INTEGER NOT NULL)')
+    await db.run('INSERT INTO ket_sequence (id, next) VALUES ($1, $2)', ['-\nsale.order', 2_147_483_647])
+    await assert.rejects(
+      db.tx(async (tx) => {
+        assert.equal(await nextSequenceNumber(tx, 'sale.order', sequenceScope), 2_147_483_647)
+        throw new Error('rolled back')
+      }),
+      /rolled back/,
+    )
+    assert.equal(await nextType(db), 'integer', 'the upgrade rolled back with its transaction')
+
+    assert.equal(await nextSequenceNumber(db, 'sale.order', sequenceScope), 2_147_483_647)
+    assert.equal(await nextType(db), 'bigint')
+    assert.equal(await nextSequenceNumber(db, 'sale.order', sequenceScope), 2_147_483_648)
+    assert.equal(await peekSequenceNumber(db, 'sale.order', sequenceScope), 2_147_483_649)
+    assert.equal(await nextSequenceNumber(db, 'stock.move', large), 3_000_000_000)
+    assert.equal(await nextSequenceNumber(db, 'stock.move', large), 3_000_000_001)
   })
 })

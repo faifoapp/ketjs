@@ -148,6 +148,7 @@ export const CORE_EVENTS = [
   'job_discarded',
   'job_cancelled',
   'job_ignored_abort',
+  'job_heartbeat_failed',
   'rate_limited',
   'rate_pruned',
   'schedule_fired',

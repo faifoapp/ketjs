@@ -89,6 +89,18 @@ import { deleteFrom, eq } from '@faifoapp/ketjs'
 await ctx.db.del(deleteFrom(Orders).where(eq(Orders.id, orderId)))
 ```
 
+Only `ctx.db.del()` runs a delete query. `ctx.db.all()`, `one()` and `count()` refuse one with
+`E_NOT_A_READ`, because they carry neither the append-only refusal nor the dry run and write record. A
+delete cannot be ordered, limited or offset on SQLite or PostgreSQL and fails with `E_DELETE_LIMIT`:
+read the ids first and delete with `inArray(Orders.id, ids)`.
+
+A `datetime` value in a predicate, in `ctx.db.select()` or in an update filter is read exactly as a
+write reads it: a `Date`, text with an offset, or text without one in the deployment timezone. All name
+one instant and match the stored row on every database. A value that is none of these fails with
+`E_INVALID_DATETIME`. A date alone is UTC midnight here too; for a whole local day use
+`localDayRange(day, timezone)` or a list filter. Code that renders a query itself passes the timezone:
+`query.toSQL('postgres', { timezone })`.
+
 A delete query has a write effect. The context checks every model touched by an expression or preload
 against the current function or job's declarations before the adapter executes SQL.
 
@@ -125,6 +137,22 @@ Each result has `key`, `count`, and `aggregates`. Supported aggregates are `coun
 `countDistinct`, `sum`, `avg`, `min`, and `max`. Group queries use the same declared-effect and row
 scope checks as ordinary reads. Date buckets accept `day`, ISO `week`, `month`, `quarter`, and `year`;
 SQLite and PostgreSQL produce the same stable local-calendar keys.
+
+MySQL does not support grouped queries, date buckets or aggregates: `ctx.db.group()` and a bucket
+predicate fail with `E_MYSQL_QUERY` before any SQL is sent. Reduce the selected rows in the function, or
+keep a summary table that the writes maintain.
+
+Keys and aggregates have the same types on SQLite and PostgreSQL, those of an ordinary read:
+
+| Value | Type |
+| --- | --- |
+| `count`, `countDistinct`, and `avg` of `int` or `float` | number |
+| `int` key, `sum`, `min`, `max` | number; past the safe integer range, text on PostgreSQL and a driver error on SQLite, as in an ordinary read |
+| `float` key, `sum`, `min`, `max` | number |
+| `decimal` key and every `decimal` aggregate | exact canonical string |
+| `bool` key, `min` (all true), `max` (any true) | boolean |
+| `date`, `datetime` | `YYYY-MM-DD`, ISO-8601 UTC text |
+| Any value over no rows, such as `sum` of only nulls | `null` |
 
 `{ fn: 'count', as: 'rows' }` renders `COUNT(*)`. Add `col` to count only non-null values, for example
 `{ fn: 'count', col: Orders.total, as: 'priced' }`. Row and group ordering is explicit and portable:
@@ -167,6 +195,12 @@ forged base could select SQL semantics that do not match the physical column.
 `defineListSearch()` declares explicit allowlists for searchable, filterable, groupable, and sortable
 fields. `parseListState()` and `encodeListState()` make the URL canonical state, while
 `compileListFilter()` turns the validated filter tree into parameterized expressions.
+
+Pass the reader's timezone to `compileListFilter(spec, state, { timezone })`. A `datetime` filter value
+with a time is the instant a write of it would store: text with an offset, or local wall time in that
+timezone. A date alone is that whole local day, so `lt`, `equals` and `gt` split the rows between
+them, `lte` includes the day and `between` runs from the start of the first day up to the start of the
+second. A value that is neither fails with `E_LIST_FILTER`.
 
 Custom filters support nested `and`/`or` groups. Default limits are four levels, 25 rules, three group
 levels, and ten open group paths. Unknown URL presets, groups, and sorts are dropped with warnings;
@@ -297,8 +331,34 @@ await ctx.tx(async (tx) => {
 })
 ```
 
-The callback receives a context bound to one adapter transaction. On PostgreSQL, ketjs reserves a
-connection so `BEGIN`, the body, and `COMMIT` cannot land on different pool connections.
+The callback receives a context bound to one adapter transaction. `BEGIN`, the body, and `COMMIT` run
+on one database session, and the call resolves only when the database confirmed the commit.
+
+On PostgreSQL a transaction that cannot be confirmed rejects with one of these codes. Over HTTP they
+answer `500 E_INTERNAL`, and the detail stays in the server log:
+
+| Code | Meaning | Stored? |
+| --- | --- | --- |
+| `E_TRANSACTION_LOST` | The session ended before `COMMIT` was sent: a restart, a failover, a terminated backend or `idle_in_transaction_session_timeout`. Nothing more is sent. | No |
+| `E_TRANSACTION_ROLLED_BACK` | A statement failed, the body caught the error and returned, and PostgreSQL answered `COMMIT` with `ROLLBACK`. The `cause` is the failed statement's error. | No |
+| `E_COMMIT_UNKNOWN` | The session ended while `COMMIT` was in flight. | Unknown |
+| `E_TRANSACTION_ENDED` | The body sent `COMMIT` or `ROLLBACK` itself through a raw adapter. | What its own `COMMIT` stored |
+
+Retrying is safe after the first two. After `E_COMMIT_UNKNOWN`, read the data back or use an
+idempotency key before repeating the operation.
+
+SQLite lets one connection write at a time. `ctx.tx` takes the write lock when it begins, and a
+transaction or a single statement that finds the lock held by another connection or process waits up to
+five seconds before it fails with `database is locked`. Reads do not wait for a writer. The wait is
+longer than any transaction should be open: keep provider calls and other slow work outside `ctx.tx`.
+Two cases are not waited out. A script of several statements given to a raw adapter's `exec()` outside
+a transaction fails at once, because its first statements may already have committed; run it inside
+`adapter.tx()`. A transaction that waits for a second adapter on the same file can only time out, since
+it holds the lock the other one needs.
+
+Do not catch a failed statement and carry on. PostgreSQL aborts the whole transaction at the first
+error, while SQLite and MySQL undo only the duplicate insert, so such a body commits on two databases
+and rejects on the third. Use `insertIfAbsent()` instead.
 
 Jobs enqueued through the transaction commit atomically with business rows. A rollback removes both
 the writes and the job notification.
@@ -326,7 +386,12 @@ legal entities issuing the same invoice number is a bug nobody notices until an 
 would be caused by forgetting a parameter.
 
 `{ start: 1000 }` decides where a sequence opens the first time anybody asks; it is ignored once the
-sequence exists.
+sequence exists. Numbers stay JavaScript numbers: allocation stops with `E_SEQUENCE_RANGE` beyond the
+largest safe integer, 9,007,199,254,740,991, on every database.
+
+PostgreSQL keeps the counter in a `BIGINT` column. A table created before 1.1.0-rc.4 has a 32-bit
+column, and the first sequence call of the new release widens it under the framework's schema lock, so
+the database role must own the table.
 
 ### Whether numbers are gapless is decided by where you take them
 
@@ -351,8 +416,7 @@ transaction using a short transaction of its own. The first use inside a raw ada
 requires preparation on the same open adapter. Deployment boot prepares the deployment's adapter.
 For a standalone adapter, call `peekSequenceNumber` on the root adapter before opening the
 transaction. Sequence calls inside an unprepared transaction fail before accessing the counter.
-MySQL limits the encoded company and name key to 3,072 bytes and
-rejects allocation beyond JavaScript's largest safe integer.
+MySQL limits the encoded company and name key to 3,072 bytes.
 
 ### Under contention
 
