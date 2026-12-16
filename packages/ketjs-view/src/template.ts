@@ -4,7 +4,7 @@
 
 import { decodeEntities } from './entities.ts'
 
-/** `code` marks the text of a `<script>` or `<style>`, which HTML reads without decoding it. */
+// `code` marks the text of a `<script>` or `<style>`, which HTML reads without decoding it.
 export type TplText = { type: 'text'; value: string; code?: true }
 export type TplHole = { type: 'hole'; index: number }
 export type TplAttr = { name: string; value?: string; hole?: number }
@@ -39,7 +39,7 @@ class TemplateError extends Error {
   }
 }
 
-/** An error about markup as the author wrote it, naming the place by its source. */
+// An error about markup as the author wrote it, naming the place by its source.
 const syntaxError = (what: string, src: string, at: number): TemplateError =>
   new TemplateError(
     `${what} near "${src

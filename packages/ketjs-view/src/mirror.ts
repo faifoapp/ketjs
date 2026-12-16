@@ -220,13 +220,13 @@ type Entry = {
   restored: { data: unknown; updatedAt: number | null; cursors?: readonly unknown[] } | null
   staleMs: number
   sharing: boolean
-  /** `startedAt` is set on a load of the whole entry, not on one that appends a page. */
+  // `startedAt` marks a load of the whole entry, not of one more page.
   inflight: { promise: Promise<void>; controller: AbortController; startedAt?: number } | null
   staleTimer: Timer | null
   gcTimer: Timer | null
   /** Changes on every write to data, even one that keeps the same reference. */
   revision: number
-  /** Counts invalidations, so a load can tell that its answer was already outdated when it landed. */
+  // Counted, so a load can tell that its answer was outdated when it landed.
   invalidations: number
   /** Patches of unsettled writes since the last confirmed answer, oldest first. */
   patches: Undo[]
@@ -264,7 +264,7 @@ function hashKey(key: MirrorKey): string {
   return JSON.stringify(canonical(key, 'key'))
 }
 
-// A timer holds a signed 32-bit number of milliseconds, about 24.8 days; a longer one fires at once.
+// About 24.8 days in milliseconds; a longer timer fires at once.
 const MAX_TIMER = 2_147_483_647
 
 const later = (fn: () => void, ms: number): Timer => {
@@ -693,7 +693,7 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
       enterScope(untracked(scopeOf))
       const entry = entries.get(hash)
       if (!entry) return
-      // A load in flight would land on top of the optimistic value. Its answer is fetched again later.
+      // A load in flight would land on top of the optimistic value; `settle` loads it again.
       if (entry.inflight) entry.unsettled = true
       entry.inflight?.controller.abort()
       entry.inflight = null
@@ -723,8 +723,7 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
           entry.revision = before.revision
           rolledBack = true
         } else if (entry.patches.includes(step)) {
-          // Another write patched on top. Undoing that one now has to undo this one as well, and
-          // until then the data still holds this patch.
+          // Another write patched on top: undoing that one now has to undo this one as well.
           const above = entry.patches.find((other) => other.before.revision === step.revision)
           if (above) above.before = before
           entry.unsettled = true
@@ -735,8 +734,8 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
     return rolledBack
   }
 
-  // After a write: once no other write patches an entry, fetch the answer its data misses. An
-  // aborted write has an unknown outcome, so it asks the server instead of guessing.
+  // After a write: once no other one patches an entry, fetch the answer its data misses. The
+  // outcome of an aborted write is unknown, so it asks too.
   const settle = (undo: Undo[], aborted: boolean) => {
     for (const entry of new Set(undo.map((step) => step.entry))) {
       entry.patches = entry.patches.filter((step) => !undo.includes(step))
@@ -905,8 +904,8 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
       let tail: Promise<unknown> = Promise.resolve()
       let closed = false
 
-      // Only what the application does decides the outcome. State is published outside its `try`, so a
-      // view that throws cannot turn a confirmed write into a failed one and send it again.
+      // State is published outside the `try`, so a view that throws cannot turn a confirmed write
+      // into a failed one and send it again.
       const send = async (
         input: I,
         undo: Undo[],
@@ -929,7 +928,6 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
               refused = { cause }
             }
           })
-          // A patch that throws half way is undone before anything is sent.
           if (refused) return failed(refused.cause)
         }
         const idempotencyKey = newIdempotencyKey()
@@ -947,7 +945,6 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
           // A transport that ignores the signal may still answer; the write was abandoned.
           if (abandoned()) return { status: 'aborted' }
           publish(() => error.set(null))
-          // The write itself succeeded; surface a bug in the callback without changing that.
           publish(() => {
             for (const tag of opts.invalidates?.(input, value) ?? []) void invalidate(tag)
           })

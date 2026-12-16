@@ -153,8 +153,7 @@ export function createFormSession<T extends FormValues, R = unknown>(
     })
     // Defer the transport until pending has been assigned, including synchronous transports.
     pending = Promise.resolve().then(async (): Promise<FormAttempt<T, R>> => {
-      // What the receipt changes. It is published after the `try`, so a view that throws cannot turn
-      // a known outcome into an unknown one and have the write sent again.
+      // Published after the `try`, so a view that throws cannot have a known write sent again.
       let settle: () => void
       let result: FormAttempt<T, R>
       try {

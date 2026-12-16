@@ -382,7 +382,6 @@ class Instance {
   parts: Array<AnyPart | undefined> = []
   roots: HostNode[] = []
   values: unknown[] = []
-  /** Bindings of live form state, or null for the many templates without one. */
   controls: ControlPart[] | null = null
   rendered = false
   /** Position among its siblings at the last render, for the reordering pass. */
@@ -460,7 +459,7 @@ class Instance {
         this.apply(p, v)
       }
     } catch (error) {
-      // Some holes hold the new values and some the old ones; the next render compares with neither.
+      // Some holes hold new values and some old ones; the next render compares with neither.
       this.values = values.map(() => UNKNOWN)
       throw error
     }

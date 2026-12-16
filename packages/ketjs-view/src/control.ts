@@ -1,7 +1,6 @@
-// The live state of a form control. `value`, `checked` and `selected` attributes are only its
-// defaults: once a user or a script has changed the control, the browser ignores them. A binding
-// to one of these therefore also assigns the property, and only when it differs, because an
-// assignment moves the caret and ends an IME composition even when the text is the same.
+// `value`, `checked` and `selected` attributes are only defaults: once a user or a script changed
+// the control, the browser ignores them. A binding to one also assigns the property, but only when
+// it differs, because an assignment moves the caret and ends an IME composition.
 
 import type { HostNode } from './host.ts'
 
@@ -16,10 +15,10 @@ type Control = {
 }
 
 const VALUE = /^(?:input|textarea|select)$/i
-/** Input types whose `value` property is the attribute itself. */
+// Input types whose `value` property is the attribute itself.
 const REFLECTED = /^(?:button|checkbox|hidden|image|radio|reset|submit)$/
 
-/** Whether a binding of this attribute also sets the state of the control. */
+// Whether a binding of this attribute also sets the state of the control.
 export const bindsControl = (tag: string, name: string): boolean =>
   name === 'value'
     ? VALUE.test(tag)
@@ -27,14 +26,13 @@ export const bindsControl = (tag: string, name: string): boolean =>
       ? /^input$/i.test(tag)
       : name === 'selected' && /^option$/i.test(tag)
 
-/** A bound control and what its binding last saw. Only a real DOM has the state; a mock host has none. */
 export type ControlPart = {
   node: HostNode
   name: string
   last: unknown
-  /** Set by a changed binding and cleared once the control shows it. */
+  // Set by a changed binding and cleared once the control shows it.
   due: boolean
-  /** A select: the value it showed when its binding was last applied. */
+  // A select: the value it showed when its binding was last applied.
   shown?: string | undefined
 }
 
@@ -55,10 +53,7 @@ function assignValue(el: Control, value: unknown): void {
 const isSelect = (el: Control): boolean => /^select$/i.test(el.nodeName ?? '')
 const isTextarea = (el: Control): boolean => /^textarea$/i.test(el.nodeName ?? '')
 
-/**
- * Before a render patches anything: a select still showing what its binding left takes that
- * binding again afterwards, since the options it names may only arrive now.
- */
+// Before a render: a select still showing its binding takes it again, as its options may change.
 export function beforeControls(controls: readonly ControlPart[]): void {
   for (const part of controls) {
     const el = part.node as Control
@@ -66,12 +61,9 @@ export function beforeControls(controls: readonly ControlPart[]): void {
   }
 }
 
-/**
- * After a render patched everything, because what a control accepts depends on it: a select on
- * its options, a range on its limits. `first` is the render that created the elements. There the
- * attributes still rule, except on a select and a textarea, where a `value` attribute means nothing,
- * and on a range, which cut the attribute to the default limits if its own came later.
- */
+// After a render, because a select depends on its options and a range on its limits. On the `first`
+// one the attributes still rule, except on a select and a textarea, where `value` means nothing,
+// and on a range, which was cut to the default limits if its own came later.
 export function afterControls(controls: readonly ControlPart[], first: boolean): void {
   for (const part of controls) {
     const el = part.node as Control
@@ -87,10 +79,8 @@ export function afterControls(controls: readonly ControlPart[], first: boolean):
   }
 }
 
-/**
- * After hydration: what the user changed before the script arrived stays. An untouched select or
- * textarea still takes its `value` binding, which the server markup could not show.
- */
+// After hydration: what the user already changed stays. An untouched select or textarea takes its
+// `value` binding, which the server markup could not show.
 export function adoptControls(controls: readonly ControlPart[]): void {
   for (const part of controls) {
     const el = part.node as Control
@@ -107,7 +97,7 @@ const untouchedSelect = (el: Control): boolean => {
   return options.every((option) => option.selected === (option === usual))
 }
 
-/** A text hole of a textarea was patched: its text is the default, so the live value has to follow. */
+// A text hole of a textarea was patched: its text is the default, so the live value has to follow.
 export function patchedText(parent: HostNode): void {
   const el = parent as Control
   if (isTextarea(el) && el.defaultValue !== undefined) assignValue(el, el.defaultValue)

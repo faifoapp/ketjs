@@ -246,7 +246,6 @@ const childrenOf = (root: IslandElement): IslandElement[] => [
 const parentOf = (element: IslandElement): IslandElement | null =>
   element.parentNode ?? (element.parent as IslandElement | null | undefined) ?? null
 
-/** Whether an element lies inside one that matches. The element itself does not count. */
 const within = (element: IslandElement, matches: (parent: IslandElement) => boolean): boolean => {
   for (let parent = parentOf(element); parent; parent = parentOf(parent)) if (matches(parent)) return true
   return false
@@ -402,8 +401,7 @@ export function createIslandManager(
       if (managed.rawProps === parsedProps(name, nextElement).raw || managed.controller.update)
         kept.set(currentElement, nextElement)
     }
-    // A kept island owns the DOM inside its host on both pages: what it nests stays with it, and is
-    // neither moved out of the live host nor taken from the incoming markup the live host replaces.
+    // A kept island owns what it nests, in its live host and in the markup that host replaces.
     const incoming = new Set(kept.values())
     for (const [currentElement, nextElement] of [...kept])
       if (

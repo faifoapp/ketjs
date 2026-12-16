@@ -203,11 +203,8 @@ export function untracked<T>(fn: () => T): T {
   }
 }
 
-/**
- * Publish state whose outcome is already decided, for code that awaits an application's transport.
- * Every write lands; an error, usually of a view that reads the state, is reported on its own
- * instead of being thrown back into the transport, where it would look like a failed request.
- */
+// Publish an outcome that is already decided. Every write lands, and an error of a view that reads
+// it is reported on its own: thrown back to the caller it would look like a failed request.
 export function publish(write: () => void): void {
   try {
     batch(write)
