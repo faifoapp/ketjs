@@ -343,7 +343,12 @@ legal entities issuing the same invoice number is a bug nobody notices until an 
 would be caused by forgetting a parameter.
 
 `{ start: 1000 }` decides where a sequence opens the first time anybody asks; it is ignored once the
-sequence exists.
+sequence exists. Numbers stay JavaScript numbers: allocation stops with `E_SEQUENCE_RANGE` beyond the
+largest safe integer, 9,007,199,254,740,991, on every database.
+
+PostgreSQL keeps the counter in a `BIGINT` column. A table created before 1.1.0-rc.4 has a 32-bit
+column, and the first sequence call of the new release widens it under the framework's schema lock, so
+the database role must own the table.
 
 ### Whether numbers are gapless is decided by where you take them
 
@@ -368,8 +373,7 @@ transaction using a short transaction of its own. The first use inside a raw ada
 requires preparation on the same open adapter. Deployment boot prepares the deployment's adapter.
 For a standalone adapter, call `peekSequenceNumber` on the root adapter before opening the
 transaction. Sequence calls inside an unprepared transaction fail before accessing the counter.
-MySQL limits the encoded company and name key to 3,072 bytes and
-rejects allocation beyond JavaScript's largest safe integer.
+MySQL limits the encoded company and name key to 3,072 bytes.
 
 ### Under contention
 

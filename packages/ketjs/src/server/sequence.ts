@@ -13,20 +13,28 @@
 import { mysqlSequenceKeyBytes, prepareMysqlSequences } from '../data/mysql-migrations.ts'
 import { KetError } from '../kernel/errors.ts'
 import type { Adapter, Scope } from '../types.ts'
+import { oncePerDatabase } from './system-schema.ts'
 
-const DDL = `
+// INTEGER holds 64 bits on SQLite and 32 on PostgreSQL.
+const ddl = (type: 'INTEGER' | 'BIGINT'): string => `
 CREATE TABLE IF NOT EXISTS ket_sequence (
   id     TEXT PRIMARY KEY,
-  next   INTEGER NOT NULL
+  next   ${type} NOT NULL
 )`
 
-const prepared = new WeakSet<Adapter>()
-
-async function prepare(adapter: Adapter): Promise<void> {
-  if (prepared.has(adapter)) return
-  await adapter.run(DDL, [])
-  prepared.add(adapter)
-}
+const prepare = oncePerDatabase(async (target) => {
+  if (target.name !== 'postgres') {
+    await target.run(ddl('INTEGER'), [])
+    return
+  }
+  await target.run(ddl('BIGINT'), [])
+  // Releases before 1.1.0-rc.4 created a 32-bit column.
+  const [column] = await target.all(
+    `SELECT format_type(atttypid, atttypmod) AS type FROM pg_catalog.pg_attribute
+     WHERE attrelid = 'ket_sequence'::regclass AND attname = 'next'`,
+  )
+  if (column?.type === 'integer') await target.exec('ALTER TABLE ket_sequence ALTER COLUMN next TYPE BIGINT')
+})
 
 export type SequenceOptions = {
   /**
@@ -58,20 +66,24 @@ function mysqlSequenceKey(name: string, scope: Scope, shared: boolean): Buffer {
   return key
 }
 
-function mysqlSequenceValue(raw: unknown): number {
+function sequenceValue(raw: unknown): number {
   const value = Number(raw)
   if (!Number.isSafeInteger(value) || value < 1)
     throw new KetError({
       code: 'E_SEQUENCE_RANGE',
-      message: 'MySQL sequence number must be a positive safe integer',
+      message: 'a sequence number must be a positive safe integer',
     })
   return value
 }
 
+// As text, because node:sqlite refuses to read an integer past the safe range.
+const readPortable = (pg: boolean): string =>
+  `SELECT CAST(next AS TEXT) AS next FROM ket_sequence WHERE id = ${pg ? '$1' : '?'}`
+
 async function peekMysqlSequence(adapter: Adapter, key: Buffer, start: number): Promise<number> {
   await prepareMysqlSequences(adapter)
   const [row] = await adapter.all('SELECT next FROM ket_sequence WHERE id = ?', [key])
-  return mysqlSequenceValue(row ? row.next : start)
+  return sequenceValue(row ? row.next : start)
 }
 
 function sequenceContended(name: string): never {
@@ -94,11 +106,11 @@ async function takeMysqlSequence(
     // read. A compare-and-set also guards calls sharing the same transaction.
     await tx.run('INSERT INTO ket_sequence (id, next) VALUES (?, ?) ON DUPLICATE KEY UPDATE next = next', [
       key,
-      mysqlSequenceValue(start),
+      sequenceValue(start),
     ])
     for (let attempt = 0; attempt < 64; attempt += 1) {
       const [row] = await tx.all('SELECT next FROM ket_sequence WHERE id = ? FOR UPDATE', [key])
-      const current = mysqlSequenceValue(row?.next)
+      const current = sequenceValue(row?.next)
       const moved = await tx.run('UPDATE ket_sequence SET next = ? WHERE id = ? AND next = ?', [
         BigInt(current) + 1n,
         key,
@@ -149,20 +161,20 @@ export async function nextSequenceNumber(
   const p = (n: number) => (pg ? `$${n}` : '?')
   const random = o.random ?? Math.random
   const read = async (): Promise<number | null> => {
-    const rows = await adapter.all(`SELECT next FROM ket_sequence WHERE id = ${p(1)}`, [id])
-    return rows[0] === undefined ? null : Number((rows[0] as { next: unknown }).next)
+    const [row] = await adapter.all(readPortable(pg), [id])
+    return row ? sequenceValue(row.next) : null
   }
 
   // A preview must not consume a number: the real command that follows would then
   // skip one, and the caller would have been shown a number nobody ever used.
-  if (o.dryRun) return (await read()) ?? start
+  if (o.dryRun) return (await read()) ?? sequenceValue(start)
 
   for (let attempt = 0; attempt < 64; attempt += 1) {
     const current = await read()
     if (current === null) {
       const inserted = await adapter.run(
         `INSERT INTO ket_sequence (id, next) VALUES (${p(1)}, ${p(2)}) ON CONFLICT DO NOTHING`,
-        [id, start + 1],
+        [id, sequenceValue(start) + 1],
       )
       if (inserted.changes > 0) return start
       continue
@@ -194,11 +206,8 @@ export async function peekSequenceNumber(
       Math.max(1, Math.floor(o.start ?? 1)),
     )
   await prepare(adapter)
-  const pg = adapter.name === 'postgres'
-  const rows = await adapter.all(`SELECT next FROM ket_sequence WHERE id = ${pg ? '$1' : '?'}`, [
+  const [row] = await adapter.all(readPortable(adapter.name === 'postgres'), [
     sequenceKey(name, o.scope, o.shared === true),
   ])
-  return rows[0] === undefined
-    ? Math.max(1, Math.floor(o.start ?? 1))
-    : Number((rows[0] as { next: unknown }).next)
+  return sequenceValue(row ? row.next : Math.max(1, Math.floor(o.start ?? 1)))
 }
