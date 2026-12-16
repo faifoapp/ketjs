@@ -74,6 +74,9 @@ test('controls: limits bound beside a range are in place before its value is', (
   input.user({ value: '70' })
   state.set({ value: 150, max: 200 })
   assert.equal(input.value, '150', 'assigned first, it would have been clamped to the old limit')
+
+  const created = client(() => html`<input type="range" value=${150} max=${200}>`)
+  assert.equal(one(created, 'input').value, '150', 'nor does the first render lose it to the default limit')
 })
 
 test('controls: a number field keeps the spelling of the number the user is typing', () => {

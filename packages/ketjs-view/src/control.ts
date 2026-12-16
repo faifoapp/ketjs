@@ -69,7 +69,8 @@ export function beforeControls(controls: readonly ControlPart[]): void {
 /**
  * After a render patched everything, because what a control accepts depends on it: a select on
  * its options, a range on its limits. `first` is the render that created the elements. There the
- * attributes still rule, except on a select and a textarea, where a `value` attribute means nothing.
+ * attributes still rule, except on a select and a textarea, where a `value` attribute means nothing,
+ * and on a range, which cut the attribute to the default limits if its own came later.
  */
 export function afterControls(controls: readonly ControlPart[], first: boolean): void {
   for (const part of controls) {
@@ -77,7 +78,7 @@ export function afterControls(controls: readonly ControlPart[], first: boolean):
     if (!part.due) continue
     part.due = false
     const on = !absent(part.last)
-    if (!first || (on && (isSelect(el) || isTextarea(el)))) {
+    if (!first || (on && (isSelect(el) || isTextarea(el) || el.type === 'range'))) {
       if (part.name === 'value') assignValue(el, part.last)
       else if (part.name === 'checked' && el.checked === !on) el.checked = on
       else if (part.name === 'selected' && el.selected === !on) el.selected = on

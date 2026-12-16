@@ -190,12 +190,21 @@ function addControlState(n: TControl): void {
       if (reflected()) n.setAttribute('value', next)
       else value = sanitize(next)
     }
+    // A range is held to its limits as each attribute arrives, so a value set before its limit
+    // is lost to the default one.
+    let limited: string | null = null
+    const setAttribute = n.setAttribute
+    n.setAttribute = (name, next) => {
+      setAttribute.call(n, name, next)
+      if (n.type !== 'range' || !/^(?:value|min|max)$/.test(name)) return
+      limited = sanitize(name === 'value' ? String(next) : (limited ?? attribute('value') ?? ''))
+    }
     own(
       'value',
       () =>
         reflected()
           ? (attribute('value') ?? (/^(?:checkbox|radio)$/.test(n.type) ? 'on' : ''))
-          : (value ?? sanitize((n as unknown as { defaultValue: string }).defaultValue)),
+          : (value ?? limited ?? sanitize((n as unknown as { defaultValue: string }).defaultValue)),
       (next: never) => {
         n.writes++
         set(String(next))
