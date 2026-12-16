@@ -27,6 +27,18 @@ export type TNode = {
   readonly innerHTML: string
 }
 
+/** What a form control adds: live state a script or a user changes apart from the attributes. */
+export type TControl = TNode & {
+  type: string
+  value: string
+  checked: boolean
+  selected: boolean
+  /** Assignments a script made to the live state, the ones that can move a caret. */
+  writes: number
+  /** Change the state the way a user does, without counting a script write. */
+  user(state: { value?: string; checked?: boolean }): void
+}
+
 export const ELEMENT = 1,
   TEXT = 3,
   COMMENT = 8
@@ -131,7 +143,141 @@ export function makeNode(nodeType: number, nodeName: string, data = ''): TNode {
       return `<${n.nodeName.toLowerCase()}${a}>${n.innerHTML}</${n.nodeName.toLowerCase()}>`
     },
   }
+  if (nodeType === ELEMENT && /^(?:INPUT|TEXTAREA|SELECT|OPTION)$/.test(nodeName))
+    addControlState(n as TControl)
   return n
+}
+
+const textOf = (n: TNode): string =>
+  n.nodeType === TEXT ? n.data : n.childNodes.map((child) => textOf(child)).join('')
+
+/**
+ * The dirty flags of the HTML specification: once a user or a script sets the state of a
+ * control, its attribute no longer does. That split is what a binding has to survive.
+ */
+function addControlState(n: TControl): void {
+  const tag = n.nodeName
+  const attribute = (name: string) => n.getAttribute(name)
+  const reflected = () => /^(?:button|checkbox|hidden|image|radio|reset|submit)$/.test(n.type)
+  let value: string | null = null
+  let on: boolean | null = null
+  const options = () => n.querySelectorAll('option') as TControl[]
+  const own = (name: string, get: () => unknown, set?: (next: never) => void) =>
+    Object.defineProperty(n, name, { configurable: true, get, set })
+  const select = (): TControl | null => {
+    for (let at = n.parentNode; at; at = at.parentNode) if (at.nodeName === 'SELECT') return at as TControl
+    return null
+  }
+  const group = (): TControl[] => {
+    let top: TNode = n
+    while (top.parentNode) top = top.parentNode
+    return (top.querySelectorAll('input') as TControl[]).filter(
+      (other) => other !== n && other.type === 'radio' && other.getAttribute('name') === attribute('name'),
+    )
+  }
+  const sanitize = (raw: string): string => {
+    if (tag === 'TEXTAREA') return raw.replace(/\r\n?/g, '\n')
+    if (n.type === 'number') return raw.trim() !== '' && Number.isFinite(Number(raw)) ? raw : ''
+    if (n.type !== 'range') return raw.replace(/[\r\n]/g, '')
+    const [min, max] = [Number(attribute('min') ?? 0), Number(attribute('max') ?? 100)]
+    return String(Math.min(max, Math.max(min, raw === '' ? (min + max) / 2 : Number(raw))))
+  }
+  n.writes = 0
+  if (tag === 'INPUT' || tag === 'TEXTAREA') {
+    own('type', () => (tag === 'TEXTAREA' ? 'textarea' : (attribute('type') ?? 'text')))
+    own('defaultValue', () => (tag === 'TEXTAREA' ? textOf(n) : (attribute('value') ?? '')))
+    const set = (next: string) => {
+      if (reflected()) n.setAttribute('value', next)
+      else value = sanitize(next)
+    }
+    // A range is held to its limits as each attribute arrives, so a value set before its limit
+    // is lost to the default one.
+    let limited: string | null = null
+    const setAttribute = n.setAttribute
+    n.setAttribute = (name, next) => {
+      setAttribute.call(n, name, next)
+      if (n.type !== 'range' || !/^(?:value|min|max)$/.test(name)) return
+      limited = sanitize(name === 'value' ? String(next) : (limited ?? attribute('value') ?? ''))
+    }
+    own(
+      'value',
+      () =>
+        reflected()
+          ? (attribute('value') ?? (/^(?:checkbox|radio)$/.test(n.type) ? 'on' : ''))
+          : (value ?? limited ?? sanitize((n as unknown as { defaultValue: string }).defaultValue)),
+      (next: never) => {
+        n.writes++
+        set(String(next))
+      },
+    )
+    const check = (next: boolean) => {
+      on = next
+      if (next && n.type === 'radio')
+        for (const other of group()) (other as unknown as { clear(): void }).clear()
+    }
+    own('clear', () => () => {
+      on = false
+    })
+    own(
+      'checked',
+      () => on ?? attribute('checked') !== null,
+      (next: never) => {
+        n.writes++
+        check(Boolean(next))
+      },
+    )
+    n.user = (state) => {
+      if (state.value !== undefined) set(state.value)
+      if (state.checked !== undefined) check(state.checked)
+    }
+  } else if (tag === 'OPTION') {
+    own('value', () => attribute('value') ?? textOf(n))
+    own('defaultSelected', () => attribute('selected') !== null)
+    own('disabled', () => attribute('disabled') !== null)
+    own('state', () => on ?? attribute('selected') !== null)
+    own('put', () => (next: boolean) => {
+      on = next
+    })
+    own(
+      'selected',
+      () => {
+        const parent = select() as unknown as { current(): TNode | null } | null
+        return parent ? parent.current() === n : Boolean(on)
+      },
+      (next: never) => {
+        n.writes++
+        if (next) (select() as unknown as { pick(option: TNode): void } | null)?.pick(n)
+        else on = false
+      },
+    )
+  } else {
+    type Option = TControl & { state: boolean; disabled: boolean; put(next: boolean): void }
+    let blank = false
+    const pick = (option: TNode | null) => {
+      blank = option === null
+      for (const each of options() as Option[]) each.put(each === option)
+    }
+    const current = (): Option | null => {
+      const all = options() as Option[]
+      const chosen = all.filter((option) => option.state).pop()
+      return chosen ?? (blank ? null : (all.find((option) => !option.disabled) ?? null))
+    }
+    own('type', () => 'select-one')
+    own('options', options)
+    own('current', () => current)
+    own('pick', () => pick)
+    own('selectedIndex', () => options().indexOf(current() as TControl))
+    const choose = (next: string) => pick(options().find((option) => option.value === next) ?? null)
+    own(
+      'value',
+      () => current()?.value ?? '',
+      (next: never) => {
+        n.writes++
+        choose(String(next))
+      },
+    )
+    n.user = (state) => choose(String(state.value))
+  }
 }
 
 export const document = {

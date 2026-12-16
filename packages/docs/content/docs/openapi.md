@@ -138,6 +138,7 @@ The first argument holds what every endpoint of the call shares:
 | `errors` | none | Business error codes every endpoint maps; an endpoint's own entry wins. |
 | `through` | none | Prefix owner whose published factory contributes these routes. |
 | `maxBodyBytes` | 1 MiB | Largest JSON body accepted. |
+| `cors` | none | [Cross-origin policy](/docs/http/#cross-origin-browser-access) of every endpoint. |
 
 Each endpoint may set:
 
@@ -155,6 +156,7 @@ Each endpoint may set:
 | `schemas` | JSON Schema narrowing for `input` and `output` fields. |
 | `errors` | Business error codes mapped to statuses and messages. |
 | `maxBodyBytes` | Overrides the group's body limit. |
+| `cors` | Replaces the group's policy, or `false` for none. |
 
 ### Request mapping
 
@@ -261,6 +263,7 @@ Idempotency keys reach the runtime's own [idempotency](/ketjs/functions/#dry-run
 | --- | --- |
 | Function not idempotent | Refused with `400 E_HTTP_IDEMPOTENCY_UNSUPPORTED`. |
 | `idempotent: true`, non-`GET` operation | Accepted (`optional` by default). |
+| `transactional: true` function | Required by default. `idempotency: 'optional'` or a `GET` binding is refused at composition. |
 | `idempotency: 'required'` | Missing header refused with `428 E_HTTP_IDEMPOTENCY_REQUIRED`. |
 
 A key is 1 to 255 visible ASCII characters. It is scoped to the operation, company and actor, so two callers or

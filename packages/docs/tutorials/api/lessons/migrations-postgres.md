@@ -17,7 +17,9 @@ Use a copy of the lab database. Add an optional description field to Todo and bu
 # Run from: learn_api
 npm run build
 npx ket migrate --deployment learn_api --workspace dist/ket.workspace.js
-npx ket schema verify --deployment learn_api --workspace dist/ket.workspace.js
+
+# The lab server stores its database in .ket/learn.db
+KET_SQLITE=.ket/learn.db npx ket schema verify --deployment learn_api --workspace dist/ket.workspace.js
 ```
 
 The migration snapshot is planning state. It is not proof that an external database has been updated. Development boot can apply migrations; production should use an explicit migration step and verify the resulting physical schema.
@@ -34,7 +36,7 @@ The adapter is a separate package. In a disposable extension of the lab:
 
 ```bash
 # Run from: learn_api
-npm install @faifoapp/ketjs-postgres@1.1.0-rc.3 postgres
+npm install @faifoapp/ketjs-postgres@1.1.0-rc.4 postgres
 ```
 
 Configure `serve.openStore` to create and open `postgresAdapter(config.databaseUrl ?? '')`, as shown in the adapter reference. Set `DATABASE_URL` to a local disposable database. Keep credentials outside source control.

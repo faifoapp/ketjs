@@ -11,7 +11,7 @@ The workspace declares application composition: module roots, selected deploymen
 
 ## Select a workspace and deployment
 
-Inspection and production commands consume emitted JavaScript. The CLI discovers `dist/ket.workspace.js`, `ket.workspace.js`, then `workspace.js`. Pass `--workspace FILE` to choose explicitly and `--deployment NAME` when the workspace contains multiple deployments.
+Inspection and production commands consume emitted JavaScript. The CLI uses the first file it finds: `dist/ket.workspace.js`, `.build/ket.workspace.js`, `ket.workspace.js`, `workspace.js` or `examples/workspace.js`. Pass `--workspace FILE` to choose explicitly and `--deployment NAME` when the workspace contains multiple deployments.
 
 ```bash
 # Run from: example-app

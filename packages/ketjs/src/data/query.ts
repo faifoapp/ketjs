@@ -8,7 +8,7 @@ import type { Col, Expr } from './expr.ts'
 import { tableNameFor } from './migrate.ts'
 import { KetError } from '../kernel/errors.ts'
 import type { Manifest } from '../types.ts'
-import { assertGroupInterval, assertTimezone } from './time.ts'
+import { assertGroupInterval, assertTimezone, parseDateTime } from './time.ts'
 import type { GroupInterval } from './time.ts'
 import { DECIMAL_MAX_CHARS, parseDecimal } from './changeset.ts'
 
@@ -195,7 +195,8 @@ export class Query {
     return this.kind === 'delete' ? 'write' : 'read'
   }
 
-  toSQL(dialect: Dialect = 'sqlite'): Sql {
+  /** `timezone` places a datetime value written without an offset, as it does on a write. */
+  toSQL(dialect: Dialect = 'sqlite', { timezone = 'UTC' }: { timezone?: string } = {}): Sql {
     const mysql = dialect === 'mysql'
     const unsupportedMysql = (feature: string): never => {
       throw new KetError({
@@ -205,6 +206,16 @@ export class Query {
     }
     if (mysql && this.kind === 'group') unsupportedMysql('Grouped queries')
     if (mysql && this.kind === 'delete' && this.offsetN != null) unsupportedMysql('DELETE with OFFSET')
+    if (
+      !mysql &&
+      this.kind === 'delete' &&
+      (this.limitN != null || this.offsetN != null || this.order.length)
+    )
+      throw new KetError({
+        code: 'E_DELETE_LIMIT',
+        message: `a delete from ${this.model} cannot be ordered, limited or offset`,
+        hint: 'read the ids first, then delete with inArray(table.id, ids)',
+      })
     const params: unknown[] = []
     const q = mysql ? mysqlDialect.quoteIdent : (s: string) => `"${s.replace(/"/g, '""')}"`
     const ph = () => (dialect === 'postgres' ? `$${params.length}` : '?')
@@ -224,7 +235,18 @@ export class Query {
       if (mysql) return `(${sql} IS NULL) ${direction}, ${sql} ${direction}`
       return `${sql} ${direction} NULLS ${nulls(dir)}`
     }
-    const bindDecimal = (c: Col, value: unknown): string => {
+    const bindValue = (c: Col, given: unknown): string => {
+      let value = given
+      if (c.base === 'datetime' && given != null) {
+        // The stored text is one spelling of an instant, so a predicate needs the same one.
+        value = parseDateTime(given, timezone)
+        if (value === null)
+          throw new KetError({
+            code: 'E_INVALID_DATETIME',
+            message: `${c.model}.${c.name} query value ${JSON.stringify(given)} is not an ISO-8601 date-time`,
+            hint: 'use an ISO-8601 instant such as 2026-10-21T03:00:00Z, or a Date',
+          })
+      }
       if (mysql) {
         const marker = bind(mysqlCompareValue(assertCol(c).base, value, `${c.model}.${c.name}`))
         return isDecimal(c) && value != null ? `CAST(${marker} AS ${mysqlDecimalType})` : marker
@@ -297,8 +319,8 @@ export class Query {
       if (e.op === 'in') {
         if (!e.values.length) return '1 = 0'
         if (isSqliteDecimal(e.col))
-          return `(${e.values.map((value) => `ket_decimal_cmp(${colSql(e.col)}, ${bindDecimal(e.col, value)}) = 0`).join(' OR ')})`
-        return `${colSql(e.col)} IN (${e.values.map((value) => bindDecimal(e.col, value)).join(', ')})`
+          return `(${e.values.map((value) => `ket_decimal_cmp(${colSql(e.col)}, ${bindValue(e.col, value)}) = 0`).join(' OR ')})`
+        return `${colSql(e.col)} IN (${e.values.map((value) => bindValue(e.col, value)).join(', ')})`
       }
       // Checked where it is written into SQL as well as where it was built: an Expr
       // is a plain object, and a hand-made one never went through numericCompare().
@@ -306,9 +328,9 @@ export class Query {
       if (mysql && e.numeric && !['decimal', 'int', 'float'].includes(assertCol(e.col).base))
         unsupportedMysql('Numeric comparison over non-numeric columns')
       if (isSqliteDecimal(e.col))
-        return `ket_decimal_cmp(${colSql(e.col)}, ${bindDecimal(e.col, e.value)}) ${e.cmp} 0`
+        return `ket_decimal_cmp(${colSql(e.col)}, ${bindValue(e.col, e.value)}) ${e.cmp} 0`
       const compared = e.numeric && dialect === 'sqlite' ? `CAST(${colSql(e.col)} AS REAL)` : colSql(e.col)
-      return `${compared} ${e.cmp} ${bindDecimal(e.col, e.value)}`
+      return `${compared} ${e.cmp} ${bindValue(e.col, e.value)}`
     }
 
     const t = q(tableNameFor(this.model))
@@ -379,7 +401,14 @@ export class Query {
             return `COUNT(DISTINCT ket_decimal_key(${column})) AS ${q(aggregate.as)}`
           return `ket_decimal_${aggregate.fn}(${column}) AS ${q(aggregate.as)}`
         }
-        const fn = aggregate.fn === 'countDistinct' ? 'COUNT' : aggregate.fn.toUpperCase()
+        // PostgreSQL has no MIN or MAX over booleans; these are the same question.
+        const extreme = { min: 'BOOL_AND', max: 'BOOL_OR' }[aggregate.fn as string]
+        const fn =
+          aggregate.fn === 'countDistinct'
+            ? 'COUNT'
+            : dialect === 'postgres' && aggregate.col.base === 'bool' && extreme
+              ? extreme
+              : aggregate.fn.toUpperCase()
         const body =
           aggregate.fn === 'countDistinct' ? `DISTINCT ${colSql(aggregate.col)}` : colSql(aggregate.col)
         return `${fn}(${body}) AS ${q(aggregate.as)}`
@@ -431,6 +460,8 @@ export class Query {
     }
     if (this.limitN != null) text += ` LIMIT ${mysql ? mysqlPageNumber(this.limitN) : bind(this.limitN)}`
     else if (mysql && this.offsetN != null) text += ' LIMIT 18446744073709551615'
+    // SQLite has no OFFSET without LIMIT; a negative limit is none.
+    else if (dialect === 'sqlite' && this.offsetN != null) text += ' LIMIT -1'
     if (this.offsetN != null) text += ` OFFSET ${mysql ? mysqlPageNumber(this.offsetN) : bind(this.offsetN)}`
 
     return { text, params, touches: this.touches }

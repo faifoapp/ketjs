@@ -26,6 +26,10 @@ export const internalModelTables = new Set([
   'ket_migration_deployment',
   migrationHistoryTable,
   'ket_job',
+  // What an upgrade from the v1 queue keeps: its rows, and on PostgreSQL the
+  // sequence of its serial id, which a table rename leaves under the old name.
+  'ket_job_legacy',
+  'ket_job_id_seq',
   'ket_schedule',
   'ket_rate',
   'ket_stream',

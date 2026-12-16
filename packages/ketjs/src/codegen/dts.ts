@@ -77,11 +77,20 @@ export function generateDts(manifest: Manifest): string {
     const input = Object.entries(fn.input)
       .map(([n, t]) => `${n}${t.endsWith('?') ? '?' : ''}: ${tsInput(t)}`)
       .join('; ')
-    const output = Object.keys(fn.output).length
+    const row = Object.keys(fn.output).length
       ? `{ ${Object.entries(fn.output)
           .map(([n, t]) => `${n}: ${tsInput(t)}`)
           .join('; ')} }`
       : 'unknown'
+    // The shape the handler's value is held to. Undeclared, it is typed as one row.
+    const output =
+      fn.returns === 'many'
+        ? `${row}[]`
+        : fn.returns === 'optional'
+          ? `${row} | null`
+          : fn.returns === 'none'
+            ? 'null'
+            : row
     out.push(
       `  ${JSON.stringify(key)}: { input: { ${input} }; output: ${output}; effects: ${fn.effects.map((e) => JSON.stringify(e)).join(' | ') || 'never'} }`,
     )

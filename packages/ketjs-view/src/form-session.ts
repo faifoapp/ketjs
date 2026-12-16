@@ -1,4 +1,4 @@
-import { batch, computed, signal } from './signal.ts'
+import { batch, computed, publish, signal } from './signal.ts'
 import { validateForm, validationIssue } from './form.ts'
 import type { FormPath, FormSchema, FormValues, ReadonlySignal, ValidationIssue } from './form.ts'
 
@@ -129,11 +129,11 @@ export function createFormSession<T extends FormValues, R = unknown>(
   const submit = (): Promise<FormAttempt<T, R>> => {
     if (pending) return pending
     if (disposed) return Promise.reject(new Error('form session is disposed'))
-    submitted.set(true)
+    publish(() => submitted.set(true))
     if (!attempt) {
       const checked = validation()
       if (!checked.valid) {
-        status.set('invalid')
+        publish(() => status.set('invalid'))
         return Promise.resolve({ status: 'invalid', issues: checked.issues })
       }
       attempt = copy({
@@ -147,25 +147,29 @@ export function createFormSession<T extends FormValues, R = unknown>(
     const snapshot = attempt
     request = new AbortController()
     const signal = request.signal
-    status.set('submitting')
-    serverIssues.set([])
+    publish(() => {
+      status.set('submitting')
+      serverIssues.set([])
+    })
     // Defer the transport until pending has been assigned, including synchronous transports.
     pending = Promise.resolve().then(async (): Promise<FormAttempt<T, R>> => {
+      // Published after the `try`, so a view that throws cannot have a known write sent again.
+      let settle: () => void
+      let result: FormAttempt<T, R>
       try {
         const outcome = await options.transport(snapshot, signal)
-        if (disposed) return { status: 'unknown' }
+        if (disposed) throw new Error('form session is disposed')
         if (outcome.status === 'committed') {
           const accepted = validateForm(contract.schema, outcome.accepted)
           if (!accepted.valid || typeof outcome.revision !== 'string' || !outcome.revision)
             throw new Error('invalid form receipt')
-          batch(() => {
+          settle = () => {
             baseline.set(copy(accepted.values))
             values.set(copy(accepted.values))
             revision.set(outcome.revision)
             touched.set([])
             status.set('committed')
-            attempt = null
-          })
+          }
         } else if (outcome.status === 'invalid' || outcome.status === 'conflict') {
           if (
             !Array.isArray(outcome.issues) ||
@@ -180,21 +184,23 @@ export function createFormSession<T extends FormValues, R = unknown>(
             )
           )
             throw new Error('invalid form issues')
-          batch(() => {
-            serverIssues.set(copy(outcome.issues))
+          const issues = copy(outcome.issues)
+          settle = () => {
+            serverIssues.set(issues)
             status.set(outcome.status)
-            attempt = null
-          })
+          }
         } else throw new Error('unknown form outcome')
-        return outcome
+        attempt = null
+        result = outcome
       } catch {
         // The write may have committed. Keep this exact intent and prohibit edits until resolved.
-        if (!disposed) status.set('unknown')
-        return { status: 'unknown' }
-      } finally {
-        pending = null
-        request = null
+        settle = () => void (disposed || status.set('unknown'))
+        result = { status: 'unknown' }
       }
+      publish(settle)
+      pending = null
+      request = null
+      return result
     })
     return pending
   }

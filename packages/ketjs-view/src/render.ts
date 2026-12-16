@@ -7,6 +7,8 @@ import type { TplNode, TplRoot, TplEl } from './template.ts'
 import { SVG_NAMESPACE } from './host.ts'
 import { attributeValue } from './url.ts'
 import type { Host, HostNode } from './host.ts'
+import { adoptControls, afterControls, beforeControls, bindsControl, patchedText } from './control.ts'
+import type { ControlPart } from './control.ts'
 import { HOLE_MARKER, HOLE_OPEN, HydrationMismatch, TEXT_ONLY, isMarkup } from './ssr.ts'
 import type { Markup } from './ssr.ts'
 
@@ -60,7 +62,7 @@ export function when(
   return cond ? render() : otherwise ? otherwise() : ''
 }
 
-type AttrPart = { attr: true; node: HostNode; name: string; last: unknown }
+type AttrPart = ControlPart & { attr: true }
 /**
  * An event binding attaches once and reads the current handler through a box, so
  * re-rendering with a fresh closure — which happens on every render — does not
@@ -177,7 +179,10 @@ class Part {
   commitText(value: unknown): void {
     const str = value == null || value === false ? '' : String(value)
     if (this.kind === 'text' && this.node) {
-      if (this.node.text !== str) this.host.setText(this.node, str)
+      if (this.node.text !== str) {
+        this.host.setText(this.node, str)
+        patchedText(this.parent)
+      }
       return
     }
     this.clear()
@@ -367,6 +372,9 @@ function lisIndices(arr: number[]): Uint8Array {
   return out
 }
 
+/** Stands for a value a failed render may or may not have written; it equals no value. */
+const UNKNOWN = Symbol('ket.unknown')
+
 class Instance {
   host: Host
   strings: readonly string[]
@@ -374,6 +382,8 @@ class Instance {
   parts: Array<AnyPart | undefined> = []
   roots: HostNode[] = []
   values: unknown[] = []
+  controls: ControlPart[] | null = null
+  rendered = false
   /** Position among its siblings at the last render, for the reordering pass. */
   pos = -1
 
@@ -423,22 +433,39 @@ class Instance {
       }
       this.parts[a.hole] = isEventAttr(a.name)
         ? bindEvent(this.host, el, a.name, undefined)
-        : { attr: true, node: el, name: a.name, last: undefined }
+        : this.bindAttribute(el, tag, a.name, undefined)
     }
     this.host.insert(target, el, atRoot ? anchor : null)
     if (atRoot) this.roots.push(el)
     for (const c of (node as TplEl).children) this.build(c, el, childNamespace, root, anchor)
   }
 
+  bindAttribute(node: HostNode, tag: string, name: string, last: unknown): AttrPart {
+    const part: AttrPart = { attr: true, node, name, last, due: false }
+    if (bindsControl(tag, name)) (this.controls ??= []).push(part)
+    return part
+  }
+
   update(values: unknown[]): void {
-    for (let i = 0; i < values.length; i++) {
-      const p = this.parts[i]
-      if (!p) continue
-      const v = values[i]
-      if (!('event' in p) && !p.attr && Object.is(this.values[i], v) && !isResult(v) && !isEach(v)) continue
-      this.apply(p, v)
+    const previous = this.values
+    const controls = this.controls
+    if (controls) beforeControls(controls)
+    try {
+      for (let i = 0; i < values.length; i++) {
+        const p = this.parts[i]
+        if (!p) continue
+        const v = values[i]
+        if (!('event' in p) && !p.attr && Object.is(previous[i], v) && !isResult(v) && !isEach(v)) continue
+        this.apply(p, v)
+      }
+    } catch (error) {
+      // Some holes hold new values and some old ones; the next render compares with neither.
+      this.values = values.map(() => UNKNOWN)
+      throw error
     }
     this.values = values
+    if (controls) afterControls(controls, !this.rendered)
+    this.rendered = true
   }
 
   /** Give a part its value: a handler, an attribute (when it changed) or a hole's content. */
@@ -451,6 +478,7 @@ class Instance {
       if (!Object.is(p.last, v)) {
         this.host.setAttribute(p.node, p.name, attributeValue(p.name, v))
         p.last = v
+        p.due = true
       }
       return
     }
@@ -696,7 +724,7 @@ function hydrateInstance(
       // The server never rendered a handler, so hydration is where it first attaches.
       instance.parts[a.hole] = isEventAttr(a.name)
         ? bindEvent(host, element, a.name, values[a.hole])
-        : { attr: true, node: element, name: a.name, last: values[a.hole] }
+        : instance.bindAttribute(element, el.tag, a.name, values[a.hole])
     }
     const after = element.nextSibling
     const childNamespace =
@@ -721,6 +749,8 @@ function hydrateInstance(
 
   for (const n of instance.tpl.children) walk(n, parent, into)
   instance.values = values
+  instance.rendered = true
+  if (instance.controls) adoptControls(instance.controls)
   return { instance, cursor: c }
 }
 

@@ -56,12 +56,14 @@ export class Diagnostics {
 
 /**
  * Codes that mean the application broke its own contract: an undeclared effect,
- * a write to a field or model that does not exist, an output of the wrong shape.
+ * a write to a field or model that does not exist, an input type nobody can parse,
+ * an output of the wrong shape.
  * The caller did nothing wrong and cannot fix it, and the message names the
  * functions, models and effects inside the deployment, so the response says only
  * that something failed and the detail stays in the server log.
  */
 const DEFECT_CODES: ReadonlySet<string> = new Set([
+  'E_BAD_TYPE',
   'E_EFFECT_NOT_DECLARED',
   'E_SCOPE_FIELD_WRITTEN',
   'E_CROSS_COMPANY_REFERENCE',

@@ -126,7 +126,8 @@ island name fails `check` and `build` instead of producing inert controls.
 
 `defineConfig()` accepts `pages`, `publicDir`, `outDir`, `styles`, `islands`, `base`, `host`,
 `port`, and `compileJsx`. Paths are relative to the project root. Files in `public` are copied unchanged; imported CSS
-and its referenced assets are bundled and fingerprinted.
+and its referenced assets are bundled and fingerprinted. A page loads only that bundle; link a stylesheet or script
+from `public` yourself with `head.links` or `head.scripts`.
 
 Use the relative base for portable directories. For a site that is always deployed at a fixed URL
 prefix, use an absolute path ending in a slash:

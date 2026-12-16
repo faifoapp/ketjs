@@ -18,6 +18,7 @@ from documented package entrypoints; deep imports into `dist/` or `src/` are imp
 | `@faifoapp/ketjs/smtp` | Server-side outbound email over verified TLS with optional SMTP authentication. |
 | `@faifoapp/ketjs/theme` | Theme compilation and presentation helpers without the wider server API. |
 | `@faifoapp/ketjs/testing` | Isolated headless applications, test clients, cookie jars, and fixture types. |
+| `@faifoapp/ketjs/service-rpc-connect` | Experimental Connect listener for [Service RPC](/docs/service-rpc/), in Node only. |
 | `@faifoapp/ketjs-view` | Browser-safe signals, rendering, SSR, hydration, and islands. |
 | `@faifoapp/ketjs-view/i18n` | Browser-safe translation, locale formatting, and catalog audits. |
 | `@faifoapp/ketjs-view/mirror` | Experimental server-state cache for API answers, with shared reads, invalidation, optimistic writes, pages and snapshots. |
@@ -53,8 +54,9 @@ dependencies and its browser-facing entrypoint avoids Node APIs.
 | `walkPlacements`, `countPlacements`, `MAX_LAYOUT_DEPTH`, `MAX_LAYOUT_NODES` | Traverse a placement tree and the limits `validateLayout` enforces on it. |
 | `withPlacementIds`, `isPlacementId`, `placementIdErrors`, `diffPlacements` | Give placements stable ids, check them, and compare two layouts by id for an editor. |
 
-Primary types include `Manifest`, `Module`, `Theme`, `Model`, `DeploymentDeclaration`, `DeploymentSpec`,
-`WorkspaceDeclaration`, `ResolvedWorkspace`, `Placement`, and `LayoutError`.
+Primary types include `Manifest`, `ModuleSpec`, `KetModule`, `ModelDef`, `DeploymentDeclaration`, `DeploymentSpec`,
+`WorkerSpec`, `BootWorkerOptions`, `WorkspaceDeclaration`, `ResolvedWorkspace`, `Workspace` (what `composeWorkspace` returns), `Placement`,
+`LayoutError`, and `DiffItem` with its `Severity`. A module and a theme are both a `KetModule`.
 Permission types include `ModulePermissionsDef`, `PermissionBundleDef`, `PermissionFunctionDef`,
 `PermissionExemptionDef`, `PermissionRisk`, `PermissionPosture`, `RoleTemplateDef`,
 `PermissionCatalogue`, `CompiledPermissionBundle`, `CompiledRoleTemplate`, and
@@ -89,8 +91,8 @@ Permission types include `ModulePermissionsDef`, `PermissionBundleDef`, `Permiss
 | `readConfig`, `sqliteStore` | Read runtime configuration from the environment, and the default single-database opener. |
 | `defineFormAction`, `FormActionInput` | Experimental form action contract for server functions with atomic receipts. |
 
-Related types include `Fn`, `FnContext`, `CallResult`, `Effect`, `PolicyDecision`,
-`PolicyDenialEvidence`, `Job`, `JobContext`, `ServeSpec`,
+Related types include `FnSpec`, `Ctx`, `CallOptions`, `CallResult`, `PolicyDecision`,
+`PolicyDenialEvidence`, `JobSpec`, `JobContext`, `ServeSpec`, `ServeOpts`, `RuntimeOptions`, `Tenants`, `TenantSpec`,
 `ServeContext`, `BootedDeployment`, `BootedRuntime`, `BootedWorker`, `Route`, `RouteParams`, `ResponseBody`, and
 `RouteResult`. `SecurityHeaders`, `HttpRouteEntry` and `CorsPolicy` describe the [HTTP security
 options](/docs/deployment/#http-security-headers) and [cross-origin route policies](/docs/http/#cross-origin-browser-access).
@@ -123,7 +125,9 @@ options](/docs/deployment/#http-security-headers) and [cross-origin route polici
 | `logFromConfig`, `consoleLog`, `prettyLog`, `fileLog`, `memoryLog`, `nullLog` | Open a built-in operational sink. |
 | `multiLog`, `leveledLog`, `bufferedLog`, `isolatedLog`, `redactLog` | Compose fan-out, filtering, batching, isolation and redaction. |
 | `createLogger`, `describeError`, `traceOf` | Bind record context, reduce a failure to data, and pseudonymise a correlation or actor. |
-| `CORE_EVENTS`, `MODULE_EVENT`, `isLogLevel`, `isLogDriverName` | The framework's event catalogue and the shapes a module event and configuration must have. |
+| `CORE_EVENTS`, `MODULE_EVENT` | The framework's event catalogue and the shape a module event must have. |
+
+`Streams` is the type `createStreams` resolves to.
 
 Use the higher-level runtime services when possible. Signing and queue primitives are public for custom
 adapters and operational tooling, not a requirement for ordinary modules. Ordinary modules log through
@@ -154,12 +158,14 @@ adapters and operational tooling, not a requirement for ordinary modules. Ordina
 | `tableNameFor` | Resolve the physical table name for a manifest model. |
 | `DestructiveMigrationError` | Identify a plan requiring explicit destructive permission. |
 | `ManualMigrationRequiredError` | Identify a schema change that needs an explicit backfill or conversion. |
+| `confirmArtifactMigration` | Run the application-owned DDL and backfill of one reviewed manual artifact, then record it. |
 | `confirmManualMigration`, `ManualMigrationConfirmationError` | Verify physical DDL/backfill before adopting a manual migration. |
 | `verifyPhysicalSchema`, `PhysicalSchemaVerification` | Read-only audit of the physical catalog against its marker and current manifest. |
 | `physicalSchemaIssues` | Compare modelled SQLite/PostgreSQL catalog objects with explicit schema values. |
 | `migrateOne`, `migrateFleet`, `formatFleet` | Apply or report one-database and tenant-fleet migrations. |
+| `mysqlDialect` | MySQL identifier and column rendering, for `@faifoapp/ketjs-mysql`. Loads no driver. |
 
-The `Adapter`, `Transaction`, `Scope`, `Schema`, `MigrationOp`, `Dialect`, `Sql`, `Table`, `Expr`,
+The `Adapter`, `Scope`, `Schema`, `MigrationOp`, `Dialect`, `Sql`, `Table`, `Expr`,
 `FieldError`, and `Validator` types are exported from the same entrypoint.
 
 ### Reports and PDF
@@ -186,7 +192,7 @@ include `ReportDocument`, `ReportElement`, `ReportNode`, `PdfRenderOptions`, `Tr
 | `makeDrop`, `makeDrops`, `sealScope` | Expose controlled view-model values to KTL. |
 | `tokensToCss`, `scopedCss` | Convert design tokens into layered and scoped CSS. |
 | `checkLayerOrder`, `layerOrderCss`, `layeredStylesheet` | Check a host's cascade layer order, write its `@layer` statement, and import an unlayered stylesheet into a named layer. |
-| `isTokenValue`, `partitionTokens` | Check a token value typed into a form, and split a record into renderable and refused tokens. |
+| `isTokenValue`, `partitionTokens` | Check a token value typed into a form, and split a record into renderable and refused tokens. A value with a comment or an unbalanced bracket is refused, because it would take in the CSS after it. |
 | `renderToString`, `hydrateRoot`, `mount`, `mountHydrated` | Selected `@faifoapp/ketjs-view` rendering helpers. |
 | `defineIsland`, `renderIsland`, `hydrateIslands`, `createIslandManager`, `ISLAND_TAG` | Type, server-render, hydrate, and reconcile named islands. |
 | `BrowserBehavior`, `BrowserBehaviorContext`, `BrowserNavigation` | Document-wide progressive enhancement and the public fragment-navigation service. |
@@ -194,6 +200,32 @@ include `ReportDocument`, `ReportElement`, `ReportNode`, `PdfRenderOptions`, `Tr
 | `permissionInventory` | Build a deterministic, serializable module/function permission inventory, including modules with no functions. |
 | `agentTools`, `agentDescriptor`, `compositionSchema` | Experimental descriptors of the composed application for tooling and agents. |
 | `generateDts` | Generate manifest-derived TypeScript declarations. |
+
+### Service RPC
+
+| API | Purpose |
+| --- | --- |
+| `serviceRpcContracts`, `serviceRpcContractSource` | Derive one deployment's published contracts, and the types a caller compiles against. |
+| `createServiceRpcClient` | Call another deployment's operations from the server. |
+
+The types start with `ServiceRpc`, such as `ServiceRpcSpec` and `ServiceRpcClient`.
+`@faifoapp/ketjs/service-rpc-connect` exports `createServiceRpcConnect` and its option types. See
+[Service RPC](/docs/service-rpc/).
+
+### Experimental names
+
+These exports carry `@experimental` in their declarations and may change in minor releases:
+
+- Service RPC, including the `./service-rpc-connect` entrypoint;
+- `defineFormAction` and the form session helpers;
+- `agentTools`, `agentDescriptor` and `compositionSchema`;
+- runtime plumbing: `claimDue`, `claimRateSlot`, `pruneRateSlots`, `createIdempotency`, `effectStorage`,
+  `effectTransport`, `physicalSchemaIssues` and `mysqlDialect`;
+- renderer internals this package re-exports: `HOLE_MARKER`, `HOLE_OPEN`, `EVENT_PREFIX`, `countingHost`,
+  `isEach` and `isResult`.
+
+An application should not need the last two groups. They exist for adapters, custom hosts and the framework's own
+packages.
 
 ## `@faifoapp/ketjs/theme`
 
@@ -318,6 +350,20 @@ TypeScript projects using automatic JSX can configure:
 }
 ```
 
+## `@faifoapp/ketjs-view-tools` and `@faifoapp/create-view`
+
+The commands call these functions, and a build script may call them directly:
+
+| API | Purpose |
+| --- | --- |
+| `loadConfig(root)` | Read and resolve `ket-view.config.ts`. |
+| `checkProject(root)` | Render every page and bundle assets without writing a site. |
+| `buildProject(root)` | Build the static site into `outDir`. |
+| `createIslandCompiler(root, config)` | From `./island-build`: compile each island separately and rebuild only the ones a changed file affects. |
+| `scaffoldView(name, dir)` | From `@faifoapp/create-view`: write the starter. Refuses to overwrite files. |
+
+See [Static sites](/docs/view-static-sites/) for `defineConfig`, pages and islands.
+
 ## `@faifoapp/ketjs-postgres`
 
 ```ts
@@ -333,7 +379,7 @@ implements ketjs's public `Adapter` contract; core does not import a PostgreSQL 
 - Use ESM and Node.js 24.24.0 or later on 24.x, or 26.15.0 or later.
 - Depend on package entrypoints, not file layout.
 - Generate types from the exact composed app with `ket types`.
-- Pin versions while ketjs remains pre-release. `ket new` writes the exact release, and overrides the
+- Install the same exact version of every ketjs package. `ket new` writes the exact release, and overrides the
   view runtime used by Spec so one renderer is installed.
 - Review manifest and migration diffs when upgrading.
 - Treat identifiers persisted in databases, queues, storage, and cookies as compatibility contracts even
@@ -349,5 +395,6 @@ runtimes.
 Public exports are stable unless their declarations carry `@experimental`. Experimental APIs may change
 or be removed in a minor release, including after 1.0. Patch releases preserve compatibility. Review
 [Upgrading](/docs/upgrading/) before updating a dependency that uses experimental features. The
-experimental surface includes Mirror, island stores, form actions and edit sessions, and the agent
-capability descriptors. Core island rendering and form validation are stable.
+experimental surface includes Mirror, island stores, form actions and edit sessions, the agent
+capability descriptors, Service RPC, and the plumbing under [Experimental names](#experimental-names). Core
+island rendering and form validation are stable.

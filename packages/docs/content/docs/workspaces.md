@@ -51,6 +51,16 @@ Deployment and module names use lowercase letters, digits, and underscores and b
 | `companies` | Scopes rows by company. Off by default: one global scope, and a `company` model is refused. See [company scope](/docs/models/#company-scope-is-opt-in). |
 | `serve` | HTTP, sessions, tenants, storage, transport, and datastore configuration. |
 | `worker` | Durable queues consumed by a separate worker process role. |
+| `migration` | `{ mode: 'artifact', dialect, directory }` applies committed SQL instead of planning at deploy. See [Migrations](/docs/migrations/). |
+| `permissions` | `requireCoverage`, `roleTemplates`, and permission declarations by module. See [Permission bundles](/docs/modules/#permission-bundles). |
+| `navigation` | What the composed menus mean for this product; see below. |
+| `serviceRpc` | Experimental: the operations, callers and grants of [Service RPC](/docs/service-rpc/). |
+
+In `navigation`, `ServeContext.menu()` applies `groups` (move menu entries under this product's headings), `demote`
+(menu ids kept out of the main list) and `audit` (functions whose holders see the whole permitted tree). `home` (an
+ordered list of `{ needs, path }`, where the first function the viewer may call decides the landing path) and `rootList`
+(`auto`, `always` or `never`) are read by the application shell from `ServeContext.navigation`. None of them changes
+what a viewer may call.
 
 There is no second bootstrap list. If a module appears in `modules`, it is composed, migrated, and
 available at runtime. Removing it requires changing the deployment source and releasing a new artifact.

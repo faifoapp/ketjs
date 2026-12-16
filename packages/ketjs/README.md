@@ -4,8 +4,9 @@ KetJS is a module-composable, SSR-first full-stack framework for Node.js. It pro
 migrations, typed functions, jobs, themes, fragment navigation, and persistent islands without a
 required application-server dependency.
 
-> **KetJS 1.0 release candidate.** Pin the exact candidate version and review the
-> [1.0 upgrade guide](../docs/content/docs/upgrading.md#current-release-changes) before upgrading a deployment.
+> **This is a release candidate for 1.1.0**, published under the `next` tag.
+> Stable 1.x releases follow Semantic Versioning. Install the same exact version of every framework package,
+> and review the [upgrade guide](https://ketjs.dev/docs/upgrading/) before upgrading a deployment.
 
 Fragment navigation preserves a requested URL anchor when Fetch returns the same destination
 without its fragment. History, anchor focus and `ket:navigation-complete` use that complete URL.
@@ -30,7 +31,7 @@ Deployments without this setting keep legacy migration. See [Migrations and adap
 
 ```bash
 # Run from: /path/to/projects
-npx -y @faifoapp/ketjs@latest new notes
+npx -y @faifoapp/ketjs@next new notes
 cd notes
 npm install
 npm run dev
@@ -50,7 +51,7 @@ Use this mode on a trusted development network.
 Application names use lowercase letters, digits, and underscores and must start with a letter. Use
 `--dir ./my-app` when the filesystem directory should have a different name.
 
-Keep `@latest` when scaffolding inside another project so npm does not reuse an older locally
+Keep `@next` when scaffolding inside another project so npm does not reuse an older locally
 installed KetJS CLI. Use an exact tag such as `@0.1.3` for reproducible generation.
 
 ## Create an authenticated application
@@ -59,7 +60,7 @@ The current coordinated release includes the auth starter. Keep the CLI and runt
 
 ```bash
 # Run from: /path/to/projects
-npx @faifoapp/ketjs@latest new notes --auth=session
+npx @faifoapp/ketjs@next new notes --auth=session
 cd notes
 npm install
 npm run user:add
@@ -115,7 +116,7 @@ When updating a deployment with an existing datastore, follow the
 
 ```bash
 # Run from: notes
-npm install @faifoapp/ketjs
+npm install @faifoapp/ketjs@next
 ```
 
 ```ts
@@ -185,7 +186,7 @@ The experimental APIs and wire format are not stable.
 `ket openapi --deployment NAME --out openapi/NAME.json` generates an OpenAPI 3.1 document from the compiled
 workspace without starting a server or database. Use `--profile` when the contract profile differs from the
 deployment name and `--options FILE` for JSON metadata and security definitions. See the
-[HTTP contracts and OpenAPI guide](https://ketjs.dev/ketjs/openapi/#generating-openapi) for protected operations.
+[HTTP contracts and OpenAPI guide](https://ketjs.dev/docs/openapi/#generating-openapi) for protected operations.
 
 Documentation and source: [github.com/faifoapp/ketjs](https://github.com/faifoapp/ketjs)
 

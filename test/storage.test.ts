@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { effectStorage, localStorage, namespacedStorage } from '@faifoapp/ketjs'
+import { effectStorage, localStorage, namespacedStorage, s3Storage } from '@faifoapp/ketjs'
 
 const chunks = async function* (...values: Array<string | Uint8Array>): AsyncGenerator<Uint8Array> {
   for (const value of values) yield typeof value === 'string' ? Buffer.from(value) : value
@@ -94,4 +96,43 @@ test('job storage: every operation needs its own declared effect', async () => {
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test('s3 storage: a request that makes no progress is abandoned, a slow source is not', async (t) => {
+  // Answers objects under "ok" and never answers anything else.
+  const server = createServer((req, res) => {
+    req.resume()
+    req.on('end', () => {
+      if (req.url?.includes('/ok')) res.end()
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => {
+    server.closeAllConnections()
+    server.close()
+  })
+  const storage = s3Storage({
+    endpoint: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    bucket: 'bucket',
+    region: 'us-east-1',
+    accessKeyId: 'local',
+    secretAccessKey: 'local-test-only',
+    pathStyle: true,
+    timeoutMs: 150,
+  })
+  const stalled = /S3 \w+ made no progress for 150 ms/
+  await assert.rejects(storage.head('stuck'), stalled)
+  await assert.rejects(storage.get('stuck'), stalled)
+  await assert.rejects(storage.remove('stuck'), stalled)
+  await assert.rejects(storage.list('stuck'), stalled)
+  await assert.rejects(storage.put('stuck', chunks('body'), { type: 'text/plain', size: 4 }), stalled)
+
+  // The caller's own upload may trickle in: time spent waiting for it is not S3's.
+  const trickle = async function* () {
+    for (const part of ['ab', 'cd']) {
+      await new Promise((resolve) => setTimeout(resolve, 250))
+      yield Buffer.from(part)
+    }
+  }
+  assert.equal((await storage.put('ok', trickle(), { type: 'text/plain', size: 4 })).size, 4)
 })

@@ -128,13 +128,18 @@ totals; callers that pass only `font` retain Regular as a backwards-compatible f
 supplied TrueType files and writes Unicode maps, so Vietnamese output does not depend on fonts installed on the
 host. `tone="accent"` and `tone="muted"` use fixed document colour roles, while table headings receive the
 accent-soft surface automatically. Current text shaping covers Latin scripts; complex-script shaping, RTL, and
-emoji are outside the contract.
+emoji are outside the contract. Text is composed (Unicode NFC) before it is drawn, so Vietnamese typed
+as a letter and separate accents prints like the composed form.
+
+JPEG images may be grayscale, RGB or CMYK; the PDF declares the colour space the file holds. PNG images
+must be non-interlaced 8-bit RGB or RGBA.
 
 Table cells and body rows wrap against their equal-width column using the embedded
 font's measured glyph widths. Long identifiers split at grapheme boundaries instead
 of overflowing. Ordinary rows stay together when they fit on a fresh page; a row
-taller than a page continues without repeating its quantities or amounts. Wrapped
-column headings repeat at page breaks and count toward the available page height.
+taller than a page continues without repeating its quantities or amounts. The wrapped
+column headings of a table repeat on each page its rows continue on, not above later tables or text,
+and count toward the available page height. A heading that does not fit starts on the next page.
 A repeatable heading that leaves no content space is rejected. This is PDF layout;
 HTML previews retain semantic table markup and use the host's stylesheet.
 

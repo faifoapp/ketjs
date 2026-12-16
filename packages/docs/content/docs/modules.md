@@ -43,17 +43,51 @@ Local keys are qualified during composition. `Warehouse` becomes `inventory.Ware
 
 | Concern | Module fields |
 | --- | --- |
-| Identity | `name`, `version`, `depends`, `optional`, `compatible`, `title`, `summary`, `category` |
+| Identity | `name`, `kind`, `version`, `depends`, `optional`, `compatible`, `title`, `summary`, `category` |
 | Data | `models`, `extend`, `relations`, `views` |
-| Operations | `functions`, `permissions`, `jobs`, `routes` |
+| Operations | `functions`, `permissions`, `jobs`, `routes`, `reserves` |
 | Navigation and language | `menus`, `messages` |
-| Presentation contracts | `joints`, `fills`, `omits`, `sections`, `islands` |
+| Presentation contracts | `joints`, `fills`, `omits`, `sections`, `islands`, `behaviors` |
+| Content registry | `contentTypes`, `taxonomies` |
 | Theme resources | `templates`, `tokens`, `requires`, `provides` |
 | Printable documents | `reports` |
 | Static resources | `assets`, `styles` |
 
 Unknown keys fail with `E_MODULE_UNKNOWN_KEY`. Module names must be snake_case and stable. ketjs has
 no module install state, module group catalogue, or runtime enable/disable lifecycle.
+
+Five of these fields have no guide of their own or are easy to miss:
+
+- `kind` is `'module'` unless `defineTheme()` sets it to `'theme'`; do not write it yourself.
+- `reserves` lists absolute path prefixes that only this module, and modules using its published route factory,
+  may serve. See [Reserved API prefixes](/docs/http/#reserved-api-prefixes).
+- `behaviors` registers document-wide browser modules from `assets`. See
+  [Browser-wide behaviors](/docs/rendering/#browser-wide-behaviors).
+- `contentTypes` and `taxonomies` register the content a CMS module may store and how it is classified. ketjs checks
+  the declarations and puts them in the manifest; storing and rendering entries is the CMS module's job.
+
+```ts
+// File: src/modules/blog/index.ts
+export const blog = defineModule({
+  name: 'blog',
+  contentTypes: {
+    Post: {
+      label: 'post.label',
+      pluralLabel: 'post.plural',
+      fields: { author: 'text', readingMinutes: 'int?' },
+      taxonomies: ['Topic'],
+      detailPath: '/blog/{slug}',
+    },
+  },
+  taxonomies: {
+    Topic: { label: 'topic.label', pluralLabel: 'topic.plural', contentTypes: ['Post'] },
+  },
+})
+```
+
+Labels are message keys of the declaring module. `fields` uses the model field types, `detailPath` must contain
+`{slug}`, and a content type backed by a business module names its `source: { list, get }` functions. A reference
+without a module prefix means this module; naming another module's type or taxonomy requires depending on it.
 
 String entries in `styles` resolve inside the module's `assets` directory. A module consuming a
 stylesheet owned by another installed package passes the resolved file URL instead; ketjs serves
@@ -228,10 +262,19 @@ ket diff --against .ket/manifest.business.json --workspace dist/ket.workspace.js
 ket types --deployment business --workspace dist/ket.workspace.js
 ```
 
-`ket diff` reports, besides contract breaks, every change that widens access without a grant changing:
-a function that becomes anonymous (`ANONYMOUS_GAINED`), moves from internal to HTTP
-(`FUNCTION_HTTP_EXPOSED`), is offered to agents (`AGENT_GAINED`) or gains a write or enqueue effect
-(`EFFECTS_WIDENED`); a new anonymous function (`FUNCTION_ADDED_ANONYMOUS`); a changed permission risk;
+`ket diff` reports contract breaks as `breaking`:
+
+- a removed function, or an input or output field that is removed (`INPUT_REMOVED`, `OUTPUT_REMOVED`) or
+  changes type (`INPUT_TYPE_CHANGED`, `OUTPUT_TYPE_CHANGED`);
+- an input that is new and required, or was optional and no longer is (`INPUT_ADDED_REQUIRED`,
+  `INPUT_NOW_REQUIRED`), and a changed `returns` (`RETURNS_CHANGED`);
+- the same input changes on a background job (`JOB_INPUT_*`), whose queued records carry the old input;
+- a removed route (`ROUTE_REMOVED`). Renaming a path parameter is not reported, because the URLs stay the same.
+
+It also reports changes that widen access without a grant changing: a function or route that becomes anonymous
+(`ANONYMOUS_GAINED`, `ROUTE_ANONYMOUS_GAINED`) or is new and anonymous (`FUNCTION_ADDED_ANONYMOUS`,
+`ROUTE_ADDED_ANONYMOUS`); a function that moves from internal to HTTP (`FUNCTION_HTTP_EXPOSED`), is offered to
+agents (`AGENT_GAINED`) or gains a write or enqueue effect (`EFFECTS_WIDENED`); a changed permission risk;
 and a bundle or role template that now grants more functions (`BUNDLE_WIDENED`,
 `ROLE_TEMPLATE_WIDENED`). Each is `risky`, for a reviewer to confirm before deploy.
 

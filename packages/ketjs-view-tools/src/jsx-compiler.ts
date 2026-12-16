@@ -79,9 +79,8 @@ const VOID = new Set([
   'track',
   'wbr',
 ])
-// Static template text is written as-is by the server but used verbatim by the
-// client renderer, so anything an HTML parser would decode on one side only stays a
-// value. U+FFFC is the template parser's own hole marker.
+// Text with a character that markup gives a meaning stays a value, as the runtime writes it.
+// U+FFFC is the template parser's own hole marker.
 const UNSAFE_TEXT = /[&<>"'￼]/
 const UNSAFE_ATTRIBUTE = /["￼]/
 
@@ -235,7 +234,8 @@ export async function transformKetJsx(source: string, options: KetJsxOptions = {
           text(` ${name}=`)
           hole('true')
         } else if (value.type === 'Literal' && !UNSAFE_ATTRIBUTE.test(String(value.value))) {
-          text(` ${name}="${String(value.value)}"`)
+          // JSX decoded this already and the template parser decodes it again.
+          text(` ${name}="${String(value.value).replaceAll('&', '&amp;')}"`)
         } else if (value.type === 'Literal') {
           text(` ${name}=`)
           hole(JSON.stringify(value.value))

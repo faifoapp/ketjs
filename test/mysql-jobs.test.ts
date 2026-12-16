@@ -225,6 +225,18 @@ test('MySQL durable jobs: transactional enqueue, SKIP LOCKED claims, leases and 
     assert.deepEqual(alphaAgain, { id: alpha.id, existing: true })
     await assert.rejects(answer('u', { uniqueKey: 'k'.repeat(256) }), /at most 255 characters/)
 
+    // A finished job cannot be made live again while a newer one holds its key.
+    const gaveUp = await answer('held', { uniqueKey: 'held', queue: 'held' })
+    await queue.claimBatch('held', { workerId: 'w', leaseMs: -1_000 })
+    assert.deepEqual(await queue.rescue(), { retried: 1, discarded: 0 })
+    const newer = await answer('held', { uniqueKey: 'held', queue: 'held' })
+    assert.equal(newer.id, gaveUp.id)
+    await queue.claimBatch('held', { workerId: 'w' })
+    await queue.discard(gaveUp.id, new Error('gave up'), 'w')
+    const holder = await answer('held', { uniqueKey: 'held', queue: 'held' })
+    await assert.rejects(queue.retryNow(gaveUp.id), { code: 'E_JOB_UNIQUE_KEY_HELD' })
+    await adapter.run('DELETE FROM ket_job WHERE id IN (?, ?)', [gaveUp.id, holder.id])
+
     // runAt is stored as DATETIME(3) UTC and is not claimable before it is due.
     const delayed = (await callFn('runs.request', { id: 'later', fail: false, delayMs: 60_000 }, options))
       .value as { first: { id: string } }

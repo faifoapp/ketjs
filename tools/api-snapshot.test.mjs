@@ -38,7 +38,7 @@ function fixture(context) {
   write('api/package.json', JSON.stringify(manifest))
   write(
     'api/dist/index.d.ts',
-    `export { read as fetch } from './library.js';\nexport type { Result } from './library.js';`,
+    `export { read as fetch } from './library.js';\nexport type { /** @experimental */ Result } from './library.js';`,
   )
   write('api/dist/types.d.ts', `export type * from './library.js';`)
   write('api/dist/library.d.ts', declarations)
@@ -55,12 +55,14 @@ test('checks committed declarations across entrypoints, re-exports and type-only
 
   const main = readFileSync(join(root, 'api-snapshots/api/root.api.txt'), 'utf8')
   assert.match(main, /## fetch \(value, experimental\)/)
+  assert.match(main, /## Result \(type, experimental\)/, 'a tag on the re-export marks this entrypoint only')
   assert.match(main, /function read\(input: string\): number;/)
   assert.match(main, /function read\(input: number\): string;/)
   assert.match(main, /value: 'keep \/\* this \*\/ text';/)
   assert.doesNotMatch(main, /Member description/)
   const types = readFileSync(join(root, 'api-snapshots/api/subpaths/types.api.txt'), 'utf8')
   assert.match(types, /## read \(type, experimental\)/)
+  assert.match(types, /## Result \(type\)/)
 
   write('api/dist/library.d.ts', declarations.replace('Member description', 'Updated description'))
   assert.deepEqual(snapshotApi(root).differences, [])

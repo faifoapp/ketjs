@@ -94,7 +94,7 @@ assert.equal(response.status, 200)
 
 await assert.rejects(
   () => e2e.client.call('unknown.function'),
-  (error) => error instanceof TestHttpError && error.status === 400,
+  (error) => error instanceof TestHttpError && error.status === 404,
 )
 ```
 
@@ -223,8 +223,8 @@ Pass additional Node test arguments after `--`.
 
 ## Repository CI
 
-Pull requests into `develop` and `master` run the whole framework suite: one job builds the
-workspace and runs every authored file under `test/`, with a PostgreSQL service for the live
+Promotion pull requests (`integration` into `develop`, and `fix/release-*` into `master`) run the whole
+framework suite: one job builds the workspace and runs every authored file under `test/`, with a PostgreSQL service for the live
 contract tests. Run the same suite locally before a release:
 
 ```bash

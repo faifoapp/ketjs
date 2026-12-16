@@ -93,20 +93,33 @@ export function findCallable(value: unknown, path = '', seen = new WeakSet<objec
   }
 }
 
+const sealed = new WeakSet<object>()
+
 // Any value handed to a theme passes through here. Anything that is not plain data
 // is refused rather than silently stringified.
 export function sealScope(scope: Record<string, unknown>): Record<string, unknown> {
   const out = Object.create(null) as Record<string, unknown>
-  for (const [k, v] of Object.entries(scope)) {
-    const callable = findCallable(v, k)
-    if (callable !== null) {
-      throw new KetError({
-        code: 'E_SCOPE_CALLABLE',
-        message: `scope key "${callable}" is a function`,
-        hint: 'themes receive data only; move behaviour into a server function',
-      })
+  // A loop in a template puts its variables on top of the scope around it, so the whole chain is
+  // the current scope, nearest first. What was sealed before has been checked before.
+  for (
+    let level: object | null = scope;
+    level && level !== Object.prototype;
+    level = Object.getPrototypeOf(level) as object | null
+  ) {
+    const checked = sealed.has(level)
+    for (const [k, v] of Object.entries(level)) {
+      if (k in out) continue
+      const callable = checked ? null : findCallable(v, k)
+      if (callable !== null) {
+        throw new KetError({
+          code: 'E_SCOPE_CALLABLE',
+          message: `scope key "${callable}" is a function`,
+          hint: 'themes receive data only; move behaviour into a server function',
+        })
+      }
+      out[k] = v
     }
-    out[k] = v
   }
+  sealed.add(out)
   return Object.freeze(out)
 }

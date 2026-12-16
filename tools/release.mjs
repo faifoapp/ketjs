@@ -390,13 +390,51 @@ const publish = (tarballs, version) => {
   }
 }
 
+/**
+ * npm accepts a publish minutes before it serves the package. Wait until an anonymous client can
+ * fetch every tarball, so later steps and the ketjs.dev build do not meet a 404.
+ * @param {string} version
+ * @param {{ request?: (url: string, options: RequestInit) => Promise<{ ok: boolean }>, pause?: (milliseconds: number) => Promise<unknown>, attempts?: number, interval?: number }} [options]
+ */
+export async function waitForPublicPackages(
+  version,
+  { request = fetch, pause = delay, attempts = 90, interval = 10_000 } = {},
+) {
+  let waiting = workspaces.map(({ name }) => name)
+  for (let attempt = 1; ; attempt++) {
+    const missing = []
+    for (const name of waiting) {
+      const tarball = `https://registry.npmjs.org/${name}/-/${name.split('/').at(-1)}-${version}.tgz`
+      let available = false
+      // Ask for the metadata first: the tarball URL is only requested once npm lists the version.
+      for (const url of [`https://registry.npmjs.org/${name}/${version}`, tarball]) {
+        try {
+          const response = await request(url, { method: 'HEAD', signal: AbortSignal.timeout(30_000) })
+          available = response.ok
+        } catch {
+          available = false
+        }
+        if (!available) break
+      }
+      if (available) console.log(`public on npm: ${name}@${version}`)
+      else missing.push(name)
+    }
+    if (missing.length === 0) return
+    if (attempt >= attempts) fail(`npm does not serve ${version} of ${missing.join(', ')} publicly`)
+    waiting = missing
+    await pause(interval)
+  }
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const command = process.argv[2] ?? 'check'
   if (command === 'verify-release') {
     verifyGitHubRelease(readVersion(), process.env.RELEASE_TAG, JSON.parse(readFileSync(0, 'utf8')))
+  } else if (command === 'wait-public') {
+    await waitForPublicPackages(readVersion())
   } else {
     if (!['check', 'pack', 'publish'].includes(command))
-      fail('usage: node tools/release.mjs check|pack|publish|verify-release')
+      fail('usage: node tools/release.mjs check|pack|publish|wait-public|verify-release')
     if (command === 'publish') {
       if (process.env.GITHUB_ACTIONS !== 'true') fail('publish is restricted to GitHub Actions')
       verifyReleaseTag(readVersion(), process.env.RELEASE_TAG)

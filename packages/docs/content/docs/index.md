@@ -8,7 +8,7 @@ order: 0
 ## Find your entry point
 
 :::note[About ketjs {{VERSION}}]
-The project is in active review. Use it for evaluation and feedback, expect API and data-format changes before 1.0, and avoid production workloads for now.
+ketjs `{{VERSION}}` is a release candidate for 1.1.0: rehearse upgrades in staging and pin the exact version. Stable 1.x releases follow Semantic Versioning. The [support policy](/docs/support-policy/) lists the supported runtimes, platforms and databases, and the [compatibility policy](/docs/api/#compatibility-policy) covers APIs marked experimental.
 :::
 
 For step-by-step projects, follow [Learn ketjs](/learn/). These Docs explain the contracts behind those projects and provide a reference when you are building your own application. To run a first application, read:

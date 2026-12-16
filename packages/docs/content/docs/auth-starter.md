@@ -120,10 +120,11 @@ Unicode normalization. KetSuite's existing hashes and credential implementation 
 Passing `null` as the encoded hash performs the current hashing work and returns false, so an unknown
 account does not take a fast verification path.
 
-Configure a stable `KET_SECRET` shared by replicas before deployment. The development ephemeral key
-is reported by the framework and may require signing in again after a restart. Keep cookies and
-credential input out of Git; `.ket/` is ignored in generated projects. Piped provisioning preserves
-multibyte characters across input chunks and limits the original byte stream to 4096 bytes.
+Configure a stable `KET_SECRET` of at least 32 random bytes, shared by replicas, before deployment;
+`openssl rand -base64 32` prints one. The development ephemeral key is reported by the framework and may
+require signing in again after a restart. Keep cookies and credential input out of Git; `.ket/` is
+ignored in generated projects. Piped provisioning preserves multibyte characters across input chunks and
+limits the original byte stream to 4096 bytes.
 This starter does not provide MFA, password recovery or external identity providers.
 
 ### TLS and reverse proxies
@@ -133,8 +134,9 @@ It compares HTTP(S) origin host/port rather than assuming the listener itself us
 the public Host header at your TLS edge and enforce accepted hosts there. An opaque `Origin: null`,
 different host or different port is refused. Login/logout also allow non-browser clients without
 Origin or fetch metadata; cookie-authenticated API writes retain the stricter origin requirement.
-Set `serve.sessions.secure: true` for HTTPS deployments, including when the listener binds to
-localhost behind the TLS edge; local HTTP development needs non-secure cookies.
+The session cookie is already `Secure` unless `KET_DEV=1`, including when the listener binds to
+localhost behind the TLS edge, so an HTTPS deployment sets nothing. Set `serve.sessions.secure: false`
+only for a deployment that is deliberately served over plain HTTP.
 
 When an ingress or load balancer fronts the listener, all requests have that proxy's socket IP.
 Configure the actual trusted proxy IPs so one client's five attempts do not consume everyone's
