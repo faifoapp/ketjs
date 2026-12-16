@@ -50,7 +50,7 @@ A full review of the framework before the stable release found the problems belo
 - A module route that omits `anonymous` answers `401` when the deployment configures no authentication. It was public before. See [Anonymous routes](/docs/http/#anonymous-routes).
 - `ket` commands refuse options they do not know before doing anything, and every command accepts `--help`.
 - `ket diff` also reports changed or newly required job and function inputs, changed outputs, removed routes, and routes that became anonymous. `ket types` types each output by its declared `returns`.
-- A server that fails to boot closes what it opened. `ket dev` works from a path that contains a space, and `ket permissions --role` reads the deployment's own database.
+- A server or worker that fails to boot closes what it opened. `ket dev` works from a path that contains a space, and `ket permissions --role` reads the deployment's own database.
 
 **Views and forms**
 

@@ -238,6 +238,51 @@ test('one broken tenant does not stop the others from being served', async (t) =
   for (const error of errors) assert.deepEqual([error.event, error.tenant], ['worker_tick_error', 'b'])
 })
 
+test('a worker that fails to boot closes what it opened and reports the reason', async () => {
+  const closed: string[] = []
+  const boot = (openStore: () => Promise<Adapter>, env: Record<string, string> = {}) =>
+    bootWorker(
+      defineDeployment({
+        name: 'failing_boot',
+        headless: true,
+        modules: [defineModule({ name: 'work' })],
+        serve: {
+          openStore,
+          openLog: () => ({ name: 'test', write: () => {}, close: async () => void closed.push('log') }),
+          openTransport: () => ({
+            name: 'test',
+            send: () => Promise.reject(new Error('nothing is sent')),
+            close: async () => {
+              closed.push('transport')
+              throw new Error('a failed close must not hide the reason')
+            },
+          }),
+        },
+        worker: { queues: { default: 1 } },
+      }),
+      { env },
+    )
+  const store = async (): Promise<Adapter> => {
+    const adapter = sqliteAdapter(':memory:')
+    await adapter.open()
+    const close = adapter.close.bind(adapter)
+    adapter.close = async () => {
+      closed.push('store')
+      await close()
+    }
+    return adapter
+  }
+  await assert.rejects(boot(store, { KET_WORKER_QUEUES: 'default' }), /invalid KET_WORKER_QUEUES/u)
+  assert.deepEqual(closed.splice(0), ['store', 'transport', 'log'])
+  await assert.rejects(
+    boot(async () => {
+      throw new Error('store is down')
+    }),
+    /store is down/u,
+  )
+  assert.deepEqual(closed, ['transport', 'log'])
+})
+
 test('a single datastore still reports its own failure to the caller', async (t) => {
   const adapter = sqliteAdapter(join(scratch(t), 'jobs.db'))
   let broken = false

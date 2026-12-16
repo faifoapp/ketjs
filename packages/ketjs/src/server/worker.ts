@@ -150,6 +150,28 @@ export async function bootWorkerFromSpec(
   options: BootWorkerOptions,
   composed?: Manifest,
 ): Promise<BootedWorker> {
+  // Like a server boot, one that fails gives back what it opened, in reverse.
+  const opened: Array<() => unknown> = []
+  try {
+    return await openWorker(spec, options, composed, opened)
+  } catch (error) {
+    for (const release of opened.reverse()) {
+      try {
+        await release()
+      } catch {
+        /* the reason the boot failed is the one worth reporting */
+      }
+    }
+    throw error
+  }
+}
+
+async function openWorker(
+  spec: DeploymentSpec,
+  options: BootWorkerOptions,
+  composed: Manifest | undefined,
+  opened: Array<() => unknown>,
+): Promise<BootedWorker> {
   if (!spec.worker || !Object.keys(spec.worker.queues).length)
     throw new Error(`deployment "${spec.name}" declares no worker queues`)
 
@@ -164,11 +186,17 @@ export async function bootWorkerFromSpec(
     { env, role: 'worker', ...(options.openLog ? { openLog: options.openLog } : {}) },
     composed,
   )
+  opened.push(async () => {
+    await sink.flush?.()
+    await sink.close?.()
+  })
   const baseStorage = await (spec.serve?.openStorage ?? storageFromConfig)(config)
   const baseTransport = await (spec.serve?.openTransport ?? unavailableTransport)(config)
+  opened.push(() => baseTransport.close?.())
   const storageFor = (tenant: string) => namespacedStorage(baseStorage, tenant || spec.name)
 
   const source = await tenantSource(spec, manifest, config)
+  opened.push(() => source.close())
   const queues = parseQueues(spec.worker.queues, env)
   const workerId = options.workerId ?? `${spec.name}-${process.pid}-${randomUUID().slice(0, 8)}`
   const now = options.now ?? (() => new Date())
