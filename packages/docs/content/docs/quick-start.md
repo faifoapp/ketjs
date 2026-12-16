@@ -70,7 +70,7 @@ generated OpenAPI documents and editor swap files bypass the dev loop.
 For a project with browser islands, see [Development islands](#development-islands).
 
 Generate the OpenAPI contract with `npm run openapi`, or build its reference UI with `npm run api:docs`.
-See [Spec](/spec/) for the output directory, hosting and request console.
+See [Lantern](/docs/lantern/) for the output directory, hosting and request console.
 
 ## Development islands
 

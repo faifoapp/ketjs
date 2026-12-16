@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 
 export const ROOT = fileURLToPath(new URL('..', import.meta.url))
+// The coordinated packages in publish order: each one comes after the packages it depends on.
 export const producers = [
   'ketjs-view',
   'ketjs-view-tools',
@@ -11,9 +12,19 @@ export const producers = [
   'ketjs',
   'ketjs-postgres',
   'ketjs-mysql',
-].map((name) => ({ name: `@faifoapp/${name}`, directory: `packages/${name}` }))
+  'lantern',
+].map((name) => ({
+  name: `@faifoapp/${name}`,
+  directory: `packages/${name}`,
+  // Lantern shares the version but not the root workspace: it has its own lockfile and build.
+  standalone: name === 'lantern',
+}))
 export const consumers = ['packages/docs', 'packages/docs/tutorials/api', 'packages/docs/tutorials/view']
 export const packageNames = new Set(producers.map(({ name }) => name))
+// Faifo Design pins one exact renderer, and Lantern must resolve that same copy. Its renderer
+// therefore follows Faifo Design, not VERSION; every other internal dependency follows VERSION.
+/** @type {Readonly<Record<string, readonly string[]>>} */
+export const externallyPinned = Object.freeze({ '@faifoapp/lantern': ['@faifoapp/ketjs-view'] })
 const scaffolds = ['packages/ketjs/src/scaffold/index.ts', 'packages/create-view/src/index.ts']
 
 /** @param {string} path */
@@ -38,6 +49,7 @@ export function readVersion(root = ROOT) {
 /** @template {import('./version-types.d.ts').VersionMirror} T @param {T} manifest @param {string} version @returns {T} */
 const pin = (manifest, version) => {
   manifest.version = version
+  const held = externallyPinned[manifest.name ?? ''] ?? []
   for (const section of /** @type {Array<'dependencies' | 'devDependencies' | 'optionalDependencies' | 'peerDependencies'>} */ ([
     'dependencies',
     'devDependencies',
@@ -46,7 +58,7 @@ const pin = (manifest, version) => {
   ])) {
     const dependencies = manifest[section]
     for (const name of Object.keys(dependencies ?? {})) {
-      if (dependencies && packageNames.has(name)) dependencies[name] = version
+      if (dependencies && packageNames.has(name) && !held.includes(name)) dependencies[name] = version
     }
   }
   return manifest
@@ -97,11 +109,23 @@ export function materializeVersion({ root = ROOT, check = false, producersOnly =
     (lock) => {
       lock.version = version
       pin(lock.packages[''], version)
-      for (const { directory } of producers) pin(lock.packages[directory], version)
+      for (const { directory, standalone } of producers)
+        if (!standalone) pin(lock.packages[directory], version)
       return lock
     },
     true,
   )
+  for (const { directory } of producers.filter(({ standalone }) => standalone)) {
+    update(
+      join(directory, 'package-lock.json'),
+      (lock) => {
+        lock.version = version
+        pin(lock.packages[''], version)
+        return lock
+      },
+      true,
+    )
+  }
   for (const path of scaffolds) {
     update(path, (source) => {
       if (!/^const VERSION = '[^']+'$/m.test(source)) throw new Error(`${path}: missing scaffold version`)

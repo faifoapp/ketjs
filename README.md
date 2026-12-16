@@ -103,7 +103,7 @@ HTML previews and deterministic PDF rendering for those report contracts.
 | Transactional form actions | Shared nested contracts, scoped drafts, revision-aware commands and atomic retry receipts |
 | HTTP function bindings and OpenAPI | REST-style operations derived from server functions, checked both ways, with a generated OpenAPI 3.1 document |
 | Service RPC (Experiment) | Opt-in unary calls between deployments over [HTTP/JSON, Connect, or native gRPC](packages/docs/content/docs/service-rpc.md) |
-| API reference | New applications can build a static [Spec](https://ketjs.dev/spec/) reference with `npm run api:docs` |
+| API reference | New applications can build a static reference with `npm run api:docs`; [Lantern](https://ketjs.dev/docs/lantern/) is the current renderer |
 | Sessions, permissions, and tenant isolation | Explicit identity and access boundaries for business operations |
 | Agent capability descriptors | Discoverable operations with declared permissions and effects |
 | Menus and localization | Module-owned navigation and messages that compose with the application |
@@ -125,13 +125,14 @@ has no runtime dependencies.
 | [`@faifoapp/ketjs-mysql`](packages/ketjs-mysql) | MySQL 8.4 support with externally applied SQL artifacts |
 | [`@faifoapp/ketjs-view-tools`](packages/ketjs-view-tools) | Static page building, asset bundling, and development tools |
 | [`@faifoapp/create-view`](packages/create-view) | Static-site scaffolding |
+| [`@faifoapp/lantern`](packages/lantern) | API reference and request console for OpenAPI 3 documents |
 
 These packages share one framework release. KetSuite, its design system, Flow, and Website clients
 live outside this repository and consume ketjs from npm.
 
 [Lantern](packages/lantern/README.md) turns an OpenAPI 3 document into an API reference and request
-console. Serve it as a static site or mount it with the optional KetJS module adapter. It builds
-and packs independently and is not part of the framework release.
+console. Serve it as a static site or mount it with the optional KetJS module adapter. It joins the
+shared version with the first release after 1.1.0-rc.4; npm has 1.0.0-rc.6 until then.
 
 ## Get started
 
@@ -209,8 +210,8 @@ Stable releases use npm's `latest` tag and release candidates use `next`.
 
 The [public API snapshots](api-snapshots/) record each published framework entry point's export
 names, TypeScript declarations, and the workspace declarations those signatures rely on. Both
-the root build and snapshot tooling use the framework workspaces from `package.json`, so standalone
-packages such as Lantern are excluded. Run `npm run build` followed by `npm run api:snapshot:check`
+the root build and snapshot tooling use the framework workspaces from `package.json`, so Lantern,
+which builds separately, is excluded. Run `npm run build` followed by `npm run api:snapshot:check`
 to verify the snapshots.
 For an intentional API change, run `npm run api:snapshot:update` after building and review the diff
 before committing it.

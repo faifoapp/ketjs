@@ -5,7 +5,8 @@ group: Project evolution
 order: 6
 ---
 
-KetJS coordinates the following packages under one version. MySQL joined the inventory in 1.1.0-rc.1:
+KetJS coordinates the following packages under one version. MySQL joined the inventory in 1.1.0-rc.1, and
+Lantern joins it with the first release after 1.1.0-rc.4:
 
 1. `@faifoapp/ketjs-view`
 2. `@faifoapp/ketjs-view-tools`
@@ -13,12 +14,18 @@ KetJS coordinates the following packages under one version. MySQL joined the inv
 4. `@faifoapp/ketjs`
 5. `@faifoapp/ketjs-postgres`
 6. `@faifoapp/ketjs-mysql`
+7. `@faifoapp/lantern`
 
 The KetSuite packages (`design-system`, `ketsuite`, `flow-ui`, `flow-client`, `website-client` and `ketspec`) are
 released from the KetSuite source, not from this repository.
 
 Internal dependencies use that exact version. Publish in this order so every dependency exists before
 the package that names it.
+
+Lantern is outside the root workspaces and keeps its own lockfile. The release check, the version audit and
+the consumer locks install and build it after the root build. Its `@faifoapp/ketjs-view` dependency is the one
+exception to the shared version: it stays at the exact version that Faifo Design pins, and the tarball carries
+both, so a page never mixes two renderers. Update that pin together with `faifo-design`.
 
 ## One-time npm setup
 
@@ -68,7 +75,7 @@ tarballs, including versions that do not exist on npm yet. Committed locks retai
 the actual candidate SHA-512 integrity; temporary file dependencies never enter the published downloads.
 Packing normalizes staged file permissions (0644, with executable CLI entries at 0755), so a developer's
 umask cannot change the integrity between local verification and Linux CI. Source permissions are untouched.
-KetSuite, Spec and the design system have independent versions and are not synchronized by this file.
+KetSuite, `@ketvietlab/ketspec` and the design system have independent versions and are not synchronized by this file.
 
 Current-version Markdown names `VERSION` between doubled braces in source. The site expands it before parsing metadata,
 examples and links, and while generating offline lessons. Historical releases and minimum API versions
@@ -137,6 +144,7 @@ Publication also checks these release artifacts.
 - verifies package metadata, repository links, license, exports, versions, and exact internal dependencies;
 - creates the same tarballs npm will receive and enforces package-size ceilings;
 - installs all tarballs into a clean consumer and imports every public entry point;
+- builds a static reference from the Lantern tarball and mounts it in a server that uses the framework tarballs;
 - invokes the installed `ket new` and `create-view` binaries;
 - installs the local tarballs into that generated project, resolves its development CLI entry, then runs its
   check and integration test, builds the static Spec reference, and compares CLI OpenAPI output with the

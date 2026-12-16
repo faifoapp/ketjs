@@ -30,6 +30,7 @@ from documented package entrypoints; deep imports into `dist/` or `src/` are imp
 | `@faifoapp/create-view` | Runnable static ketjs-view project generator. |
 | `@faifoapp/ketjs-postgres` | Optional PostgreSQL adapter. |
 | `@faifoapp/ketjs-mysql` | Optional MySQL 8.4 adapter with externally applied SQL artifacts. |
+| `@faifoapp/lantern` | [OpenAPI reference and request console](/docs/lantern/), with a command and a server adapter. |
 
 All packages require Node.js 24.24.0 or later on 24.x, or 26.15.0 or later for their supported server/tooling use. `@faifoapp/ketjs-view` has no runtime
 dependencies and its browser-facing entrypoint avoids Node APIs.
@@ -380,7 +381,7 @@ implements ketjs's public `Adapter` contract; core does not import a PostgreSQL 
 - Depend on package entrypoints, not file layout.
 - Generate types from the exact composed app with `ket types`.
 - Install the same exact version of every ketjs package. `ket new` writes the exact release, and overrides the
-  view runtime used by Spec so one renderer is installed.
+  view runtime used by `@ketvietlab/ketspec` so one renderer is installed.
 - Review manifest and migration diffs when upgrading.
 - Treat identifiers persisted in databases, queues, storage, and cookies as compatibility contracts even
   when TypeScript signatures still compile.

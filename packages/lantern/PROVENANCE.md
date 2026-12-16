@@ -15,5 +15,5 @@ The PR was open and unmerged at import. This is a file import, not a merge of it
 
 No Két Việt monorepo lockfile, deploy configuration, release workflow, credentials, private data,
 customer or staff OpenAPI documents, or unrelated Git history is part of the import. The source PR
-and its worktree are unchanged. Lantern is maintained independently of the five-package KetJS
-framework release and has not been published or deployed as part of this port.
+and its worktree are unchanged. The port itself published and deployed nothing. Lantern had its
+own version up to 1.0.0-rc.6 and has shared the KetJS framework version since.
