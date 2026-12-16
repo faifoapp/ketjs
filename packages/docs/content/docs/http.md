@@ -163,6 +163,8 @@ Route factories receive live runtime services:
 | Member | Use |
 | --- | --- |
 | `manifest` | Full manifest shipped by the deployment. |
+| `deploymentName`, `config` | The deployment's name and its resolved runtime configuration. `config` holds credentials; never send it to a client. |
+| `clientCompatibility` | The `serve.clientCompatibility` policy (minimum and recommended mobile versions, maintenance), or `null`. ketjs does not enforce it; a route publishes it to the client. |
 | `live(request)` | Manifest restricted to modules enabled for this request's tenant. |
 | `reportsOf(url, request, target)` | Installed reports for a model whose source the viewer may call. |
 | `appsOf(request)` | Installed/available module information for this tenant. |
@@ -170,15 +172,19 @@ Route factories receive live runtime services:
 | `requestIdentityOf(url, request)` | The identity the request runs as, or `null`: user, companies, branches and `origin` — `session` for a cookie session, `request` for an identity `resolveIdentity` asserted. Read the viewer from here, not from `sessionsOf(...).of(request)`, which sees only cookies. |
 | `signOutPath` | Where a viewer with a `request` identity signs out (`serve.signOutPath`), or `null`. A cookie session signs out through `POST /logout`; a gateway login must end at the gateway so its upstream login ends too. |
 | `call(name, input, url, request)` | Function call carrying tenant, session, permissions, actor, and scope. |
+| `allows(name, url, request)` | Whether this request may call one function, such as to hide a button. `call` still checks. |
 | `callUnchecked(...)` | Internal authorization bootstrap only; deliberately easy to audit by name. |
 | `callUncheckedForVerifiedCompany(...)` | Exact-company function dispatch after an external credential has cryptographically authenticated that company. |
 | `sessionsOf(url, request)` | Session manager for the request's tenant, or `null`. |
 | `storageOf(url, request)` | Tenant-namespaced blob storage. |
+| `localeOf(url, request)` | The locale this request renders in. |
 | `translate(locale)` | Translator for the composed message catalogue. |
 | `logger` | The deployment's operational log, for a route that answers a failure generically and must still record it. Event names follow the [event catalogue](/ketjs/logging/#the-event-catalogue). |
 | `document(...)`, `styles(request)` | Safe document shell and composed module styles. |
 | `joint(...)`, `jointShows(...)` | Installed extension-point output. |
 | `menu(url, request)` | Navigation filtered by install state and function permissions. |
+| `navigation` | The deployment's `navigation` declaration, or `null`. |
+| `resolveSectionData(layout, siteId, url, request)` | Data for a layout's sections that declare `resolve`, keyed by placement id, for a route that renders a layout itself. It resolves at most 20 sections. |
 | `subscribe(channel, onMessage, onReady?, request?)` | Listen for `ctx.notify(channel, …)`. One database listener per channel per database per process. A deployment with a database per tenant passes `{ url, request }` to listen to that request's tenant. |
 | `tenantKeyOf(url, request)` | The request's tenant key, or `''` with one datastore. Key per-tenant listener state by it. |
 
