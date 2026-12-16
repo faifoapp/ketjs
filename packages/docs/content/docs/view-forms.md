@@ -109,7 +109,7 @@ retains its client key in the accepted result alongside its assigned ID.
 | `committed` | Replace values and baseline with accepted values; advance revision; clear dirty state. |
 | `invalid` | Preserve draft and revision; show all issues, including multiple issues per field. |
 | `conflict` | Preserve draft and revision; let the application load current state and offer reconciliation. |
-| `unknown` | Preserve the exact mutation ID and submitted values; lock editing until retry resolves the intent. |
+| `unknown` | Preserve the exact mutation ID and submitted values; lock editing until retry resolves the intent. Only the transport and its receipt lead here: an effect that throws while the outcome is published is reported as an uncaught error. |
 
 Concurrent `submit()` calls share one promise. The first implementation locks edits during submission;
 it does not silently merge typing over an in-flight snapshot. `retry()` sends the same intent after a

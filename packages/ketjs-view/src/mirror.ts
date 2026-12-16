@@ -8,7 +8,7 @@
 // loads, polls or listens before attach(), so a server render stays pure.
 import type { ReadonlySignal } from './form.ts'
 import { share } from './mirror-share.ts'
-import { batch, computed, effect, signal, untracked } from './signal.ts'
+import { batch, computed, effect, publish, signal, untracked } from './signal.ts'
 import type { Signal } from './signal.ts'
 
 /**
@@ -220,10 +220,23 @@ type Entry = {
   restored: { data: unknown; updatedAt: number | null; cursors?: readonly unknown[] } | null
   staleMs: number
   sharing: boolean
-  inflight: { promise: Promise<void>; controller: AbortController } | null
+  /** `startedAt` is set on a load of the whole entry, not on one that appends a page. */
+  inflight: { promise: Promise<void>; controller: AbortController; startedAt?: number } | null
   staleTimer: Timer | null
   gcTimer: Timer | null
   /** Changes on every write to data, even one that keeps the same reference. */
+  revision: number
+  /** Counts invalidations, so a load can tell that its answer was already outdated when it landed. */
+  invalidations: number
+  /** Patches of unsettled writes since the last confirmed answer, oldest first. */
+  patches: Undo[]
+  /** The data misses an answer: a patch dropped a load, or could not be undone on its own. */
+  unsettled: boolean
+}
+
+type Undo = {
+  entry: Entry
+  before: { data: unknown; status: MirrorStatus; revision: number }
   revision: number
 }
 
@@ -251,8 +264,11 @@ function hashKey(key: MirrorKey): string {
   return JSON.stringify(canonical(key, 'key'))
 }
 
+// A timer holds a signed 32-bit number of milliseconds, about 24.8 days; a longer one fires at once.
+const MAX_TIMER = 2_147_483_647
+
 const later = (fn: () => void, ms: number): Timer => {
-  const timer = setTimeout(fn, ms)
+  const timer = setTimeout(fn, Math.min(ms, MAX_TIMER))
   ;(timer as { unref?: () => void }).unref?.()
   return timer
 }
@@ -287,12 +303,6 @@ function newIdempotencyKey(): string {
   bytes[8] = ((bytes[8] as number) & 0x3f) | 0x80
   const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
-}
-
-type Undo = {
-  entry: Entry
-  before: { data: unknown; status: MirrorStatus; revision: number }
-  revision: number
 }
 
 /** @experimental */
@@ -361,6 +371,9 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
         staleTimer: null,
         gcTimer: null,
         revision: 0,
+        invalidations: 0,
+        patches: [],
+        unsettled: false,
       }
       entries.set(hash, entry)
     }
@@ -385,21 +398,23 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
     else
       entry.staleTimer = later(() => {
         entry.staleTimer = null
-        entry.stale.set(true)
+        if (remaining > MAX_TIMER) scheduleStale(entry)
+        else entry.stale.set(true)
       }, remaining)
   }
 
-  const scheduleGc = (entry: Entry) => {
+  const scheduleGc = (entry: Entry, remaining = gcMs) => {
     if (entry.gcTimer) clearTimeout(entry.gcTimer)
     entry.gcTimer = null
-    if (!attached.peek() || entry.observers > 0 || !Number.isFinite(gcMs)) return
+    if (!attached.peek() || entry.observers > 0 || !Number.isFinite(remaining)) return
     if (entries.get(entry.hash) !== entry) return
     entry.gcTimer = later(() => {
       entry.gcTimer = null
       if (entry.observers > 0 || entries.get(entry.hash) !== entry) return
+      if (remaining > MAX_TIMER) return scheduleGc(entry, remaining - MAX_TIMER)
       forget(entry)
       entries.delete(entry.hash)
-    }, gcMs)
+    }, remaining)
   }
 
   const retain = (entry: Entry) => {
@@ -413,26 +428,31 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
     if (entry.observers === 0) scheduleGc(entry)
   }
 
-  const commit = (entry: Entry, value: unknown, updatedAt = Date.now()) => {
+  const commit = (entry: Entry, value: unknown, updatedAt = Date.now(), outdated = false) => {
     // A confirmed answer is a new revision even when sharing keeps the same reference.
     entry.revision = ++revisions
-    batch(() => {
+    entry.patches = []
+    entry.unsettled = false
+    publish(() => {
       entry.data.set(entry.sharing ? share(entry.data.peek(), value) : value)
       entry.error.set(null)
       entry.status.set('ready')
       entry.fetching.set(false)
       entry.updatedAt.set(updatedAt)
-      entry.stale.set(entry.staleMs <= 0 || Date.now() - updatedAt >= entry.staleMs)
+      entry.stale.set(outdated || entry.staleMs <= 0 || Date.now() - updatedAt >= entry.staleMs)
     })
     scheduleStale(entry)
   }
 
   const fail = (entry: Entry, error: unknown) =>
-    batch(() => {
+    publish(() => {
       entry.error.set(error)
       entry.status.set('failed')
       entry.fetching.set(false)
     })
+
+  const reloadable = (entry: Entry): boolean =>
+    entries.get(entry.hash) === entry && entry.observers > 0 && attached.peek()
 
   // One load per entry at a time; force supersedes the one in flight (latest wins).
   const loadEntry = (entry: Entry, force: boolean): Promise<void> => {
@@ -442,7 +462,8 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
     if (entry.inflight && !force) return entry.inflight.promise
     entry.inflight?.controller.abort()
     const controller = new AbortController()
-    batch(() => {
+    const { invalidations } = entry
+    publish(() => {
       entry.fetching.set(true)
       if (entry.data.peek() === undefined) entry.status.set('loading')
     })
@@ -450,11 +471,11 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
       // Application code starts on the next microtask, outside any binding effect.
       await undefined
       for (let n = 0; ; n++) {
+        let value: unknown
         try {
           const raw = await load(controller.signal)
           if (controller.signal.aborted) return
-          commit(entry, parse ? parse(raw) : raw)
-          return
+          value = parse ? parse(raw) : raw
         } catch (error) {
           if (controller.signal.aborted) return
           if (shouldRetry(options.retry, error, n)) {
@@ -465,9 +486,13 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
           fail(entry, error)
           return
         }
+        const outdated = entry.invalidations !== invalidations
+        commit(entry, value, Date.now(), outdated)
+        if (outdated && reloadable(entry)) void loadEntry(entry, true)
+        return
       }
     }
-    const inflight = { controller, promise: Promise.resolve() }
+    const inflight = { controller, promise: Promise.resolve(), startedAt: Date.now() }
     inflight.promise = attempt().finally(() => {
       if (entry.inflight === inflight) entry.inflight = null
     })
@@ -614,9 +639,12 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
         ? effect(() => {
             const entry = current()
             if (!entry || !attached()) return
-            const timer = setInterval(() => {
-              if (!entry.inflight) void loadEntry(entry, false)
-            }, pollMs)
+            const timer = setInterval(
+              () => {
+                if (!entry.inflight) void loadEntry(entry, false)
+              },
+              Math.min(pollMs, MAX_TIMER),
+            )
             ;(timer as { unref?: () => void }).unref?.()
             return () => clearInterval(timer)
           })
@@ -665,13 +693,16 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
       enterScope(untracked(scopeOf))
       const entry = entries.get(hash)
       if (!entry) return
-      // A load in flight would land on top of the optimistic value.
+      // A load in flight would land on top of the optimistic value. Its answer is fetched again later.
+      if (entry.inflight) entry.unsettled = true
       entry.inflight?.controller.abort()
       entry.inflight = null
       const before = { data: entry.data.peek(), status: entry.status.peek(), revision: entry.revision }
       const after = fn(before.data as never)
       entry.revision = ++revisions
-      undo.push({ entry, before, revision: entry.revision })
+      const step = { entry, before, revision: entry.revision }
+      undo.push(step)
+      entry.patches.push(step)
       entry.data.set(after)
       entry.fetching.set(false)
       entry.stale.set(true)
@@ -683,35 +714,52 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
   // revision, not the reference, decides: an answer equal to the patch shares its reference.
   const rollback = (undo: Undo[]): boolean => {
     let rolledBack = false
-    batch(() => {
+    publish(() => {
       for (const step of [...undo].reverse()) {
-        if (step.entry.revision !== step.revision) continue
-        step.entry.data.set(step.before.data)
-        step.entry.status.set(step.before.status)
-        step.entry.revision = step.before.revision
-        rolledBack = true
+        const { entry, before } = step
+        if (entry.revision === step.revision) {
+          entry.data.set(before.data)
+          entry.status.set(before.status)
+          entry.revision = before.revision
+          rolledBack = true
+        } else if (entry.patches.includes(step)) {
+          // Another write patched on top. Undoing that one now has to undo this one as well, and
+          // until then the data still holds this patch.
+          const above = entry.patches.find((other) => other.before.revision === step.revision)
+          if (above) above.before = before
+          entry.unsettled = true
+        }
+        entry.patches = entry.patches.filter((other) => other !== step)
       }
     })
     return rolledBack
   }
 
-  // An aborted write has an unknown outcome: ask the server instead of guessing.
-  const reloadPatched = (undo: Undo[]) => {
-    for (const { entry } of undo)
-      if (entries.get(entry.hash) === entry && entry.observers > 0 && attached.peek())
-        void loadEntry(entry, true)
+  // After a write: once no other write patches an entry, fetch the answer its data misses. An
+  // aborted write has an unknown outcome, so it asks the server instead of guessing.
+  const settle = (undo: Undo[], aborted: boolean) => {
+    for (const entry of new Set(undo.map((step) => step.entry))) {
+      entry.patches = entry.patches.filter((step) => !undo.includes(step))
+      if (aborted) entry.unsettled = true
+      if (entry.patches.length) continue
+      if (entry.unsettled && reloadable(entry)) void loadEntry(entry, aborted)
+      else if (!entry.inflight && entry.status.peek() === 'loading') publish(() => entry.status.set('idle'))
+      entry.unsettled = false
+    }
   }
 
   const invalidate = (match: MirrorMatch): Promise<void> => {
     if (disposed) return Promise.resolve()
     enterScope(untracked(scopeOf))
     const loads: Promise<void>[] = []
-    batch(() => {
-      for (const entry of entries.values()) {
-        const hit = typeof match === 'string' ? entry.tags.includes(match) : match(entry.tags, entry.key)
-        if (!hit) continue
+    const hits = [...entries.values()].filter((entry) =>
+      typeof match === 'string' ? entry.tags.includes(match) : match(entry.tags, entry.key),
+    )
+    publish(() => {
+      for (const entry of hits) {
+        entry.invalidations++
         entry.stale.set(true)
-        if (entry.observers > 0 && attached.peek()) loads.push(loadEntry(entry, true))
+        if (reloadable(entry)) loads.push(loadEntry(entry, true))
       }
     })
     return Promise.all(loads).then(() => undefined)
@@ -786,7 +834,7 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
         const cursor = state.next(loaded[loaded.length - 1], loaded)
         if (cursor === null || cursor === undefined) return
         const controller = new AbortController()
-        batch(() => {
+        publish(() => {
           loadingMore.set(true)
           entry.fetching.set(true)
         })
@@ -795,22 +843,9 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
           await undefined
           try {
             for (let n = 0; ; n++) {
+              let page: unknown
               try {
-                const page = state.parsePage(await state.loadPage(cursor, controller.signal))
-                if (controller.signal.aborted) return
-                // Pages written meanwhile (a seed, a restore) are newer than the ones this extends.
-                if (entry.revision !== revision) {
-                  entry.fetching.set(false)
-                  return
-                }
-                entry.revision = ++revisions
-                batch(() => {
-                  entry.data.set([...loaded, page])
-                  entry.error.set(null)
-                  entry.fetching.set(false)
-                })
-                state.cursors = [...state.cursors, cursor]
-                return
+                page = state.parsePage(await state.loadPage(cursor, controller.signal))
               } catch (error) {
                 if (controller.signal.aborted) return
                 if (shouldRetry(options.retry, error, n)) {
@@ -819,15 +854,29 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
                   continue
                 }
                 // The loaded pages stay; error() holds why the next one did not arrive.
-                batch(() => {
+                publish(() => {
                   entry.error.set(error)
                   entry.fetching.set(false)
                 })
                 return
               }
+              if (controller.signal.aborted) return
+              // Pages written meanwhile (a seed, a restore) are newer than the ones this extends.
+              if (entry.revision !== revision) {
+                publish(() => entry.fetching.set(false))
+                return
+              }
+              entry.revision = ++revisions
+              state.cursors = [...state.cursors, cursor]
+              publish(() => {
+                entry.data.set([...loaded, page])
+                entry.error.set(null)
+                entry.fetching.set(false)
+              })
+              return
             }
           } finally {
-            loadingMore.set(false)
+            publish(() => loadingMore.set(false))
             if (entry.inflight === inflight) entry.inflight = null
           }
         })()
@@ -856,6 +905,56 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
       let tail: Promise<unknown> = Promise.resolve()
       let closed = false
 
+      // Only what the application does decides the outcome. State is published outside its `try`, so a
+      // view that throws cannot turn a confirmed write into a failed one and send it again.
+      const send = async (
+        input: I,
+        undo: Undo[],
+        controller: AbortController,
+        sameScope: () => boolean,
+      ): Promise<MirrorWriteOutcome<R>> => {
+        const failed = (cause: unknown): MirrorWriteOutcome<R> => {
+          const rolledBack = rollback(undo)
+          publish(() => error.set(cause))
+          return { status: 'failed', error: cause, rolledBack }
+        }
+        const abandoned = () => !sameScope() || controller.signal.aborted
+        if (opts.optimistic) {
+          const optimistic = opts.optimistic
+          let refused: { cause: unknown } | null = null as { cause: unknown } | null
+          publish(() => {
+            try {
+              untracked(() => optimistic(patchFor(undo), input))
+            } catch (cause) {
+              refused = { cause }
+            }
+          })
+          // A patch that throws half way is undone before anything is sent.
+          if (refused) return failed(refused.cause)
+        }
+        const idempotencyKey = newIdempotencyKey()
+        for (let n = 0; ; n++) {
+          if (abandoned()) return { status: 'aborted' }
+          let value: R
+          try {
+            value = await untracked(() => opts.run(input, { signal: controller.signal, idempotencyKey }))
+          } catch (cause) {
+            if (abandoned()) return { status: 'aborted' }
+            if (!shouldRetry(opts.retry, cause, n)) return failed(cause)
+            await pause(retryDelay(opts.retry, n), controller.signal)
+            continue
+          }
+          // A transport that ignores the signal may still answer; the write was abandoned.
+          if (abandoned()) return { status: 'aborted' }
+          publish(() => error.set(null))
+          // The write itself succeeded; surface a bug in the callback without changing that.
+          publish(() => {
+            for (const tag of opts.invalidates?.(input, value) ?? []) void invalidate(tag)
+          })
+          return { status: 'done', value }
+        }
+      }
+
       const execute = async (input: I, scope: string, epoch: number): Promise<MirrorWriteOutcome<R>> => {
         const controller = new AbortController()
         const undo: Undo[] = []
@@ -863,68 +962,19 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
           enterScope(untracked(scopeOf))
           return activeScope === scope && scopeEpoch === epoch
         }
+        let outcome: MirrorWriteOutcome<R> = { status: 'aborted' }
         try {
-          if (disposed || closed || !sameScope()) return { status: 'aborted' }
+          if (disposed || closed || !sameScope()) return outcome
           controllers.add(controller)
           writeControllers.add(controller)
-          if (opts.optimistic) {
-            const optimistic = opts.optimistic
-            try {
-              batch(() => untracked(() => optimistic(patchFor(undo), input)))
-            } catch (cause) {
-              // A patch that throws half way is undone before anything is sent.
-              const rolledBack = rollback(undo)
-              error.set(cause)
-              return { status: 'failed', error: cause, rolledBack }
-            }
-          }
-          const idempotencyKey = newIdempotencyKey()
-          for (let n = 0; ; n++) {
-            try {
-              if (!sameScope() || controller.signal.aborted) return { status: 'aborted' }
-              const value = await untracked(() =>
-                opts.run(input, { signal: controller.signal, idempotencyKey }),
-              )
-              // A transport that ignores the signal may still answer; the write was abandoned.
-              if (!sameScope() || controller.signal.aborted) {
-                reloadPatched(undo)
-                return { status: 'aborted' }
-              }
-              error.set(null)
-              let tags: readonly string[] = []
-              try {
-                tags = opts.invalidates?.(input, value) ?? []
-              } catch (cause) {
-                // The write itself succeeded; surface the callback bug without changing that.
-                queueMicrotask(() => {
-                  throw cause
-                })
-              }
-              for (const tag of tags) void invalidate(tag)
-              return { status: 'done', value }
-            } catch (cause) {
-              if (!sameScope() || controller.signal.aborted) {
-                reloadPatched(undo)
-                return { status: 'aborted' }
-              }
-              if (shouldRetry(opts.retry, cause, n)) {
-                await pause(retryDelay(opts.retry, n), controller.signal)
-                if (!sameScope() || controller.signal.aborted) {
-                  reloadPatched(undo)
-                  return { status: 'aborted' }
-                }
-                continue
-              }
-              const rolledBack = rollback(undo)
-              error.set(cause)
-              return { status: 'failed', error: cause, rolledBack }
-            }
-          }
+          outcome = await send(input, undo, controller, sameScope)
+          return outcome
         } finally {
           controllers.delete(controller)
           writeControllers.delete(controller)
+          settle(undo, outcome.status === 'aborted')
           running--
-          pending.set(running > 0)
+          publish(() => pending.set(running > 0))
         }
       }
 
@@ -938,7 +988,7 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
           const epoch = scopeEpoch
           if (concurrency === 'exclusive' && running > 0) return Promise.resolve({ status: 'rejected' })
           running++
-          pending.set(true)
+          publish(() => pending.set(true))
           if (concurrency === 'exclusive') return execute(input, scope, epoch)
           const result = tail.then(() => execute(input, scope, epoch))
           tail = result.catch(() => undefined)
@@ -977,7 +1027,15 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
       const entry = entryFor(key, untracked(scopeOf))
       entry.restored = null
       if (seedOptions.tags) entry.tags = seedOptions.tags
-      commit(entry, value, seedOptions.updatedAt ?? Date.now())
+      const updatedAt = seedOptions.updatedAt ?? Date.now()
+      // A load that started before the value was known would replace it with an older answer.
+      const superseded = entry.inflight?.startedAt !== undefined && updatedAt >= entry.inflight.startedAt
+      if (superseded) {
+        entry.inflight?.controller.abort()
+        entry.inflight = null
+      }
+      commit(entry, value, updatedAt)
+      if (superseded && reloadable(entry) && needsLoad(entry)) void loadEntry(entry, false)
       scheduleGc(entry)
     },
 
