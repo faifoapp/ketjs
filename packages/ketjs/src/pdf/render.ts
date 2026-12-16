@@ -34,6 +34,8 @@ type Line = {
   rule?: boolean
   cells?: Cell[]
   repeat?: boolean
+  /** The table a row belongs to. Its heading repeats only while its own rows continue. */
+  table?: ReportElement | undefined
   image?: string
   imageWidth?: number
   imageHeight?: number
@@ -60,7 +62,7 @@ function blocksOf(root: ReportElement): { body: Block[]; header: Line[]; footer:
   const body: Block[] = []
   const header: Line[] = []
   const footer: Line[] = []
-  const walk = (node: ReportNode, out: Block[], repeat = false) => {
+  const walk = (node: ReportNode, out: Block[], repeat = false, table?: ReportElement) => {
     if (node.kind === 'text') {
       if (node.value.trim())
         out.push({
@@ -145,6 +147,7 @@ function blocksOf(root: ReportElement): { body: Block[]; header: Line[]; footer:
         text: values.map((cell) => cell.text).join(' '),
         cells: values,
         repeat,
+        table,
         size: Math.max(9, ...values.map((cell) => cell.size)),
         align: 'left',
         weight: repeat ? 'semibold' : 'regular',
@@ -155,10 +158,10 @@ function blocksOf(root: ReportElement): { body: Block[]; header: Line[]; footer:
       return
     }
     if (node.tag === 'thead') {
-      for (const child of node.children) walk(child, out, true)
+      for (const child of node.children) walk(child, out, true, table)
       return
     }
-    for (const child of node.children) walk(child, out, repeat)
+    for (const child of node.children) walk(child, out, repeat, node.tag === 'table' ? node : table)
   }
   for (const child of root.children) {
     if (child.kind === 'element' && child.tag === 'header') walk(child, header)
@@ -225,7 +228,11 @@ class Pdf {
 }
 
 const hex4 = (value: number) => value.toString(16).padStart(4, '0').toUpperCase()
-const points = (value: string) => [...value].map((char) => char.codePointAt(0) ?? 0)
+// Composed first: a font has a glyph for "ễ" but nothing to place its two accents with.
+const points = (value: string) => [...value.normalize('NFC')].map((char) => char.codePointAt(0) ?? 0)
+/** A character as a Unicode map writes it: UTF-16, so two units beyond the first plane. */
+const utf16 = (point: number) =>
+  Array.from(String.fromCodePoint(point).split(''), (unit) => hex4(unit.charCodeAt(0))).join('')
 
 export function renderPdf(document: ReportDocument, options: PdfRenderOptions): Uint8Array {
   const fontBytes: Partial<Record<FontWeight, Uint8Array>> = {
@@ -320,17 +327,20 @@ export function renderPdf(document: ReportDocument, options: PdfRenderOptions): 
   const pages: Line[][] = [[]]
   let usedHeight = 0
   const capacity = paper[1]! - margins.top - margins.bottom - headerHeight - footerHeight
-  const repeated = source.body
-    .filter((block): block is Line => !('pageBreak' in block) && block.repeat === true)
-    .flatMap(wrap)
   const lineHeight = (line: Line) =>
     line.image ? (line.imageHeight ?? 48) + line.gap : line.size * 1.3 + line.gap
-  const repeatedHeight = repeated.reduce((sum, line) => sum + lineHeight(line), 0)
-  if (repeatedHeight >= capacity) throw new Error('report table headers exceed page height')
-  const nextPage = () => {
-    pages.push([...repeated])
-    usedHeight = repeatedHeight
+  const heightOf = (lines: Line[]) => lines.reduce((sum, line) => sum + lineHeight(line), 0)
+  const headings = new Map<ReportElement, Line[]>()
+  for (const block of source.body)
+    if (!('pageBreak' in block) && block.repeat && block.table)
+      headings.set(block.table, [...(headings.get(block.table) ?? []), ...wrap(block)])
+  for (const heading of headings.values())
+    if (heightOf(heading) >= capacity) throw new Error('report table headers exceed page height')
+  const nextPage = (heading: Line[] = []) => {
+    pages.push([...heading])
+    usedHeight = heightOf(heading)
   }
+  const begun = new Set<ReportElement>()
   for (const block of source.body) {
     if ('pageBreak' in block) {
       if (pages.at(-1)!.length) pages.push([])
@@ -338,21 +348,28 @@ export function renderPdf(document: ReportDocument, options: PdfRenderOptions): 
       continue
     }
     const wrapped = wrap(block)
-    const blockHeight = wrapped.reduce((sum, line) => sum + lineHeight(line), 0)
+    const blockHeight = heightOf(wrapped)
+    const heading = (block.table && headings.get(block.table)) ?? []
+    // A heading starts on the page that holds all of it; only the rows after it repeat it.
+    if (block.repeat && block.table && !begun.has(block.table)) {
+      begun.add(block.table)
+      if (usedHeight + heightOf(heading) > capacity && pages.at(-1)!.length) nextPage()
+    }
+    const repeated = block.repeat ? [] : heading
     // Keep an ordinary row together when it can fit on a fresh page. Oversize
     // descriptions can continue across pages without repeating quantities.
     if (
       block.cells &&
       !block.repeat &&
-      blockHeight <= capacity - repeatedHeight &&
+      blockHeight <= capacity - heightOf(repeated) &&
       usedHeight + blockHeight > capacity &&
       pages.at(-1)!.length
     )
-      nextPage()
+      nextPage(repeated)
     for (const line of wrapped) {
       const height = lineHeight(line)
       if (usedHeight + height > capacity && pages.at(-1)!.length) {
-        nextPage()
+        nextPage(repeated)
       }
       pages.at(-1)!.push(line)
       usedHeight += height
@@ -489,15 +506,15 @@ export function renderPdf(document: ReportDocument, options: PdfRenderOptions): 
     const descriptor = pdf.add(
       `<< /Type /FontDescriptor /FontName /${baseName} /Flags 32 /FontBBox [-1000 -1000 3000 3000] /ItalicAngle 0 /Ascent ${Math.round((font.ascent * 1000) / font.unitsPerEm)} /Descent ${Math.round((font.descent * 1000) / font.unitsPerEm)} /CapHeight 750 /StemV ${weight === 'regular' ? 80 : weight === 'semibold' ? 105 : 130} /FontFile2 ${fontFile} 0 R >>`,
     )
-    const mappings = [...used[weight].entries()]
-      .map(
-        ([glyph, point]) =>
-          `<${hex4(glyph)}> <${point <= 0xffff ? hex4(point) : `D${hex4(0x7c0 + (point >> 10))}D${hex4(0xdc00 + (point & 0x3ff))}`}>`,
-      )
-      .join('\n')
+    const entries = [...used[weight]].map(([glyph, point]) => `<${hex4(glyph)}> <${utf16(point)}>`)
+    // One block of a character map holds at most a hundred entries.
+    const mappings = Array.from({ length: Math.ceil(entries.length / 100) }, (_, block) => {
+      const held = entries.slice(block * 100, (block + 1) * 100)
+      return `${held.length} beginbfchar\n${held.join('\n')}\nendbfchar`
+    }).join('\n')
     const toUnicode = pdf.stream(
       new TextEncoder().encode(
-        `/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /${baseName}-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n${used[weight].size} beginbfchar\n${mappings}\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend`,
+        `/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /${baseName}-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n${mappings}\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend`,
       ),
     )
     const widths = [...used[weight].keys()]
@@ -521,7 +538,7 @@ export function renderPdf(document: ReportDocument, options: PdfRenderOptions): 
         ...held,
         id: pdf.stream(
           held.image.bytes,
-          `/Type /XObject /Subtype /Image /Width ${held.image.width} /Height ${held.image.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter ${held.image.filter}`,
+          `/Type /XObject /Subtype /Image /Width ${held.image.width} /Height ${held.image.height} /ColorSpace ${held.image.colorSpace} /BitsPerComponent 8 /Filter ${held.image.filter}${held.image.inverted ? ' /Decode [1 0 1 0 1 0 1 0]' : ''}`,
         ),
       },
     ]),
