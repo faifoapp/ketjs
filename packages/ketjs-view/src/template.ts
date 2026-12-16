@@ -2,7 +2,10 @@
 // template, which are stable per call site by spec — so this runs once per call
 // site for the life of the process, and every later render only touches holes.
 
-export type TplText = { type: 'text'; value: string }
+import { decodeEntities } from './entities.ts'
+
+/** `code` marks the text of a `<script>` or `<style>`, which HTML reads without decoding it. */
+export type TplText = { type: 'text'; value: string; code?: true }
 export type TplHole = { type: 'hole'; index: number }
 export type TplAttr = { name: string; value?: string; hole?: number }
 export type TplEl = { type: 'el'; tag: string; attrs: TplAttr[]; children: TplNode[] }
@@ -26,15 +29,39 @@ const holeRe = new RegExp(MARK + '(\\d+)' + MARK)
  * the first render names.
  */
 class TemplateError extends Error {
-  code = 'E_TEMPLATE_HOLE'
+  code: string
   hint: string
-  constructor(message: string, hint: string) {
+  constructor(message: string, hint: string, code = 'E_TEMPLATE_HOLE') {
     super(message)
     this.name = 'TemplateError'
+    this.code = code
     this.hint = hint
   }
 }
 
+/** An error about markup as the author wrote it, naming the place by its source. */
+const syntaxError = (what: string, src: string, at: number): TemplateError =>
+  new TemplateError(
+    `${what} near "${src
+      .slice(at, at + 60)
+      .replace(new RegExp(MARK + '\\d+' + MARK, 'g'), '{…}')
+      .replaceAll(MARK, '')}"`,
+    'close it in the template; a literal "<" in text is written &lt;',
+    'E_TEMPLATE_SYNTAX',
+  )
+
+const decode = (text: string): string =>
+  decodeEntities(
+    text,
+    (reference) =>
+      new TemplateError(
+        `the template uses the unknown character reference "${reference}"`,
+        'write the character itself or its number, such as &#10003;, and &amp; for a literal ampersand',
+        'E_TEMPLATE_ENTITY',
+      ),
+  )
+
+const CODE = /^(?:script|style)$/i
 const hasMark = (value: string): boolean => value.includes(MARK)
 const VOID = new Set([
   'area',
@@ -59,16 +86,22 @@ export function parseTemplate(strings: readonly string[]): TplRoot {
   const stack: Array<TplRoot | TplEl> = [root]
   const top = () => stack[stack.length - 1] as TplRoot | TplEl
 
+  const pushStatic = (raw: string): void => {
+    const parent = top()
+    if (parent.type === 'el' && CODE.test(parent.tag))
+      parent.children.push({ type: 'text', value: raw, code: true })
+    else parent.children.push({ type: 'text', value: decode(raw) })
+  }
   const pushText = (raw: string): void => {
     let rest = raw
     for (;;) {
       if (!rest) return
       const m = holeRe.exec(rest)
       if (!m) {
-        top().children.push({ type: 'text', value: rest })
+        pushStatic(rest)
         return
       }
-      if (m.index > 0) top().children.push({ type: 'text', value: rest.slice(0, m.index) })
+      if (m.index > 0) pushStatic(rest.slice(0, m.index))
       top().children.push({ type: 'hole', index: Number(m[1]) })
       rest = rest.slice(m.index + m[0].length)
     }
@@ -83,12 +116,15 @@ export function parseTemplate(strings: readonly string[]): TplRoot {
     pushText(src.slice(i, lt))
 
     if (src.startsWith('<!--', lt)) {
-      i = src.indexOf('-->', lt) + 3
+      const end = src.indexOf('-->', lt)
+      if (end === -1) throw syntaxError('a comment never ends', src, lt)
+      i = end + 3
       continue
     }
 
     if (src[lt + 1] === '/') {
       const gt = src.indexOf('>', lt)
+      if (gt === -1) throw syntaxError('a closing tag never ends', src, lt)
       if (stack.length > 1) stack.pop()
       i = gt + 1
       continue
@@ -106,6 +142,7 @@ export function parseTemplate(strings: readonly string[]): TplRoot {
     const attrs: TplAttr[] = []
     for (;;) {
       while (j < src.length && /\s/.test(src[j] as string)) j++
+      if (j >= src.length) throw syntaxError('a tag never ends', src, lt)
       if (src[j] === '>' || src.startsWith('/>', j)) break
       let k = j
       while (k < src.length && /[^\s=/>]/.test(src[k] as string)) k++
@@ -132,6 +169,7 @@ export function parseTemplate(strings: readonly string[]): TplRoot {
       const ch = src[k]
       if (ch === '"' || ch === "'") {
         const end = src.indexOf(ch, k + 1)
+        if (end === -1) throw syntaxError(`the quoted value of "${name}" never ends`, src, lt)
         raw = src.slice(k + 1, end)
         k = end + 1
       } else {
@@ -160,7 +198,7 @@ export function parseTemplate(strings: readonly string[]): TplRoot {
         )
       }
       if (hm) attrs.push({ name, hole: Number(hm[1]) })
-      else attrs.push({ name, value: raw })
+      else attrs.push({ name, value: decode(raw) })
       j = k
     }
     const selfClosing = src.startsWith('/>', j)

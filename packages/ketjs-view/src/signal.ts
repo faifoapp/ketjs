@@ -120,7 +120,17 @@ function runEffect(eff: Effect): void {
     if (typeof cleanup === 'function') eff.cleanup = cleanup as Cleanup
   } finally {
     active = prev
+    // It stopped itself while it ran: what it read or returned after that has no owner left.
+    if (eff.disposed) release(eff)
   }
+}
+
+function release(eff: Effect): void {
+  for (const dep of eff.deps) dep.delete(eff)
+  eff.deps.clear()
+  const cleanup = eff.cleanup
+  eff.cleanup = null
+  cleanup?.()
 }
 
 function makeEffect(fn: () => unknown, computed: boolean): () => void {
@@ -133,19 +143,13 @@ function makeEffect(fn: () => unknown, computed: boolean): () => void {
     // write would revive a half-created render/hydration effect.
     eff.disposed = true
     pending.delete(eff)
-    for (const dep of eff.deps) dep.delete(eff)
-    eff.deps.clear()
-    eff.cleanup?.()
-    eff.cleanup = null
+    release(eff)
     throw error
   }
   return () => {
     eff.disposed = true
     pending.delete(eff)
-    for (const d of eff.deps) d.delete(eff)
-    eff.deps.clear()
-    eff.cleanup?.()
-    eff.cleanup = null
+    release(eff)
   }
 }
 

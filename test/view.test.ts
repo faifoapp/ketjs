@@ -484,3 +484,41 @@ test('view: a reordered entry moves the content of a hole at the top of its temp
   root.render(rows(['b', 'c', 'a'], 'p'))
   assert.equal(host.text(container), 'bca')
 })
+
+test('view: a render that failed half way leaves nothing the next one takes for granted', () => {
+  const view = (title: string | undefined, keys: number[]) =>
+    html`<b>${title}</b>${each(
+      keys,
+      (key) => key,
+      (key) => html`<i>${key}</i>`,
+    )}`
+  const host = countingHost()
+  const container = host.root()
+  const root = createRoot(host, container)
+  root.render(view('one', [1]))
+  assert.throws(() => root.render(view('two', [1, 1])), /twice/)
+  root.render(view('one', [1]))
+  assert.equal(host.text(container), 'one1', 'the title written by the failed render is written again')
+
+  assert.throws(() => root.render(view('two', [1, 1])), /twice/)
+  root.render(view(undefined, [1]))
+  assert.equal(host.text(container), '1')
+})
+
+test('signals: an effect that stops itself still runs the cleanup it returned, and reads no more', () => {
+  const stopAt = signal(0)
+  const after = signal(0)
+  const log: string[] = []
+  const stop: () => void = effect(() => {
+    const run = stopAt()
+    if (run === 1) stop()
+    after()
+    log.push(`run ${run}`)
+    return () => void log.push(`cleanup ${run}`)
+  })
+  stopAt.set(1)
+  assert.deepEqual(log, ['run 0', 'cleanup 0', 'run 1', 'cleanup 1'])
+  after.set(1)
+  stop()
+  assert.deepEqual(log, ['run 0', 'cleanup 0', 'run 1', 'cleanup 1'])
+})

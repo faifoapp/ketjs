@@ -59,6 +59,7 @@ export const Mixed = (props: Record<string, unknown>) => (
     <Counter label="x" count={1} />
     <div {...props} />
     <input disabled />
+    <em title="a &amp;lt; b &amp;copy; c">a reference as data</em>
     <p style={{ color: 'red', marginTop: 0 }}>styled</p>
     <>
       <i>fragment</i> tail
