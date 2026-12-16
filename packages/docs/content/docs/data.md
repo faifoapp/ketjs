@@ -297,8 +297,25 @@ await ctx.tx(async (tx) => {
 })
 ```
 
-The callback receives a context bound to one adapter transaction. On PostgreSQL, ketjs reserves a
-connection so `BEGIN`, the body, and `COMMIT` cannot land on different pool connections.
+The callback receives a context bound to one adapter transaction. `BEGIN`, the body, and `COMMIT` run
+on one database session, and the call resolves only when the database confirmed the commit.
+
+On PostgreSQL a transaction that cannot be confirmed rejects with one of these codes. Over HTTP they
+answer `500 E_INTERNAL`, and the detail stays in the server log:
+
+| Code | Meaning | Stored? |
+| --- | --- | --- |
+| `E_TRANSACTION_LOST` | The session ended before `COMMIT` was sent: a restart, a failover, a terminated backend or `idle_in_transaction_session_timeout`. Nothing more is sent. | No |
+| `E_TRANSACTION_ROLLED_BACK` | A statement failed, the body caught the error and returned, and PostgreSQL answered `COMMIT` with `ROLLBACK`. The `cause` is the failed statement's error. | No |
+| `E_COMMIT_UNKNOWN` | The session ended while `COMMIT` was in flight. | Unknown |
+| `E_TRANSACTION_ENDED` | The body sent `COMMIT` or `ROLLBACK` itself through a raw adapter. | What its own `COMMIT` stored |
+
+Retrying is safe after the first two. After `E_COMMIT_UNKNOWN`, read the data back or use an
+idempotency key before repeating the operation.
+
+Do not catch a failed statement and carry on. PostgreSQL aborts the whole transaction at the first
+error, while SQLite and MySQL undo only the duplicate insert, so such a body commits on two databases
+and rejects on the third. Use `insertIfAbsent()` instead.
 
 Jobs enqueued through the transaction commit atomically with business rows. A rollback removes both
 the writes and the job notification.

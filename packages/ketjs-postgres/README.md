@@ -27,4 +27,20 @@ Queue and idempotency schema setup uses a transaction-scoped advisory lock to se
 first use across replicas. Once the setup commits, subsequent transactions on the same
 pool skip the lock and schema introspection.
 
+## Lost connections
+
+A transaction stays on the session that opened it. If that session ends, the adapter sends nothing
+more and rejects with `E_TRANSACTION_LOST`, or `E_COMMIT_UNKNOWN` when `COMMIT` was already in flight.
+A `COMMIT` that PostgreSQL answers with `ROLLBACK` rejects with `E_TRANSACTION_ROLLED_BACK`. See
+[transactions](https://ketjs.dev/docs/data/#transactions) for what each code means for a retry.
+
+The pool reconnects on its own. After a connection error new statements wait about 10 milliseconds for
+the failed socket to close, and the delay before reconnecting a pool member grows to at most one second.
+A plain statement that was in flight still rejects with the driver's error, because the server may have
+run it.
+
+An injected `connect` function must return a postgres.js instance or a handle with the same `unsafe`,
+`begin` and `end` methods. `begin` must hold one session until its callback settles and reject when
+that session closes.
+
 Documentation and source: [github.com/faifoapp/ketjs](https://github.com/faifoapp/ketjs)
