@@ -131,7 +131,7 @@ async function tenantSource(
   }
 }
 
-type BootWorkerOptions = {
+export type BootWorkerOptions = {
   env?: Record<string, string | undefined>
   workerId?: string
   now?: () => Date

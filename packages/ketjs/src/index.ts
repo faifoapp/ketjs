@@ -122,7 +122,7 @@ export { bootRuntime } from './server/runtime.ts'
 export type { BootedRuntime, RuntimeOptions } from './server/runtime.ts'
 export type { Tenants, TenantSpec } from './server/tenants.ts'
 export { bootWorker, serveWorker } from './server/worker.ts'
-export type { BootedWorker, WorkerLog } from './server/worker.ts'
+export type { BootedWorker, BootWorkerOptions, WorkerLog } from './server/worker.ts'
 export { defineJob } from './server/jobs.ts'
 export type { RouteParams } from './kernel/routes.ts'
 export {

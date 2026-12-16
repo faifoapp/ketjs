@@ -55,7 +55,7 @@ dependencies and its browser-facing entrypoint avoids Node APIs.
 | `withPlacementIds`, `isPlacementId`, `placementIdErrors`, `diffPlacements` | Give placements stable ids, check them, and compare two layouts by id for an editor. |
 
 Primary types include `Manifest`, `ModuleSpec`, `KetModule`, `ModelDef`, `DeploymentDeclaration`, `DeploymentSpec`,
-`WorkerSpec`, `WorkspaceDeclaration`, `ResolvedWorkspace`, `Workspace` (what `composeWorkspace` returns), `Placement`,
+`WorkerSpec`, `BootWorkerOptions`, `WorkspaceDeclaration`, `ResolvedWorkspace`, `Workspace` (what `composeWorkspace` returns), `Placement`,
 `LayoutError`, and `DiffItem` with its `Severity`. A module and a theme are both a `KetModule`.
 Permission types include `ModulePermissionsDef`, `PermissionBundleDef`, `PermissionFunctionDef`,
 `PermissionExemptionDef`, `PermissionRisk`, `PermissionPosture`, `RoleTemplateDef`,
