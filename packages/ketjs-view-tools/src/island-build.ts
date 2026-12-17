@@ -1,5 +1,5 @@
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { promisify } from 'node:util'
 import { brotliCompress, constants as zlib, gzip } from 'node:zlib'
 import { context } from 'esbuild'
@@ -83,8 +83,6 @@ const sharedRuntime: Plugin = {
 
 const OUTDIR = '.ket-client-build'
 const ENTRY_FILE = /^entry-(\d+)\.mjs$/u
-const CHUNK_IMPORT = /(["'])\.\/(ket-chunk-[A-Z0-9]{8,}\.mjs)\1/gu
-const STALE_CHUNK = /^ket-chunk-[A-Z0-9]{8,}\.mjs(?:\.br|\.gz)?$/u
 const COMPRESS_MIN = 1024
 const brotli = promisify(brotliCompress)
 const gzipped = promisify(gzip)
@@ -196,6 +194,7 @@ export async function createIslandCompiler(
         absWorkingDir: root,
         entryPoints: sources.map((source, index) => ({ in: source, out: `entry-${index}` })),
         outdir,
+        publicPath: chunkUrl,
         outExtension: { '.js': '.mjs' },
         chunkNames: 'ket-chunk-[hash]',
         bundle: true,
@@ -219,10 +218,24 @@ export async function createIslandCompiler(
     await compiler?.dispose()
   }
 
-  const rewrite = (text: string): Uint8Array =>
-    new TextEncoder().encode(
-      text.replace(CHUNK_IMPORT, (_match, quote: string, file: string) => quote + chunkUrl + file + quote),
-    )
+  // Check the whole graph before the first write, including compressed files that may
+  // be removed. An output of one entry can also be a source of a different entry.
+  const checkOutputs = async (metafile: Metafile, files: string[]) => {
+    const inputs = new Set([...sources, ...Object.keys(metafile.inputs).map((path) => resolve(root, path))])
+    const destinations = new Set<string>()
+    for (const file of files) {
+      for (const path of [file, file + '.br', file + '.gz']) {
+        const target = await realpath(path).catch((error: NodeJS.ErrnoException) => {
+          if (error.code === 'ENOENT') return path
+          throw error
+        })
+        if (inputs.has(path) || inputs.has(target))
+          throw new Error(`Client output cannot overwrite input ${path}`)
+        if (destinations.has(target)) throw new Error(`More than one client output writes ${path}`)
+        destinations.add(target)
+      }
+    }
+  }
 
   /** Everything an entry's output reads: its own inputs and those of each chunk it imports. */
   const graphs = (metafile: Metafile): Map<string, Set<string>> => {
@@ -256,22 +269,28 @@ export async function createIslandCompiler(
       if (!affected.length) return new Map()
       const result = await compiler.rebuild()
       if (!result.metafile || !result.outputFiles) throw new Error('The client build produced no output')
+      for (const [path, output] of Object.entries(result.metafile.outputs)) {
+        if (
+          output.imports.some(
+            (item) => !item.external && ENTRY_FILE.test(relative(outdir, resolve(root, item.path))),
+          )
+        )
+          throw new Error(
+            `Client output "${path}" imports another entry; move the shared code into a module both import`,
+          )
+      }
       const nextBuilt = new Map<string, Uint8Array>()
       const nextChunks = new Map<string, Uint8Array>()
       for (const file of result.outputFiles) {
         const local = relative(outdir, file.path)
         if (CHUNK_FILE.test(local)) {
-          nextChunks.set(local, rewrite(file.text))
+          nextChunks.set(local, file.contents)
           continue
         }
         const index = ENTRY_FILE.exec(local)?.[1]
         const name = index === undefined ? undefined : names[Number(index)]
         if (!name) throw new Error(`Client entries must compile to JavaScript only, not ${local}`)
-        if (/["']\.\/entry-\d+\.mjs["']/u.test(file.text))
-          throw new Error(
-            `Client entry "${name}" imports another entry; move the shared code into a module both import`,
-          )
-        nextBuilt.set(name, rewrite(file.text))
+        nextBuilt.set(name, file.contents)
       }
       // A file shared by several entries can move into a chunk and change entries that never
       // read it, so what changed is decided by the bytes as well as by the graph.
@@ -284,22 +303,22 @@ export async function createIslandCompiler(
       if (production) {
         const compress = config.compress !== false
         if (nextChunks.size && !chunkDir) throw new Error('Shared chunks need a chunks directory')
-        await Promise.all([
-          ...[...changedEntries].map(([name, bytes]) =>
-            writeCompressed(outputs.get(name) as string, bytes, compress),
-          ),
-          ...[...nextChunks].map(([file, bytes]) =>
-            writeCompressed(join(chunkDir as string, file), bytes, compress),
-          ),
-        ])
-        if (chunkDir) {
-          const present = await readdir(chunkDir).catch(() => [] as string[])
-          await Promise.all(
-            present
-              .filter((file) => STALE_CHUNK.test(file) && !nextChunks.has(file.replace(/\.(?:br|gz)$/u, '')))
-              .map((file) => rm(join(chunkDir, file), { force: true })),
-          )
-        }
+        const files: [string, Uint8Array][] = [
+          ...[...changedEntries].map(([name, bytes]): [string, Uint8Array] => [
+            outputs.get(name) as string,
+            bytes,
+          ]),
+          ...[...nextChunks].map(([name, bytes]): [string, Uint8Array] => [
+            join(chunkDir as string, name),
+            bytes,
+          ]),
+        ]
+        await checkOutputs(
+          result.metafile,
+          files.map(([file]) => file),
+        )
+        // Older pages can still import their lazy chunks after this build goes live.
+        await Promise.all(files.map(([file, bytes]) => writeCompressed(file, bytes, compress)))
       }
       for (const [name, files] of graphs(result.metafile)) inputs.set(name, files)
       built = nextBuilt

@@ -295,6 +295,11 @@ test('serving: a versioned asset may be kept, an unversioned one must be revalid
     // deploy goes on working, it just gets the bytes that are there now.
     const stale = await fetch(`${at}/_ket/asset/skin/vdeadbeef/extra.css`)
     assert.equal(stale.status, 200)
+    assert.equal(stale.headers.get('cache-control'), 'no-cache')
+    const relative = await fetch(new URL('./logo.svg', kept.url))
+    assert.equal(relative.status, 200)
+    assert.equal(relative.headers.get('cache-control'), 'no-cache')
+    assert.equal(await relative.text(), '<svg/>')
     assert.equal(await stale.text(), '.x { color: red }')
   } finally {
     await b.close()

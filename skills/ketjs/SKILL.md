@@ -74,7 +74,9 @@ For a scaffolded app's `npm run dev`, use the **Development islands** contract i
 `quick-start.md`. A `browserOnly` path is used exclusively by browser code; shared
 rendering sources follow the server restart path. Declare every browser bundle (islands, dialogs,
 a shell) in `ket.dev.json` (`islands`, `clients`) so they share chunks; do not hand-roll a separate
-esbuild call per entry. Give an island the page places but does not show at first (a dialog host)
+esbuild call per entry. Match behavior keys in `clients` to the module's `behaviors` keys.
+Keep output paths separate from sources and retain previous hashed chunks across deploys for
+open pages. Give an island the page places but does not show at first (a dialog host)
 `load: 'idle'`, and read its initial state when it mounts (`rendering.md`, *When island modules load*).
 
 `ket serve` binds to `127.0.0.1` by default. Set `HOST=0.0.0.0` when a deployment needs to listen

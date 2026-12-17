@@ -46,10 +46,15 @@ roles using the [container deployment recipe](../docs/content/docs/deployment.md
 `npm run dev` uses `ket dev --source` with incremental TypeScript checks. Add
 `ket.dev.json` to declare browser island and client source entries. KetJS builds them in one graph,
 with code they share in hashed chunks, and refreshes mounted islands for changes scoped to
-`browserOnly` paths. Assets, the view runtime and chunks are sent with brotli or gzip compression.
+`browserOnly` paths. Declare a browser behavior under `clients` using its registered name.
+The dev server loads the compiled behavior and reloads the page when that behavior changes.
+Assets, the view runtime and chunks are sent with brotli or gzip compression. A module asset
+inherits immutable caching only when the requested version matches its own content hash.
+Keep previous hashed chunks available for open pages that load code on demand.
 Use this mode on a trusted development network.
 
-Application names use lowercase letters, digits, and underscores and must start with a letter. Use
+Application names use lowercase letters, digits, and underscores and must start with a letter.
+The default starter uses a fixed import alias, so names such as `json` and `public` work. Use
 `--dir ./my-app` when the filesystem directory should have a different name.
 
 Keep `@next` when scaffolding inside another project so npm does not reuse an older locally

@@ -102,7 +102,9 @@ open page using islands.
 ### Shared chunks and other browser entries
 
 Declare browser entries that are not islands (a dialog, a shell behavior, a grid) under `clients`,
-with the same `entry` and `output` fields. Islands and clients are bundled together with code
+with the same `entry` and `output` fields. For a behavior, use the name declared in the module's
+`behaviors` map. Source development loads the compiled behavior directly and reloads the page
+when it changes, including edits under `browserOnly`. Islands and clients are bundled together with code
 splitting. Code that two or more entries import, such as a design system, its icons or a Markdown
 parser, is written once to a `ket-chunk-<hash>.mjs` file. Each entry imports it from
 `/_ket/chunk/<name>`, so the browser downloads and caches it a single time. `@faifoapp/ketjs-view`
@@ -130,9 +132,13 @@ and its subpaths stay external and load from `/_ket/view/`.
 `chunks` is the directory for shared chunks. It must be inside a module's assets directory, so the
 chunks ship with that module. It defaults to the directory of the first entry's `output`. The server
 finds a chunk in any module's assets directory by its name and serves it with
-`cache-control: public, max-age=31536000, immutable`. A production build removes chunks that the
-new build no longer writes. An entry must not import another entry; move the shared code into a
-module that both import. Entries compile to JavaScript only; declare stylesheets in the module's
+`cache-control: public, max-age=31536000, immutable`. Rebuilding in place keeps older chunks so
+open tabs can still fetch lazy imports. For a clean deployment, retain earlier chunks on the asset
+server while open pages or rollback builds may need them. Prune them afterwards.
+
+Keep output paths and their `.br` and `.gz` copies separate from every source file and each other.
+The build rejects collisions before writing. An entry must not import another entry. Move the
+shared code into a module that both import. Entries compile to JavaScript only; declare stylesheets in the module's
 `styles`.
 
 For production, run `npx ket-view islands` (or its alias `npx ket-view clients`) before

@@ -38,9 +38,9 @@ export const withoutVersion = (path: string): string => {
   return versionSegment.test(path.slice(0, slash)) ? path.slice(slash + 1) : path
 }
 
-/** True when this request named a version, and so may be cached forever. */
-export const isVersioned = (path: string): boolean =>
-  path.split('/').some((segment) => versionSegment.test(segment))
+/** Shared by manifest generation and the response cache, over uncompressed bytes. */
+export const assetVersion = (digest: Buffer): string =>
+  VERSION_PREFIX + digest.toString('hex').slice(0, DIGEST)
 
 const walk = async (dir: string, base = dir): Promise<string[]> => {
   const found: string[] = []
@@ -75,8 +75,8 @@ export async function fingerprintAssets(manifest: Manifest): Promise<Map<string,
       for (const file of await walk(dir)) {
         const bytes = await readFile(join(dir, file)).catch(() => null)
         if (!bytes) continue
-        const digest = createHash('sha256').update(bytes).digest('hex').slice(0, DIGEST)
-        versions.set(`${owner}/${file}`, `${VERSION_PREFIX}${digest}`)
+        const digest = createHash('sha256').update(bytes).digest()
+        versions.set(`${owner}/${file}`, assetVersion(digest))
       }
     }),
   )

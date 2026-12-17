@@ -82,7 +82,13 @@ goes into `ket-chunk-<hash>.mjs` files in the `chunks` directory, which must be 
 assets directory and defaults to the directory of the first output. Entries import chunks from
 `/_ket/chunk/`, where the KetJS server serves them as immutable. `@faifoapp/ketjs-view` and its
 subpaths stay external and load from `/_ket/view/`. A production build writes `.br` and `.gz`
-copies beside each output unless `compress` is `false`, and removes chunks it no longer writes.
+copies beside each output unless `compress` is `false`. Before writing, the compiler checks the entry,
+chunk and compression paths for collisions with each other and the build inputs. It uses esbuild's
+public path for module imports so string literals keep their original values.
+
+A rebuild keeps previous hashed chunks and their compressed copies for pages that may still request
+them. If you build in a clean directory, keep older chunks available on the asset server across
+deployments. Remove them after the last page or rollback that can reference them has expired.
 
 `createIslandCompiler(root, config, { production, chunkUrl })` returns a compiler whose `build()`
 returns the entries whose output changed and whose `chunks()` returns the last build's chunks.
