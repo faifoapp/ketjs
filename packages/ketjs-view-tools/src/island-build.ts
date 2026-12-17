@@ -1,5 +1,6 @@
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { mkdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { promisify } from 'node:util'
 import { brotliCompress, constants as zlib, gzip } from 'node:zlib'
 import { context } from 'esbuild'
@@ -116,6 +117,47 @@ export async function writeCompressed(file: string, bytes: Uint8Array, compress 
         : rm(path as string, { force: true }),
     ),
   )
+}
+
+type ChunkHistory = { current: string[]; previous: string[] }
+
+// Each deployment owns its chunk directory. Only retire names recorded by a successful
+// build, never arbitrary files discovered by listing the directory.
+async function planChunks(directory: string, chunks: ReadonlyMap<string, Uint8Array>) {
+  const manifest = join(directory, '.ket-chunks')
+  const saved = await readFile(manifest, 'utf8').catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return null
+    throw error
+  })
+  const history: ChunkHistory = saved === null ? { current: [], previous: [] } : JSON.parse(saved)
+  const valid = (value: unknown) =>
+    Array.isArray(value) && value.every((name) => typeof name === 'string' && CHUNK_FILE.test(name))
+  if (!valid(history?.current) || !valid(history?.previous))
+    throw new Error(`Invalid chunk history: ${manifest}`)
+
+  const current = [...chunks.keys()].sort()
+  if (
+    current.length === history.current.length &&
+    current.every((name, index) => name === history.current[index])
+  )
+    return null
+  const keep = new Set([...current, ...history.current])
+  const expired = history.previous.filter((name) => !keep.has(name)).map((name) => join(directory, name))
+  return {
+    manifest,
+    expired,
+    async commit() {
+      const temporary = manifest + '.' + randomUUID()
+      await writeFile(temporary, JSON.stringify({ current, previous: history.current }), { flag: 'wx' })
+      try {
+        await rename(temporary, manifest)
+      } finally {
+        await rm(temporary, { force: true })
+      }
+      for (const path of expired)
+        await Promise.all(['', '.br', '.gz'].map((suffix) => rm(path + suffix, { force: true })))
+    },
+  }
 }
 
 const declaredEntries = (config: IslandBuildConfig): [string, IslandEntry][] => {
@@ -303,22 +345,22 @@ export async function createIslandCompiler(
       if (production) {
         const compress = config.compress !== false
         if (nextChunks.size && !chunkDir) throw new Error('Shared chunks need a chunks directory')
-        const files: [string, Uint8Array][] = [
-          ...[...changedEntries].map(([name, bytes]): [string, Uint8Array] => [
-            outputs.get(name) as string,
-            bytes,
-          ]),
-          ...[...nextChunks].map(([name, bytes]): [string, Uint8Array] => [
-            join(chunkDir as string, name),
-            bytes,
-          ]),
-        ]
-        await checkOutputs(
-          result.metafile,
-          files.map(([file]) => file),
+        const entries = [...changedEntries].map(
+          ([name, bytes]) => [outputs.get(name) as string, bytes] as const,
         )
-        // Older pages can still import their lazy chunks after this build goes live.
-        await Promise.all(files.map(([file, bytes]) => writeCompressed(file, bytes, compress)))
+        const shared = [...nextChunks].map(
+          ([name, bytes]) => [join(chunkDir as string, name), bytes] as const,
+        )
+        const plan = chunkDir ? await planChunks(chunkDir, nextChunks) : null
+        await checkOutputs(result.metafile, [
+          ...outputs.values(),
+          ...shared.map(([file]) => file),
+          ...(plan ? [plan.manifest, ...plan.expired] : []),
+        ])
+        // No entry may point at a new chunk before that chunk and its dependencies exist.
+        await Promise.all(shared.map(([file, bytes]) => writeCompressed(file, bytes, compress)))
+        await Promise.all(entries.map(([file, bytes]) => writeCompressed(file, bytes, compress)))
+        await plan?.commit()
       }
       for (const [name, files] of graphs(result.metafile)) inputs.set(name, files)
       built = nextBuilt

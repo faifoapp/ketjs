@@ -86,9 +86,15 @@ copies beside each output unless `compress` is `false`. Before writing, the comp
 chunk and compression paths for collisions with each other and the build inputs. It uses esbuild's
 public path for module imports so string literals keep their original values.
 
-A rebuild keeps previous hashed chunks and their compressed copies for pages that may still request
-them. If you build in a clean directory, keep older chunks available on the asset server across
-deployments. Remove them after the last page or rollback that can reference them has expired.
+Production builds finish writing chunks and compressed copies before updating entries. Use a
+dedicated chunk directory for each deployment and run one build there at a time. Keep the
+`.ket-chunks` file in that directory between builds. It records the current and previous distinct
+sets of chunk names. Repeating an identical build does not advance the history. Once the entries
+have been written, the builder removes older recorded chunks and their `.br` and `.gz` copies.
+Files absent from the history, including chunks from before tracking began, are left alone.
+
+For clean deployments or longer rollback windows, retain the required chunks separately on
+the asset server for as long as open pages or rollback builds need them.
 
 `createIslandCompiler(root, config, { production, chunkUrl })` returns a compiler whose `build()`
 returns the entries whose output changed and whose `chunks()` returns the last build's chunks.

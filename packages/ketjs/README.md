@@ -47,10 +47,12 @@ roles using the [container deployment recipe](../docs/content/docs/deployment.md
 `ket.dev.json` to declare browser island and client source entries. KetJS builds them in one graph,
 with code they share in hashed chunks, and refreshes mounted islands for changes scoped to
 `browserOnly` paths. Declare a browser behavior under `clients` using its registered name.
-The dev server loads the compiled behavior and reloads the page when that behavior changes.
+A behavior edit reloads only tabs that have mounted or are loading it. Other tabs use the new
+URL on their next mount.
 Assets, the view runtime and chunks are sent with brotli or gzip compression. A module asset
 inherits immutable caching only when the requested version matches its own content hash.
-Keep previous hashed chunks available for open pages that load code on demand.
+The server checks known chunk directories directly between full scans. In-place builds retain
+the current and previous distinct sets of chunks. Keep older chunks separately if needed for rollback.
 Use this mode on a trusted development network.
 
 Application names use lowercase letters, digits, and underscores and must start with a letter.

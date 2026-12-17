@@ -14,7 +14,7 @@
 
 import { createHash } from 'node:crypto'
 import { readFile, readdir, stat } from 'node:fs/promises'
-import { join, relative } from 'node:path'
+import { basename, dirname, join, relative } from 'node:path'
 import type { Manifest } from '../types.ts'
 
 /** How much of the digest goes in the path. Eight hex is 4 billion; a file is not adversarial. */
@@ -108,21 +108,26 @@ export const CHUNK_FILE = /^ket-chunk-[A-Z0-9]{8,}\.mjs$/
  * The client build puts the code several entries share into chunks that import each
  * other by the absolute URL `/_ket/chunk/<name>`, because entries of different modules
  * must reach one copy. The chunk directory is any module's asset directory, so the
- * server finds them by name. A miss looks again, at most once a second, so a build
- * written while the server runs is found without a restart.
+ * server finds them by name. Limit full directory scans to one per second. During
+ * that interval a newly published chunk can still be read from a known chunk directory.
  */
 export function chunkFiles(manifest: Manifest): (name: string) => Promise<string | null> {
   let index: Map<string, string> | null = null
+  let directories = new Set<string>()
   let scanned = 0
   let scanning: Promise<Map<string, string>> | null = null
   const scan = () =>
     (scanning ??= (async () => {
       const found = new Map<string, string>()
+      const locations = new Set<string>()
       for (const dir of Object.values(manifest.assets))
         for (const file of await walk(dir)) {
-          const name = file.split(/[\\/]/).pop() as string
-          if (CHUNK_FILE.test(name) && !found.has(name)) found.set(name, join(dir, file))
+          const name = basename(file)
+          const full = join(dir, file)
+          if (name === '.ket-chunks' || CHUNK_FILE.test(name)) locations.add(dirname(full))
+          if (CHUNK_FILE.test(name) && !found.has(name)) found.set(name, full)
         }
+      directories = locations.size ? locations : new Set(Object.values(manifest.assets))
       index = found
       scanned = Date.now()
       scanning = null
@@ -130,9 +135,17 @@ export function chunkFiles(manifest: Manifest): (name: string) => Promise<string
     })())
   return async (name) => {
     if (!CHUNK_FILE.test(name)) return null
-    const known = (index ?? (await scan())).get(name)
+    if (!index) return (await scan()).get(name) ?? null
+    const known = index.get(name)
     if (known) return known
-    if (Date.now() - scanned < 1_000) return null
-    return (await scan()).get(name) ?? null
+    if (Date.now() - scanned >= 1_000) return (await scan()).get(name) ?? null
+    for (const directory of directories) {
+      const file = join(directory, name)
+      const info = await stat(file).catch(() => null)
+      if (!info?.isFile()) continue
+      index.set(name, file)
+      return file
+    }
+    return null
   }
 }

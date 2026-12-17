@@ -103,8 +103,9 @@ open page using islands.
 
 Declare browser entries that are not islands (a dialog, a shell behavior, a grid) under `clients`,
 with the same `entry` and `output` fields. For a behavior, use the name declared in the module's
-`behaviors` map. Source development loads the compiled behavior directly and reloads the page
-when it changes, including edits under `browserOnly`. Islands and clients are bundled together with code
+`behaviors` map. When a `browserOnly` edit changes a behavior, source development reloads
+only tabs where that behavior is mounted or loading. Other tabs keep their drafts and use the new
+URL the next time the behavior mounts. Islands and clients are bundled together with code
 splitting. Code that two or more entries import, such as a design system, its icons or a Markdown
 parser, is written once to a `ket-chunk-<hash>.mjs` file. Each entry imports it from
 `/_ket/chunk/<name>`, so the browser downloads and caches it a single time. `@faifoapp/ketjs-view`
@@ -132,9 +133,15 @@ and its subpaths stay external and load from `/_ket/view/`.
 `chunks` is the directory for shared chunks. It must be inside a module's assets directory, so the
 chunks ship with that module. It defaults to the directory of the first entry's `output`. The server
 finds a chunk in any module's assets directory by its name and serves it with
-`cache-control: public, max-age=31536000, immutable`. Rebuilding in place keeps older chunks so
-open tabs can still fetch lazy imports. For a clean deployment, retain earlier chunks on the asset
-server while open pages or rollback builds may need them. Prune them afterwards.
+`cache-control: public, max-age=31536000, immutable`. The builder writes all chunks before
+updating entries. Between full scans the server checks known chunk directories for new files.
+
+Use one chunk directory per deployment and serialize builds in that directory. Keep its
+`.ket-chunks` history file between builds. The builder keeps the current and previous distinct
+sets of chunks for open tabs. It prunes older tracked files and their compressed copies after
+writing the entries. Repeating the same set keeps the previous set available. Chunks that predate
+this history need separate cleanup. For clean builds or longer rollback windows, retain the
+required files on your asset server.
 
 Keep output paths and their `.br` and `.gz` copies separate from every source file and each other.
 The build rejects collisions before writing. An entry must not import another entry. Move the

@@ -56,8 +56,8 @@ const refreshDevIslands = async (manager) => {
     if (clients.includes(name) && Object.hasOwn(behaviorDefinitions, name)) {
       const behavior = behaviorDefinitions[name]
       if (behavior.src === src) continue
-      // Behaviors can own document-wide listeners. Restart the page on a new version.
-      if (manager) {
+      // Inactive behaviors pick up the new URL on their next mount without losing form drafts.
+      if (manager && (mountedBehaviors.has(name) || loadingBehaviors.has(name))) {
         location.reload()
         return
       }
