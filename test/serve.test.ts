@@ -18,7 +18,7 @@ import {
 import type { Ctx } from '@faifoapp/ketjs'
 import { createTestDeployment } from '@faifoapp/ketjs/testing'
 import { scaffold } from '../packages/ketjs/src/scaffold/index.ts'
-import { mkdtempSync, readFileSync, existsSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, existsSync, rmSync, symlinkSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
@@ -544,6 +544,19 @@ test('ket new: writes a deployment whose workspace composes', async () => {
     pkg.overrides['@ketvietlab/ketspec']?.['@faifoapp/ketjs-view'],
     pkg.dependencies['@faifoapp/ketjs'],
   )
+})
+
+test('ket new: accepted names never become TypeScript identifiers', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'ket-new-names-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const modules = fileURLToPath(new URL('../../node_modules/', import.meta.url))
+  symlinkSync(modules, join(root, 'node_modules'), 'dir')
+  for (const name of ['json', 'deployment', 'default', 'public']) {
+    const cwd = join(root, name)
+    scaffold(name, cwd)
+    const result = spawnSync(join(modules, '.bin/tsc'), ['--noEmit'], { cwd, encoding: 'utf8' })
+    assert.equal(result.status, 0, name + ': ' + result.stdout + result.stderr)
+  }
 })
 
 test('ket new: both starters pass the Biome check their own scripts run', (t) => {

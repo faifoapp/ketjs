@@ -360,9 +360,11 @@ allows it, with `Vary: Accept-Encoding`. Each encoding has its own `ETag`, and a
 `If-None-Match` returns `304`. The server uses the `.br` or `.gz` file beside an asset when that file
 is at least as new as the asset. Otherwise it compresses the asset on the first request and keeps
 the result in a bounded in-memory cache. Images, `woff`/`woff2` fonts, video, PDF and files under
-1 KiB are sent unchanged. A URL that carries a content version (`/_ket/asset/<module>/v<hash>/…`)
-or names a shared chunk is cached with `public, max-age=31536000, immutable`; other asset URLs use
-`no-cache` and revalidate against the `ETag`.
+1 KiB are sent unchanged. Shared chunks and module assets whose URL version
+(`/_ket/asset/<module>/v<hash>/…`) matches the file's uncompressed content hash are cached with
+`public, max-age=31536000, immutable`. Other asset URLs use `no-cache` and revalidate against the
+`ETag`. This includes stale versions and relative CSS references that inherit a stylesheet's hash
+instead of the referenced file's own hash.
 
 Low-level callers may render an island into a standard `div`:
 
