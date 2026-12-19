@@ -7,6 +7,7 @@ import { brotliCompressSync, brotliDecompressSync, gunzipSync } from 'node:zlib'
 import { compose, createKetServer, defineModule, sqliteAdapter } from '@faifoapp/ketjs'
 import { CHUNK_FILE, createIslandCompiler } from '../packages/ketjs-view-tools/src/island-build.ts'
 import { chunkFiles } from '../packages/ketjs/src/server/assets.ts'
+import { devIslandClient } from '../packages/ketjs/src/server/dev-islands.ts'
 import { negotiateEncoding } from '../packages/ketjs/src/server/static-files.ts'
 
 /** A dependency several entries share, like `marked` in a dialog bundle. */
@@ -83,7 +84,7 @@ test('three client entries that share a library load it from one hashed chunk', 
     assert.deepEqual(brotliDecompressSync(await readFile(join(chunkDir, `${libraryChunk}.br`))), raw)
     assert.deepEqual(gunzipSync(await readFile(join(chunkDir, `${libraryChunk}.gz`))), raw)
 
-    // A change to the library renames its chunk and removes the old one with its copies.
+    // A change to the library renames its chunk but open pages can still fetch the previous build.
     await writeFile(
       join(root, 'node_modules/fixture-markdown/index.js'),
       `${library}\nexport const extra = 1`,
@@ -91,14 +92,203 @@ test('three client entries that share a library load it from one hashed chunk', 
     const rebuilt = await compiler.build(new Set([join(root, 'node_modules/fixture-markdown/index.js')]))
     assert.equal(rebuilt.size, 3)
     const after = await readdir(chunkDir)
-    assert.ok(!after.some((file) => file.startsWith(libraryChunk)))
-    assert.ok(after.some((file) => CHUNK_FILE.test(file)))
+    assert.ok(!compiler.chunks().has(libraryChunk))
+    for (const suffix of ['', '.gz', '.br']) assert.ok(after.includes(libraryChunk + suffix))
+    assert.ok(after.some((file) => file !== libraryChunk && CHUNK_FILE.test(file)))
+
+    const untracked = 'ket-chunk-UNOWNED1.mjs'
+    await writeFile(join(chunkDir, untracked), 'not from this build')
+    const input = join(root, 'node_modules/fixture-markdown/index.js')
+    await writeFile(input, library.replace(LIBRARY_MARKER, 'third generation'))
+    await compiler.build(new Set([input]))
+    const remaining = await readdir(chunkDir)
+    for (const suffix of ['', '.gz', '.br']) assert.ok(!remaining.includes(libraryChunk + suffix))
+    assert.ok(remaining.includes(untracked))
 
     // A file no entry reads rebuilds nothing.
     assert.equal((await compiler.build(new Set([join(root, 'README.md')]))).size, 0)
   } finally {
     await compiler.close()
   }
+})
+
+test('production checks every destination against all inputs before writing anything', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'ket-output-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const original = 'export const value = 42'
+  await writeFile(join(root, 'shared.mjs'), original)
+  await writeFile(join(root, 'one.mjs'), 'export { value } from "./shared.mjs"')
+  await writeFile(join(root, 'two.mjs'), original)
+  for (const output of ['two.mjs', 'shared.mjs', 'out.mjs.gz']) {
+    const compiler = await createIslandCompiler(
+      root,
+      {
+        clients: { two: { entry: 'two.mjs', output: 'out.mjs' }, one: { entry: 'one.mjs', output } },
+      },
+      { production: true },
+    )
+    try {
+      await assert.rejects(compiler.build(new Set()), /overwrite input|More than one client output/)
+      assert.equal(await readFile(join(root, 'two.mjs'), 'utf8'), original)
+      assert.equal(await readFile(join(root, 'shared.mjs'), 'utf8'), original)
+      await assert.rejects(readFile(join(root, 'out.mjs')), { code: 'ENOENT' })
+    } finally {
+      await compiler.close()
+    }
+  }
+})
+
+test('client builds distinguish module imports from strings and preserve lazy chunks across builds', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'ket-lazy-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const main = join(root, 'main.ts')
+  const lazy = join(root, 'lazy.ts')
+  await writeFile(
+    main,
+    'export const examples = ["./entry-2.mjs","./ket-chunk-ABCDEFGH.mjs"]; export const load = () => import("./lazy.ts")',
+  )
+  await writeFile(lazy, 'export default 1')
+  const config = { clients: { main: { entry: 'main.ts', output: 'assets/main.mjs' } } }
+  const build = async () => {
+    const compiler = await createIslandCompiler(root, config, { production: true })
+    try {
+      await compiler.build(new Set())
+      const [chunk] = compiler.chunks().keys()
+      assert.ok(chunk)
+      const code = await readFile(join(root, 'assets/main.mjs'), 'utf8')
+      assert.ok(code.includes('./entry-2.mjs'))
+      assert.ok(code.includes('./ket-chunk-ABCDEFGH.mjs'))
+      assert.ok(code.includes('/_ket/chunk/' + chunk))
+      return chunk
+    } finally {
+      await compiler.close()
+    }
+  }
+  const first = await build()
+  const bytes = await readFile(join(root, 'assets', first))
+  await writeFile(lazy, 'export default 2')
+  const second = await build()
+  assert.notEqual(second, first)
+  assert.equal(await build(), second)
+  assert.deepEqual(await readFile(join(root, 'assets', first)), bytes)
+  await writeFile(lazy, 'export default 3')
+  const third = await build()
+  assert.notEqual(third, second)
+  const retained = (await readdir(join(root, 'assets'))).filter((file) => CHUNK_FILE.test(file))
+  assert.deepEqual(retained.sort(), [second, third].sort())
+  const compiler = await createIslandCompiler(
+    root,
+    { clients: { ...config.clients, lazy: { entry: 'lazy.ts', output: 'assets/lazy.mjs' } } },
+    { production: true },
+  )
+  try {
+    await assert.rejects(compiler.build(new Set()), /imports another entry/)
+  } finally {
+    await compiler.close()
+  }
+})
+
+test('a failed chunk write leaves the live entry and chunk history alone', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'ket-publish-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  await writeFile(join(root, 'main.ts'), 'export const load = () => import("./lazy.ts")')
+  await writeFile(join(root, 'lazy.ts'), 'export default 1')
+  const entry = join(root, 'main.mjs')
+  const compiler = await createIslandCompiler(
+    root,
+    {
+      clients: { main: { entry: 'main.ts', output: 'main.mjs' } },
+      chunks: 'chunks',
+    },
+    { production: true },
+  )
+  try {
+    await compiler.build(new Set())
+    const history = join(root, 'chunks/.ket-chunks')
+    const saved = await readFile(history, 'utf8')
+    const [name] = compiler.chunks().keys()
+    assert.ok(name)
+    const chunk = join(root, 'chunks', name)
+    await rm(chunk)
+    await mkdir(chunk)
+    const original = await readFile(entry, 'utf8')
+    const changed = join(root, 'main.ts')
+    await writeFile(changed, 'export const load = () => import("./lazy.ts"); export const version = 2')
+    await assert.rejects(compiler.build(new Set([changed])), { code: 'EISDIR' })
+    assert.equal(await readFile(entry, 'utf8'), original)
+    assert.equal(await readFile(history, 'utf8'), saved)
+    await writeFile(history, JSON.stringify({ current: [name], previous: ['../main.mjs'] }))
+    await assert.rejects(compiler.build(new Set([changed])), /Invalid chunk history/)
+    assert.equal(await readFile(entry, 'utf8'), original)
+  } finally {
+    await compiler.close()
+  }
+})
+
+test('new chunks in a nested directory are immediately available after a scan and a miss', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 10000 })
+  const root = await mkdtemp(join(tmpdir(), 'ket-chunk-lookup-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const dir = join(root, 'nested')
+  await mkdir(dir)
+  const old = 'ket-chunk-ABCDEFGH.mjs'
+  const next = 'ket-chunk-IJKLMNOP.mjs'
+  await writeFile(join(dir, old), 'old')
+  const lookup = chunkFiles({ assets: { app: root } } as never)
+  assert.equal(await lookup(old), join(dir, old))
+  assert.equal(await lookup(next), null)
+  await writeFile(join(dir, next), 'new')
+  assert.equal(await lookup(next), join(dir, next))
+  assert.equal(await lookup('../' + next), null)
+})
+
+test('dev behavior edits only reload tabs that mounted or are loading the behavior', async () => {
+  const definitions = { shell: { src: '/island.mjs' } }
+  const behaviors = { shell: { src: '/behavior.mjs' } }
+  const mounted = new Map<string, unknown>()
+  const loading = new Map<string, unknown>()
+  let revision = 'first'
+  let reloads = 0
+  const run = new Function(
+    'definitions',
+    'behaviorDefinitions',
+    'fetch',
+    'location',
+    'mountedBehaviors',
+    'loadingBehaviors',
+    devIslandClient + '\nreturn refreshDevIslands',
+  )
+  const refresh = run(
+    definitions,
+    behaviors,
+    async () => ({
+      ok: true,
+      json: async () => ({ runtime: 'same', islands: { shell: revision }, clients: ['shell'] }),
+    }),
+    { reload: () => reloads++ },
+    mounted,
+    loading,
+  )
+  await refresh()
+  assert.equal(behaviors.shell.src, '/_ket/dev/islands/first.mjs')
+  assert.equal(definitions.shell.src, '/island.mjs')
+  await refresh({})
+  assert.equal(reloads, 0)
+  revision = 'second'
+  mounted.set('other', {})
+  await refresh({})
+  assert.equal(reloads, 0)
+  assert.equal(behaviors.shell.src, '/_ket/dev/islands/second.mjs')
+  mounted.set('shell', {})
+  await refresh({})
+  assert.equal(reloads, 0)
+  revision = 'third'
+  await refresh({})
+  assert.equal(reloads, 1)
+  mounted.clear()
+  loading.set('shell', {})
+  await refresh({})
+  assert.equal(reloads, 2)
 })
 
 test('a development build imports its chunks from the developer island URL', async (t) => {
@@ -220,6 +410,10 @@ test('assets, the view runtime and chunks are sent compressed with one ETag per 
   assert.equal(chunk.headers['cache-control'], 'public, max-age=31536000, immutable')
   assert.equal((await request('/_ket/chunk/ket-chunk-MISSING1.mjs')).status, 404)
   assert.equal((await request('/_ket/chunk/other.mjs')).status, 404)
+  await writeFile(join(chunkDir, 'ket-chunk-MISSING1.mjs'), 'newly published')
+  const published = await request('/_ket/chunk/ket-chunk-MISSING1.mjs')
+  assert.equal(published.status, 200)
+  assert.equal(await published.text(), 'newly published')
 
   const font = await raw('/_ket/asset/app/icons.woff2', 'br, gzip')
   assert.equal(font.headers['content-encoding'], undefined)

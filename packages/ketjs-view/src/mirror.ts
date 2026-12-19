@@ -173,7 +173,34 @@ export type MirrorPrefetchOptions<K extends MirrorKey, T> = Omit<
 > & { key: K }
 
 /** @experimental */
+export type MirrorProjection = {
+  data: unknown
+  tags?: readonly string[]
+  cursors?: readonly unknown[]
+}
+
+/** @experimental */
+export type MirrorStorage = {
+  read(scope: string, key: MirrorKey): Promise<MirrorProjection | undefined>
+  write(scope: string, key: MirrorKey, value: MirrorProjection): Promise<void>
+  remove(scope: string, key: MirrorKey): Promise<void>
+}
+
+/** @experimental */
+export type MirrorPersistence = {
+  /** Offer a stale fallback. A bound reader validates it, even during a load. */
+  restore(key: MirrorKey): Promise<boolean>
+  /** Copy a confirmed answer. Return undefined from project to skip it. */
+  save(key: MirrorKey, project?: (value: MirrorProjection) => MirrorProjection | undefined): Promise<boolean>
+  /** Remove the stored answer and invalidate this key in the live Mirror. */
+  invalidate(key: MirrorKey): Promise<boolean>
+  dispose(): void
+}
+
+/** @experimental */
 export type Mirror = {
+  /** Explicit storage operations bound to the current scope. */
+  persist(options: { storage: MirrorStorage }): MirrorPersistence
   read<K extends MirrorKey, T>(options: MirrorReadOptions<K, T>): MirrorReading<T>
   pages<K extends MirrorKey, C, P>(options: MirrorPagesOptions<K, C, P>): MirrorPaging<P>
   write<I, R>(options: MirrorWriteOptions<I, R>): MirrorWriting<I, R>
@@ -217,7 +244,14 @@ type Entry = {
   load: ((signal: AbortSignal) => Promise<unknown>) | null
   parse: ((raw: unknown) => unknown) | null
   pages: PagesState | null
-  restored: { data: unknown; updatedAt: number | null; cursors?: readonly unknown[] } | null
+  persisted: boolean
+  invalidated: boolean
+  restored: {
+    persisted?: boolean
+    data: unknown
+    updatedAt: number | null
+    cursors?: readonly unknown[]
+  } | null
   staleMs: number
   sharing: boolean
   // `startedAt` marks a load of the whole entry, not of one more page.
@@ -319,6 +353,9 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
   let scopeEpoch = 0
   let disposed = false
   let revisions = 0
+  let pendingStorage: Map<string, Promise<boolean>> | undefined
+  let stopStorageScope: (() => void) | undefined
+  let storageUsers = 0
 
   const clearTimers = (entry: Entry) => {
     if (entry.staleTimer) clearTimeout(entry.staleTimer)
@@ -365,6 +402,8 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
         parse: null,
         pages: null,
         restored: null,
+        persisted: false,
+        invalidated: false,
         staleMs: defaultStaleMs,
         sharing: defaultSharing,
         inflight: null,
@@ -428,18 +467,28 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
     if (entry.observers === 0) scheduleGc(entry)
   }
 
-  const commit = (entry: Entry, value: unknown, updatedAt = Date.now(), outdated = false) => {
+  const commit = (
+    entry: Entry,
+    value: unknown,
+    updatedAt = Date.now(),
+    outdated = false,
+    persisted = false,
+  ) => {
     // A confirmed answer is a new revision even when sharing keeps the same reference.
     entry.revision = ++revisions
     entry.patches = []
     entry.unsettled = false
+    entry.persisted = persisted
+    entry.invalidated = outdated
     publish(() => {
       entry.data.set(entry.sharing ? share(entry.data.peek(), value) : value)
-      entry.error.set(null)
-      entry.status.set('ready')
-      entry.fetching.set(false)
+      if (!persisted) {
+        entry.error.set(null)
+        entry.fetching.set(false)
+      }
+      if (!persisted || entry.status.peek() !== 'failed') entry.status.set('ready')
       entry.updatedAt.set(updatedAt)
-      entry.stale.set(outdated || entry.staleMs <= 0 || Date.now() - updatedAt >= entry.staleMs)
+      entry.stale.set(persisted || outdated || entry.staleMs <= 0 || Date.now() - updatedAt >= entry.staleMs)
     })
     scheduleStale(entry)
   }
@@ -517,7 +566,7 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
     }
     entry.restored = null
     if (entry.pages) entry.pages.cursors = [...(restored.cursors ?? [])]
-    commit(entry, value, restored.updatedAt ?? Date.now())
+    commit(entry, value, restored.updatedAt ?? Date.now(), false, restored.persisted)
   }
 
   const claim = (entry: Entry, kind: 'read' | 'pages') => {
@@ -757,11 +806,134 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
     publish(() => {
       for (const entry of hits) {
         entry.invalidations++
+        entry.invalidated = true
+        if (entry.restored?.persisted) entry.restored = null
         entry.stale.set(true)
         if (reloadable(entry)) loads.push(loadEntry(entry, true))
       }
     })
     return Promise.all(loads).then(() => undefined)
+  }
+
+  const persist: Mirror['persist'] = ({ storage }) => {
+    if (disposed) throw new Error('This Mirror is disposed')
+    // A restore can precede the first reader. Track A -> B -> A even then.
+    stopStorageScope ??= effect(() => {
+      const current = scopeOf()
+      untracked(() => enterScope(current))
+    })
+    storageUsers++
+    const scope = untracked(scopeOf)
+    enterScope(scope)
+    const epoch = scopeEpoch
+    let closed = false
+    const active = () => !closed && !disposed && epoch === scopeEpoch && untracked(scopeOf) === scope
+    // Serialize device mutations per scope and key, even across controller replacement.
+    // A slow device read must never hold up an invalidation or server request.
+    const pending = (pendingStorage ??= new Map())
+    const slot = (hash: string) => JSON.stringify([scope, hash])
+    const mutate = (hash: string, operation: () => Promise<void>): Promise<boolean> => {
+      const id = slot(hash)
+      const result = Promise.resolve(pending.get(id)).then(async () => {
+        if (!active()) return false
+        try {
+          await operation()
+          return active()
+        } catch {
+          return false
+        }
+      })
+      pending.set(id, result)
+      void result.finally(() => {
+        if (pending.get(id) === result) pending.delete(id)
+      })
+      return result
+    }
+
+    return {
+      async restore(key) {
+        if (!active()) return false
+        const entry = entryFor(key, scope)
+        const revision = entry.revision
+        const available = () =>
+          active() &&
+          entries.get(entry.hash) === entry &&
+          entry.revision === revision &&
+          !entry.invalidated &&
+          !entry.restored &&
+          entry.data.peek() === undefined
+        if (!available()) return false
+        scheduleGc(entry)
+        try {
+          const previous = pending.get(slot(entry.hash))
+          if (previous && !(await previous)) return false
+          if (!available()) return false
+          const stored = await storage.read(scope, JSON.parse(entry.hash))
+          if (!available() || !stored || stored.data === undefined) return false
+          if (stored.cursors !== undefined && !Array.isArray(stored.cursors)) return false
+          if (
+            stored.tags !== undefined &&
+            (!Array.isArray(stored.tags) || !stored.tags.every((tag) => typeof tag === 'string'))
+          )
+            return false
+          entry.restored = { data: stored.data, cursors: stored.cursors, updatedAt: 0, persisted: true }
+          if (!entry.tags.length && stored.tags) entry.tags = stored.tags
+          untracked(() => applyRestored(entry))
+          return !!entry.restored || entry.persisted
+        } catch {
+          return false
+        }
+      },
+      async save(key, project) {
+        if (!active()) return false
+        const hash = hashKey(key)
+        const entry = entries.get(hash)
+        if (!entry || entry.persisted || entry.invalidated || entry.patches.length || entry.unsettled)
+          return false
+        const data = entry.data.peek()
+        if (data === undefined) return false
+        const value = {
+          data,
+          tags: entry.tags,
+          ...(entry.pages ? { cursors: [...entry.pages.cursors] } : {}),
+        }
+        try {
+          const selected = project ? untracked(() => project(value)) : value
+          if (selected?.data === undefined) return false
+          return mutate(hash, () => storage.write(scope, JSON.parse(hash), selected))
+        } catch {
+          return false
+        }
+      },
+      async invalidate(key) {
+        if (!active()) return false
+        const hash = hashKey(key)
+        const removal = mutate(hash, () => storage.remove(scope, JSON.parse(hash)))
+        const entry = entries.get(hash)
+        if (entry) {
+          publish(() => {
+            if (entry.persisted) {
+              entry.persisted = false
+              entry.revision = ++revisions
+              entry.data.set(undefined)
+              entry.updatedAt.set(null)
+              entry.status.set(entry.fetching.peek() ? 'loading' : 'idle')
+              if (entry.pages) entry.pages.cursors = []
+            }
+            void invalidate((_tags, candidate) => candidate === entry.key)
+          })
+        }
+        return removal
+      },
+      dispose() {
+        if (closed) return
+        closed = true
+        if (--storageUsers === 0) {
+          stopStorageScope?.()
+          stopStorageScope = undefined
+        }
+      },
+    }
   }
 
   const detach = () => {
@@ -787,6 +959,7 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
 
   return {
     attached,
+    persist,
 
     read<K extends MirrorKey, T>(opts: MirrorReadOptions<K, T>): MirrorReading<T> {
       if (disposed) throw new Error('This Mirror is disposed')
@@ -1042,6 +1215,8 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
       const out: MirrorSnapshotEntry[] = []
       for (const entry of entries.values()) {
         const restored = entry.restored
+        // A snapshot has no fallback marker. Never promote a device projection to a server answer.
+        if (entry.persisted || restored?.persisted) continue
         const data = restored ? restored.data : entry.data.peek()
         if (data === undefined) continue
         const cursors = restored ? restored.cursors : entry.pages?.cursors
@@ -1066,7 +1241,7 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
       let restored = 0
       for (const item of snapshot.entries) {
         const entry = entryFor(item.key, scope)
-        if (entry.data.peek() !== undefined || entry.inflight) continue
+        if ((!entry.persisted && entry.data.peek() !== undefined) || entry.inflight) continue
         entry.restored = {
           data: item.data,
           updatedAt: typeof item.updatedAt === 'number' ? item.updatedAt : null,
@@ -1110,6 +1285,8 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
     dispose(): void {
       if (disposed) return
       disposed = true
+      stopStorageScope?.()
+      stopStorageScope = undefined
       for (const controller of writeControllers) controller.abort()
       listeners?.abort()
       listeners = null

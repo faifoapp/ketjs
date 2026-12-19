@@ -1,7 +1,6 @@
 // One server function, three surfaces: an HTTP endpoint, the typed client that
 // calls it, and an agent tool descriptor — all read off the same manifest entry.
 
-import { isVersioned } from './assets.ts'
 import { createStaticFiles } from './static-files.ts'
 import { devIslandAssets, devIslandClient, serveDevIslandAsset } from './dev-islands.ts'
 import { createServer } from 'node:http'
@@ -1181,15 +1180,17 @@ export async function createHttpServer(
         // loads as a page asset, so it is the list of things that get served.
         const type = assetType(rel)
         if (type === undefined) break
-        // A URL that names its own content can never go stale, so it is kept
-        // rather than revalidated. Anything else keeps the old answer: safe,
-        // and revalidated every time against its ETag, which is what versioning is for.
         const sent = await staticFiles
-          .send(req, res, file, {
-            'content-type': contentType(type),
-            'cache-control':
-              isVersioned(rel) || mount.immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
-          })
+          .send(
+            req,
+            res,
+            file,
+            {
+              'content-type': contentType(type),
+              'cache-control': mount.immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+            },
+            mount.prefix === '/_ket/asset/' ? rel.split('/')[1] : undefined,
+          )
           .catch(() => false)
         if (sent) return
         break

@@ -73,6 +73,7 @@ test('npm run dev in a scaffold rebuilds one browser island and keeps the server
   await mkdir(join(root, 'modules', 'browser'))
   await mkdir(join(root, 'modules', 'assets'))
   const client = (text: string) => 'export default () => () => <div>' + text + '</div>'
+  await writeFile(join(root, 'modules/browser/shell.ts'), 'export default () => 42')
   const counter = join(root, 'modules/browser/counter.tsx')
   await writeFile(join(root, 'modules/browser/note.tsx'), client('initial note'))
   await writeFile(
@@ -82,6 +83,7 @@ test('npm run dev in a scaffold rebuilds one browser island and keeps the server
         counter: { entry: 'modules/browser/counter.tsx', output: 'modules/assets/counter.mjs' },
         note: { entry: 'modules/browser/note.tsx', output: 'modules/assets/note.mjs' },
       },
+      clients: { shell: { entry: 'modules/browser/shell.ts', output: 'modules/assets/shell.mjs' } },
       browserOnly: ['modules/browser'],
     }),
   )
@@ -93,6 +95,7 @@ test('npm run dev in a scaffold rebuilds one browser island and keeps the server
       'const counter = () => () => html`<div>initial counter</div>`',
       'const note = () => () => html`<div>initial note</div>`',
       'const module = defineModule({ name: "shop", assets: new URL("./modules/assets/", import.meta.url),',
+      '  behaviors: { shell: { client: "shell.mjs" } },',
       '  islands: { counter: { view: counter, client: "counter.mjs" }, note: { view: note, client: "note.mjs" } } })',
       'export const deployment = defineDeployment({ name: "shop", modules: [module], headless: true,',
       '  serve: { routes: () => ({',
@@ -131,7 +134,11 @@ test('npm run dev in a scaffold rebuilds one browser island and keeps the server
     }
     throw new Error(logs)
   }
-  type Snapshot = { runtime: string; islands: { counter: string; note: string } }
+  type Snapshot = {
+    runtime: string
+    clients: string[]
+    islands: { counter: string; note: string; shell: string }
+  }
   const manifest = '/_ket/dev/islands/manifest.json'
   const snapshot = async () => (await (await fetch(base + manifest)).json()) as Snapshot
   const runtime = async () => (await (await fetch(base + '/probe')).json()) as { pid: number; round: number }
@@ -145,6 +152,10 @@ test('npm run dev in a scaffold rebuilds one browser island and keeps the server
       const value = await snapshot()
       return value.islands.counter ? value : undefined
     })
+    assert.deepEqual(before.clients, ['shell'])
+    const behavior = await fetch(base + '/_ket/dev/islands/' + before.islands.shell + '.mjs')
+    assert.equal(behavior.status, 200)
+    assert.match(await behavior.text(), /42/u)
     const original = await runtime()
     assert.match(await (await fetch(base)).text(), /initial counter/u)
     assert.match(await (await fetch(base + '/_ket/islands.js')).text(), /refreshDevIslands/u)

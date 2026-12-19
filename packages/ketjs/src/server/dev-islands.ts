@@ -45,16 +45,27 @@ const failedIslandVersions = new Map()
 const refreshDevIslands = async (manager) => {
   const response = await fetch('${prefix}manifest.json', { cache: 'no-store' })
   if (!response.ok) return
-  const { runtime, islands: versions } = await response.json()
+  const { runtime, islands: versions, clients = [] } = await response.json()
   if (devRuntime && devRuntime !== runtime) {
     location.reload()
     return
   }
   devRuntime = runtime
   for (const [name, hash] of Object.entries(versions)) {
+    const src = '${prefix}' + hash + '.mjs'
+    if (clients.includes(name) && Object.hasOwn(behaviorDefinitions, name)) {
+      const behavior = behaviorDefinitions[name]
+      if (behavior.src === src) continue
+      // Inactive behaviors pick up the new URL on their next mount without losing form drafts.
+      if (manager && (mountedBehaviors.has(name) || loadingBehaviors.has(name))) {
+        location.reload()
+        return
+      }
+      behavior.src = src
+      continue
+    }
     if (!Object.hasOwn(definitions, name)) continue
     const definition = definitions[name]
-    const src = '${prefix}' + hash + '.mjs'
     if (definition.src === src || failedIslandVersions.get(name) === hash) continue
     const placed = [...document.querySelectorAll(ISLAND_SELECTOR)].filter(
       (element) => element.getAttribute('data-island') === name,

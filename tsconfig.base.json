@@ -17,6 +17,7 @@
       "@faifoapp/ketjs-view": ["./packages/ketjs-view/src/index.ts"],
       "@faifoapp/ketjs-view/i18n": ["./packages/ketjs-view/src/i18n.ts"],
       "@faifoapp/ketjs-view/mirror": ["./packages/ketjs-view/src/mirror.ts"],
+      "@faifoapp/ketjs-view/mirror-indexeddb": ["./packages/ketjs-view/src/mirror-indexeddb.ts"],
       "@faifoapp/ketjs-view/store": ["./packages/ketjs-view/src/store.ts"],
       "@faifoapp/ketjs-view/jsx-runtime": ["./packages/ketjs-view/src/jsx-runtime.ts"],
       "@faifoapp/ketjs-view/jsx-dev-runtime": ["./packages/ketjs-view/src/jsx-dev-runtime.ts"],
