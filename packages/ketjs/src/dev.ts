@@ -79,6 +79,7 @@ export async function serveSourceDev(cli: URL, command: string, args: string[]):
 
   let compiler: Compiler | undefined
   let browserOnly: string[] = []
+  let clients: string[] = []
   let configured = false
   let revisions: Record<string, string> = Object.create(null)
   let runtime = randomUUID()
@@ -118,8 +119,11 @@ export async function serveSourceDev(cli: URL, command: string, args: string[]):
     running = { child, exited }
   }
   const isRunning = () => running && running.child.exitCode === null && running.child.signalCode === null
-  const publish = async (islands: Record<string, string>) => {
-    await writeFile(join(browserDir, 'manifest.next'), JSON.stringify({ runtime, islands }))
+  const publish = async (islands: Record<string, string>, clientNames: string[]) => {
+    await writeFile(
+      join(browserDir, 'manifest.next'),
+      JSON.stringify({ runtime, islands, clients: clientNames }),
+    )
     await rename(join(browserDir, 'manifest.next'), join(browserDir, 'manifest.json'))
   }
 
@@ -167,12 +171,15 @@ export async function serveSourceDev(cli: URL, command: string, args: string[]):
     const reloadConfig = !configured || dirty.has(configFile) || dirty.has(root)
     let candidate = compiler
     let clientPaths = browserOnly
+    let clientNames = clients
     try {
       if (reloadConfig) {
         candidate = undefined
         clientPaths = []
+        clientNames = []
         if (existsSync(configFile)) {
           const config = JSON.parse(await readFile(configFile, 'utf8')) as BrowserConfig
+          clientNames = Object.keys(config.clients ?? {})
           clientPaths = (config.browserOnly ?? []).map((path) => {
             const absolute = resolve(root, path)
             if (!relative(root, absolute) || !within(absolute, root))
@@ -218,7 +225,8 @@ export async function serveSourceDev(cli: URL, command: string, args: string[]):
         runtime = randomUUID()
       }
       if (closing) return
-      await publish(next)
+      await publish(next, clientNames)
+      clients = clientNames
       revisions = next
       if (reloadConfig) {
         await compiler?.close()
@@ -234,7 +242,7 @@ export async function serveSourceDev(cli: URL, command: string, args: string[]):
     } catch (error) {
       if (!closing && !isRunning()) {
         await stop()
-        await publish(revisions)
+        await publish(revisions, clients)
         if (!closing) start()
       }
       throw error

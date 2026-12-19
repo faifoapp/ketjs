@@ -74,7 +74,9 @@ For a scaffolded app's `npm run dev`, use the **Development islands** contract i
 `quick-start.md`. A `browserOnly` path is used exclusively by browser code; shared
 rendering sources follow the server restart path. Declare every browser bundle (islands, dialogs,
 a shell) in `ket.dev.json` (`islands`, `clients`) so they share chunks; do not hand-roll a separate
-esbuild call per entry. Give an island the page places but does not show at first (a dialog host)
+esbuild call per entry. Match behavior keys in `clients` to the module's `behaviors` keys.
+Keep output paths separate from sources. In-place builds keep two distinct chunk sets per
+directory. Preserve `.ket-chunks` between builds and retain older files separately for longer rollbacks. Give an island the page places but does not show at first (a dialog host)
 `load: 'idle'`, and read its initial state when it mounts (`rendering.md`, *When island modules load*).
 
 `ket serve` binds to `127.0.0.1` by default. Set `HOST=0.0.0.0` when a deployment needs to listen
@@ -338,6 +340,10 @@ Rules that hold in every case:
   result, because a task has no cache, deduplication or invalidation.
 - **Responses are validated.** Check `response.ok`, then run `parse` on the payload. A TypeScript
   assertion is not validation. Separate loading, a valid empty result and an error.
+- **Persist selected server answers** with `mirror.persist({ storage })` where the installed version
+  exposes it. Restore in the client after verifying scope, keep the server read running and save only
+  approved projections. The app owns encryption and purge. See `view-mirror.md` for the optional
+  `mirror-indexeddb` adapter, invalidation and disposal.
 - **Version gate.** Stores and Mirror need ketjs-view 0.8.0 or later. Form sessions need 0.4.0 or later.
   If the consumer runs an older ketjs-view, do **not** build a substitute (a cache, a store-like
   object, a draft manager). Use the documented pattern for that version, such as the cancellable

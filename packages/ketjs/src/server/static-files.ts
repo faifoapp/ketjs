@@ -7,6 +7,7 @@
 // video, PDF) are sent unchanged, since compressing them again costs time and saves
 // nothing.
 
+import { assetVersion } from './assets.ts'
 import { createHash } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import { promisify } from 'node:util'
@@ -60,6 +61,7 @@ type Variant = { body: Buffer; etag: string }
 type Entry = {
   mtimeMs: number
   size: number
+  version: string
   raw: Variant
   encoded: Map<Encoding, Promise<Variant | null>>
   bytes: number
@@ -77,6 +79,7 @@ export type StaticFiles = {
     res: ServerResponse,
     file: string,
     headers: { 'content-type': string; 'cache-control': string },
+    requestedVersion?: string,
   ): Promise<boolean>
 }
 
@@ -116,11 +119,12 @@ export function createStaticFiles({ maxBytes = 64 * 1024 * 1024 }: { maxBytes?: 
     }
     const body = await readFile(file).catch(() => null)
     if (!body) return null
-    const digest = createHash('sha256').update(body).digest('base64url').slice(0, 27)
+    const digest = createHash('sha256').update(body).digest()
     const entry: Entry = {
       mtimeMs: info.mtimeMs,
       size: info.size,
-      raw: { body, etag: `"${digest}"` },
+      version: assetVersion(digest),
+      raw: { body, etag: `"${digest.toString('base64url').slice(0, 27)}"` },
       encoded: new Map(),
       bytes: body.byteLength,
     }
@@ -163,13 +167,15 @@ export function createStaticFiles({ maxBytes = 64 * 1024 * 1024 }: { maxBytes?: 
   }
 
   return {
-    async send(req, res, file, headers) {
+    async send(req, res, file, headers, requestedVersion) {
       const entry = await load(file)
       if (!entry) return false
       const shrinks = compressible(headers['content-type']) && entry.raw.body.byteLength >= MIN_BYTES
       const encoding = shrinks ? negotiateEncoding(req.headers['accept-encoding']) : null
       const variant = (encoding && (await encode(file, entry, encoding).catch(() => null))) || entry.raw
       const out: Record<string, string | number> = { ...headers, etag: variant.etag }
+      // Relative URLs in CSS inherit the stylesheet's version, not the child's.
+      if (requestedVersion === entry.version) out['cache-control'] = 'public, max-age=31536000, immutable'
       if (shrinks) out.vary = 'Accept-Encoding'
       if (variant !== entry.raw) out['content-encoding'] = encoding as Encoding
       const fresh = (req.headers['if-none-match'] ?? '')

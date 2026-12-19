@@ -46,8 +46,14 @@ This build compiles the view package independently, without the application serv
 - optimistic writes with rollback and idempotency keys;
 - cursor pages and a scope-bound snapshot for a server-render handoff.
 
-It performs no I/O of its own, so any HTTP, GraphQL or SDK transport works. Nothing loads before
-`attach(lifetime)`, so a server render stays pure. A change of `scope` drops every cached answer.
+Any HTTP, GraphQL or SDK transport works. Automatic loads start with `attach(lifetime)`. A change
+of `scope` drops the in-memory answers. In the client, `mirror.persist({ storage })` provides explicit
+`restore(key)`, `save(key, project?)`, `invalidate(key)` and `dispose()`. Restored projections are stale
+and pass through the reader's parser. Server responses take precedence. Snapshots omit device
+fallbacks, including projections awaiting their first reader. Supply a `MirrorStorage` or
+import `createIndexedDBStorage({ name })` from `@faifoapp/ketjs-view/mirror-indexeddb`. The application
+owns session checks, encryption, expiry and purge. The root build retains Mirror JavaScript source maps
+in `.build` and omits them from the package because they reference unpublished source files.
 `createMirror` and its types are also exported from the root `@faifoapp/ketjs-view` entry point.
 Read [Server state with Mirror](../docs/content/docs/view-mirror.md).
 

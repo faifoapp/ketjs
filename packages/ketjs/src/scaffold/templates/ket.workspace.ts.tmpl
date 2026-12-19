@@ -1,10 +1,10 @@
 import { defineDeployment, json } from '@faifoapp/ketjs'
-import __NAME__ from './modules/__NAME__.ts'
+import appModule from './modules/__NAME__.ts'
 
 // A deployment is the complete module composition that migrates and runs.
 export const deployment = defineDeployment({
   name: '__NAME__',
-  modules: [__NAME__],
+  modules: [appModule],
   headless: true,
   worker: { queues: { default: 1 } },
   serve: {

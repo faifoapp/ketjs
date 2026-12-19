@@ -108,6 +108,9 @@ export type {
 export { createMirror } from './mirror.ts'
 export type {
   MirrorKey,
+  MirrorProjection,
+  MirrorStorage,
+  MirrorPersistence,
   MirrorStatus,
   MirrorRetry,
   MirrorOptions,
