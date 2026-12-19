@@ -1215,6 +1215,8 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
       const out: MirrorSnapshotEntry[] = []
       for (const entry of entries.values()) {
         const restored = entry.restored
+        // A snapshot has no fallback marker. Never promote a device projection to a server answer.
+        if (entry.persisted || restored?.persisted) continue
         const data = restored ? restored.data : entry.data.peek()
         if (data === undefined) continue
         const cursors = restored ? restored.cursors : entry.pages?.cursors

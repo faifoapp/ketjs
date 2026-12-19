@@ -260,7 +260,8 @@ export function invalidateCatalog() {
   For pages, save an array of pages and the corresponding `cursors`. A restored value is always stale,
   even with infinite `staleMs`. It can appear while the request runs, without cancelling that request.
   An answer already loaded, seeded or staged by the server wins. A successful restore before binding
-  means the projection is staged. The first reader still validates it.
+  means the projection is staged. The first reader still validates it. `mirror.snapshot()` omits
+  staged and displayed device projections until a server answer or a trusted seed replaces them.
 - Call `saveCatalog()` after the server confirms an answer. Omitting the projection function saves
   the whole answer, tags and page cursors. Returning `undefined` skips the write. Mirror skips missing,
   invalidated, pending optimistic and device-only answers. Treat projection inputs as immutable.

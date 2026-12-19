@@ -55,6 +55,45 @@ test('only explicit projections cross tabs, canonical keys stay scoped and cold 
   tab.dispose()
 })
 
+for (const phase of ['staged', 'bound']) {
+  test(`snapshots omit ${phase} device fallbacks and retain server answers`, async () => {
+    const storage = memory()
+    await storage.write('', key, { data: 'device' })
+    const source = createMirror({ staleMs: Infinity })
+    const cache = source.persist({ storage })
+    source.seed(['other'], 'confirmed')
+    const read = { key: () => key, load: async () => 'live', parse }
+    const bound = phase === 'bound' ? source.read(read) : undefined
+    assert.equal(await cache.restore(key), true)
+    assert.equal(source.peek(key), phase === 'bound' ? 'device' : undefined)
+
+    const target = createMirror({ staleMs: Infinity })
+    const targetCache = target.persist({ storage })
+    const reading = target.read(read)
+    const snapshot = source.snapshot()
+    assert.deepEqual(
+      snapshot.entries.map((entry) => entry.key),
+      [['other']],
+    )
+    assert.equal(target.restore(snapshot), 1)
+    assert.equal(reading.data(), undefined)
+    assert.equal(await targetCache.save(key), false)
+    assert.equal(await targetCache.invalidate(key), true)
+    assert.equal(reading.data(), undefined)
+    target.attach(new AbortController().signal)
+    await tick()
+    assert.equal(reading.data(), 'live')
+    assert.equal(await targetCache.save(key), true)
+    await (bound ?? source.read(read)).refetch()
+    assert.deepEqual(
+      source.snapshot().entries.map((entry) => entry.data),
+      ['confirmed', 'live'],
+    )
+    source.dispose()
+    target.dispose()
+  })
+}
+
 test('a fallback is validated without interrupting a server request, including pages', async () => {
   const storage = memory()
   await storage.write('', key, { data: ['cached'], cursors: [null] })
