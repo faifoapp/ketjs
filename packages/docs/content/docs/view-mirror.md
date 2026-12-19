@@ -224,6 +224,65 @@ In the browser, `restore(snapshot)` before the first read. The reading that bind
 runs its own `parse` on it, so server data passes the same validation as a response, and invalid data
 is loaded instead. Fresh restored data is not loaded again until `staleMs` passes.
 
+## Persist selected answers
+
+In a client runtime, call `mirror.persist({ storage })` after establishing the session and scope.
+Reads and writes to storage are explicit. They run even before `attach()`, so keep these calls out of
+server renders. Import the IndexedDB adapter separately. It opens the dedicated database only when
+an operation runs.
+
+```ts
+// File: src/client/catalog-cache.ts
+import { createIndexedDBStorage } from '@faifoapp/ketjs-view/mirror-indexeddb'
+import { mirror } from './mirror.ts'
+
+const storage = createIndexedDBStorage({ name: 'shop-public-catalog-v1' })
+export const cache = mirror.persist({ storage })
+const key = ['catalog', 'public'] as const
+
+export function warmCatalog() {
+  return cache.restore(key)
+}
+
+export function saveCatalog() {
+  return cache.save(key, ({ data }) => {
+    if (!Array.isArray(data)) return undefined
+    return { data: data.map(({ id, title }) => ({ id, title })) }
+  })
+}
+
+export function invalidateCatalog() {
+  return cache.invalidate(key)
+}
+```
+
+- Start `warmCatalog()` alongside the ordinary read. The read's parser must accept the projection.
+  For pages, save an array of pages and the corresponding `cursors`. A restored value is always stale,
+  even with infinite `staleMs`. It can appear while the request runs, without cancelling that request.
+  An answer already loaded, seeded or staged by the server wins. A successful restore before binding
+  means the projection is staged. The first reader still validates it.
+- Call `saveCatalog()` after the server confirms an answer. Omitting the projection function saves
+  the whole answer, tags and page cursors. Returning `undefined` skips the write. Mirror skips missing,
+  invalidated, pending optimistic and device-only answers. Treat projection inputs as immutable.
+- `cache.invalidate(key)` drops any device fallback, invalidates the live entry and requests removal
+  from storage. It waits for storage, while attached readers refresh independently. Ordinary
+  `mirror.invalidate(tag)` affects memory only. Each Mirror queues device mutations by scope and key.
+- All three operations resolve to a boolean. A miss, superseded restore, invalid bound projection,
+  blocked database, unavailable storage or quota failure returns `false`. Keep the server path running.
+  Dispose the controller with `cache.dispose()` when leaving the session and create a new one for
+  each scope. A scope change or disposal discards late reads. An adapter write already running can
+  still finish. Disposal does not purge storage.
+
+A custom `MirrorStorage` provides async `read(scope, key)`, `write(scope, key, projection)` and
+`remove(scope, key)`. Keys are canonical JSON arrays. A read returns `undefined` for a miss or a
+`MirrorProjection` with `data` and optional `tags` and `cursors`. The built-in adapter uses a dedicated
+IndexedDB database and stores the projection as supplied. Another tab with the same origin, database,
+scope and key can restore it after a write completes. There is no live broadcast.
+
+The application owns authentication, namespaces, expiry, storage limits, encryption, logout purge
+and coordination across tabs, including fencing late writes. Use a custom adapter for these policies.
+Never use a stored answer to grant permissions or authorize an edit.
+
 ## Defaults
 
 | Option | Default | Note |
@@ -239,7 +298,7 @@ is loaded instead. Fresh restored data is not loaded again until `staleMs` passe
 ## What Mirror does not do
 
 - It does not normalise entities across keys. Invalidate by tag instead.
-- It does not persist the cache between sessions.
+- It only persists answers the application explicitly saves.
 - It does not suspend rendering. A view reads `status()` and `data()`.
 - It does not freeze data. Treat answers as immutable and change cached values through `optimistic` or
   `seed`, so structural sharing stays correct.

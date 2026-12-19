@@ -333,6 +333,9 @@ export type Markup = {
 
 ## Mirror (type, experimental)
 export type Mirror = {
+    persist(options: {
+        storage: MirrorStorage;
+    }): MirrorPersistence;
     read<K extends MirrorKey, T>(options: MirrorReadOptions<K, T>): MirrorReading<T>;
     pages<K extends MirrorKey, C, P>(options: MirrorPagesOptions<K, C, P>): MirrorPaging<P>;
     write<I, R>(options: MirrorWriteOptions<I, R>): MirrorWriting<I, R>;
@@ -393,9 +396,24 @@ export type MirrorPatch = {
     update<T>(key: MirrorKey, fn: (current: T | undefined) => T): void;
 };
 
+## MirrorPersistence (type, experimental)
+export type MirrorPersistence = {
+    restore(key: MirrorKey): Promise<boolean>;
+    save(key: MirrorKey, project?: (value: MirrorProjection) => MirrorProjection | undefined): Promise<boolean>;
+    invalidate(key: MirrorKey): Promise<boolean>;
+    dispose(): void;
+};
+
 ## MirrorPrefetchOptions (type, experimental)
 export type MirrorPrefetchOptions<K extends MirrorKey, T> = Omit<MirrorReadOptions<K, T>, 'key' | 'keepPrevious' | 'pollMs'> & {
     key: K;
+};
+
+## MirrorProjection (type, experimental)
+export type MirrorProjection = {
+    data: unknown;
+    tags?: readonly string[];
+    cursors?: readonly unknown[];
 };
 
 ## MirrorReadOptions (type, experimental)
@@ -449,6 +467,13 @@ export type MirrorSnapshotEntry = {
 
 ## MirrorStatus (type, experimental)
 export type MirrorStatus = 'idle' | 'loading' | 'ready' | 'failed';
+
+## MirrorStorage (type, experimental)
+export type MirrorStorage = {
+    read(scope: string, key: MirrorKey): Promise<MirrorProjection | undefined>;
+    write(scope: string, key: MirrorKey, value: MirrorProjection): Promise<void>;
+    remove(scope: string, key: MirrorKey): Promise<void>;
+};
 
 ## MirrorWriteContext (type, experimental)
 export type MirrorWriteContext = {
