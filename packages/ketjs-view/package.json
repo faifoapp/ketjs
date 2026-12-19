@@ -1,6 +1,6 @@
 {
   "name": "@faifoapp/ketjs-view",
-  "version": "1.1.0-rc.5",
+  "version": "1.1.0-rc.6",
   "description": "ketjs-view layer — signals, surgical DOM rendering, SSR, hydration and islands. Browser-safe, zero dependencies.",
   "type": "module",
   "license": "MIT",
@@ -41,6 +41,10 @@
     "./mirror": {
       "types": "./dist/mirror.d.ts",
       "default": "./dist/mirror.js"
+    },
+    "./mirror-indexeddb": {
+      "types": "./dist/mirror-indexeddb.d.ts",
+      "default": "./dist/mirror-indexeddb.js"
     },
     "./store": {
       "types": "./dist/store.d.ts",

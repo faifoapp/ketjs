@@ -340,6 +340,10 @@ Rules that hold in every case:
   result, because a task has no cache, deduplication or invalidation.
 - **Responses are validated.** Check `response.ok`, then run `parse` on the payload. A TypeScript
   assertion is not validation. Separate loading, a valid empty result and an error.
+- **Persist selected server answers** with `mirror.persist({ storage })` where the installed version
+  exposes it. Restore in the client after verifying scope, keep the server read running and save only
+  approved projections. The app owns encryption and purge. See `view-mirror.md` for the optional
+  `mirror-indexeddb` adapter, invalidation and disposal.
 - **Version gate.** Stores and Mirror need ketjs-view 0.8.0 or later. Form sessions need 0.4.0 or later.
   If the consumer runs an older ketjs-view, do **not** build a substitute (a cache, a store-like
   object, a draft manager). Use the documented pattern for that version, such as the cancellable
