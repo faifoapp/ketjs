@@ -54,8 +54,10 @@ A [page routing](../docs/content/docs/view-router.md) behavior can use `defineRo
 from `@faifoapp/ketjs-view` or call `attachRouter(navigation, options)` inside an existing behavior.
 The shell sends matching URLs to the router and uses its fragment transport when the router declines.
 With a router attached, Back and Forward cancel pending fragment requests. Returning to the
-page still on screen keeps the mounted view and its draft. Without a router, links that only add
-or remove an empty `#` continue to use fragment navigation and save the scroll position.
+page still on screen keeps the mounted view and its draft. If a fragment request interrupted
+the local loader, returning via history or an anchor restarts that loader. The shell commits a
+fragment URL when it replaces the slots, before waiting for browser behaviors. Without a router,
+links that only add or remove an empty `#` continue to use fragment navigation and save the scroll position.
 
 Assets, the view runtime and chunks are sent with brotli or gzip compression. A module asset
 inherits immutable caching only when the requested version matches its own content hash.

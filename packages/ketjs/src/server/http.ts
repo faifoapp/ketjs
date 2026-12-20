@@ -410,6 +410,9 @@ const loadingBehaviors = new Map()
 let navigation
 let router = null
 let localPage = null
+// A fragment request can interrupt a local render before it replaces the outlet.
+// Its aborted loader cannot finish if history or an anchor returns to this page.
+const canKeepPage = () => !localPage?.lifetime.signal.aborted
 const releaseLocalPage = () => {
   const page = localPage
   localPage = null
@@ -719,7 +722,7 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
   requireActive(options.signal)
   const from = new URL(location.href)
   const anchorOnly = anchorChange(from.href, target.href)
-  if (mode !== 'pop' && anchorOnly && options.local !== false && router?.resolve(target)) {
+  if (mode !== 'pop' && anchorOnly && canKeepPage() && options.local !== false && router?.resolve(target)) {
     navigateAnchor(target, mode)
     return
   }
@@ -789,13 +792,12 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
     const finalUrl = navigationUrl(response, target)
     fallback = finalUrl.href
     if (!response.ok) throw Object.assign(new Error('server refused the navigation request'), { status: response.status, retryable: response.status >= 500 })
-    // On traversal the browser has already changed the URL. Once the slots change,
-    // another pop during behavior loading must leave from the newly visible page.
-    const changed = await applyResponse(response, controller.signal, () => {
-      if (mode === 'pop' && pageHistory) rememberPage()
-    })
+    // Commit the router's history entry together with the slots. A traversal or
+    // anchor during behavior loading must start from the newly visible page.
+    const commit = pageHistory ? () => trackPage(mode, finalUrl) : undefined
+    const changed = await applyResponse(response, controller.signal, commit)
     requireActive(controller.signal)
-    trackPage(mode, finalUrl)
+    if (!commit) trackPage(mode, finalUrl)
     focusAfterNavigation(finalUrl, changed, scroll, context)
     event('ket:navigation-complete', { url: finalUrl.href, mode })
   } catch (caught) {
@@ -868,12 +870,13 @@ const popPage = (pop) => {
   }
   if (current?.index !== undefined && current.index !== entry?.index)
     pageHistory.positions.set(current.index, { __ketScroll: [window.scrollX, window.scrollY], __ketContext: captureContext() })
-  if (current && samePage(current.url, target.href)) {
+  const returning = current && samePage(current.url, target.href)
+  if (returning && canKeepPage()) {
     if (current.url === target.href && current.historyIndex === index) rememberPage()
     else navigateAnchor(target, 'pop', position)
     return
   }
-  if (current && router.beforeLeave) {
+  if (current && !returning && router.beforeLeave) {
     const delta = index - current.historyIndex
     if (delta) {
       guardedPop = { from: current, to: index, delta, target, restoring: true, approved: false }
@@ -913,7 +916,7 @@ document.addEventListener('click', (click) => {
   if (target.origin !== location.origin) return
   const anchorOnly = router ? anchorChange(location.href, target.href)
     : target.pathname === location.pathname && target.search === location.search && target.hash !== location.hash
-  if (anchorOnly) {
+  if (anchorOnly && canKeepPage()) {
     if (router?.resolve(target)) {
       click.preventDefault()
       navigateAnchor(target, 'push')

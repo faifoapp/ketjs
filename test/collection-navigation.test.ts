@@ -91,16 +91,18 @@ const runtime = (source: string) => {
   }
   let fetcher = async (_url: URL, _init: RequestInit): Promise<Response> => new Response('rows')
   let applications = 0
+  let applied: Response | undefined
   const requireActive = (signal?: AbortSignal) => {
     if (signal?.aborted) throw new DOMException('Navigation aborted', 'AbortError')
   }
   let syncBehaviors = async () => {}
-  const applyResponse = async (_response: Response, signal: AbortSignal, onApplied: () => void) => {
+  const applyResponse = async (response: Response, signal: AbortSignal, onApplied?: () => void) => {
     requireActive(signal)
     applications++
+    applied = response
     document.activeElement = document.body
     viewport.scrollLeft = viewport.scrollTop = 0
-    onApplied()
+    onApplied?.()
     await syncBehaviors()
     requireActive(signal)
     return []
@@ -180,6 +182,7 @@ const runtime = (source: string) => {
     window,
     viewport,
     applications: () => applications,
+    applied: () => applied,
     behaviors: (fn: typeof syncBehaviors) => {
       syncBehaviors = fn
     },
@@ -445,6 +448,107 @@ test('collection navigation uses the shared bootstrap for every route', async (t
         }
       },
     )
+    await t.test('returning to an interrupted local page restarts its loader exactly once', async () => {
+      for (const action of ['Forward', 'Back to anchor', 'native hash', 'link', 'menu']) {
+        const app = session(source, true)
+        const guards: string[] = []
+        const loads: AbortSignal[] = []
+        const first = Promise.withResolvers<string>()
+        const fragment = Promise.withResolvers<Response>()
+        const requests: AbortSignal[] = []
+        let screen = ''
+        app.history.replaceState({}, '', action === 'Back to anchor' ? '/b#lines' : '/a')
+        app.registerRouter({
+          beforeLeave: ({ from, to }) => {
+            guards.push(from.pathname + ' -> ' + to.pathname)
+            return true
+          },
+          resolve: (url) =>
+            url.pathname === '/b'
+              ? {
+                  outlet: app.outlet,
+                  async render(_outlet, signal) {
+                    loads.push(signal)
+                    screen = 'loading'
+                    const result = loads.length === 1 ? await first.promise : 'order data'
+                    if (!signal.aborted) screen = result
+                  },
+                }
+              : undefined,
+        })
+        if (action === 'Back to anchor') await app.navigate('/a')
+        const loading = app.navigate('/b')
+        await new Promise<void>((resolve) => setImmediate(resolve))
+        assert.equal(screen, 'loading')
+        const applied = app.applications()
+        app.fetch(async (_url, init) => {
+          requests.push(init.signal!)
+          return fragment.promise
+        })
+        guards.length = 0
+        const traverse = action === 'Forward' || action === 'Back to anchor'
+        const leaving = traverse ? app.back() : app.navigate('/a')
+        await new Promise<void>((resolve) => setImmediate(resolve))
+        if (traverse) await leaving
+        assert.equal(loads[0].aborted, true)
+        assert.equal(requests.length, 1)
+        if (action === 'Forward') await app.back(-1)
+        else if (action === 'Back to anchor') await app.back()
+        else if (action === 'native hash') await app.nativeHash('#lines')
+        else if (action === 'link') assert.equal(await app.click('#lines'), true)
+        else await app.navigate('#lines')
+        assert.equal(screen, 'order data', action)
+        assert.equal(requests[0].aborted, true)
+        first.resolve('stale order')
+        fragment.resolve(new Response('stale fragment'))
+        await Promise.all([loading, leaving])
+        await new Promise<void>((resolve) => setImmediate(resolve))
+        assert.equal(screen, 'order data')
+        assert.equal(app.applications(), applied)
+        assert.deepEqual(guards, ['/b -> /a'])
+        assert.deepEqual(
+          loads.map((signal) => signal.aborted),
+          [true, false],
+        )
+        assert.equal(app.location.href, 'http://example.test/b' + (action === 'Forward' ? '' : '#lines'))
+        assert.equal(app.entries.length, action === 'Forward' ? 2 : 3)
+        assert.equal(app.completions.at(-1)?.url, app.location.href)
+        assert.equal(app.attributes.size, 0)
+      }
+    })
+    await t.test('Back and hash changes see the applied fragment while behaviors are loading', async () => {
+      for (const mode of ['push', 'replace']) {
+        for (const back of [true, false]) {
+          const app = session(source, true)
+          app.history.replaceState({}, '', '/b')
+          app.registerRouter({ resolve: () => undefined })
+          await app.nativeHash('#lines')
+          app.fetch(async (url) => new Response(url.pathname))
+          const pending = Promise.withResolvers<void>()
+          const applied = Promise.withResolvers<void>()
+          app.behaviors(() => {
+            applied.resolve()
+            return pending.promise
+          })
+          const visit = app.navigate('/c', mode)
+          await applied.promise
+          assert.equal(await app.applied()?.clone().text(), '/c')
+          assert.equal(app.location.pathname, '/c')
+          app.behaviors(async () => {})
+          if (back) await app.back()
+          else await app.nativeHash('#details')
+          pending.resolve()
+          await visit
+          const destination = back ? (mode === 'push' ? '/b#lines' : '/b') : '/c#details'
+          assert.equal(app.location.href, 'http://example.test' + destination)
+          assert.equal(await app.applied()?.text(), app.location.pathname)
+          assert.equal(app.applications(), back ? 2 : 1)
+          assert.equal(app.entries.length, (mode === 'push' ? 3 : 2) + (back ? 0 : 1))
+          assert.equal(app.attributes.size, 0)
+          assert.deepEqual(app.calls, [])
+        }
+      }
+    })
     await t.test('Forward during behavior loading leaves from the newly applied fragment', async () => {
       const app = session(source, true)
       const guards: string[] = []
