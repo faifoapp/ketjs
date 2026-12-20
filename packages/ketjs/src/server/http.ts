@@ -597,7 +597,8 @@ const focusAfterNavigation = (url, changed, scroll, context = null) => {
 let pageHistory = null
 let guardedPop = null
 let guardAttempt = null
-const pageUrl = (url) => url.origin + url.pathname + url.search
+// URL.hash reads as an empty string both with and without a trailing '#'.
+const anchorChange = (from, to) => from !== to && from.split('#', 1)[0] === to.split('#', 1)[0]
 const pageEntry = (state = history.state) => {
   const entry = state?.__ketPage
   return pageHistory && entry?.session === pageHistory.session && Number.isSafeInteger(entry.index) ? entry : null
@@ -605,8 +606,9 @@ const pageEntry = (state = history.state) => {
 // Native indices span entries pushed by other owners. The shell's own sequence also works
 // across reloads in browsers without the Navigation API.
 const historyIndex = (entry) => window.navigation?.currentEntry?.index ?? entry?.index
-const rememberPage = () => {
+const rememberPage = (anchorFrom = null) => {
   const entry = pageEntry()
+  pageHistory.anchorFrom = anchorFrom
   pageHistory.current = { ...entry, url: location.href, state: history.state, historyIndex: historyIndex(entry) }
 }
 // A legacy page may write history without navigating through the shell. Observe those writes,
@@ -615,7 +617,11 @@ const observePageHistory = () => {
   const api = window.navigation
   if (api?.addEventListener) {
     const changed = ({ navigationType }) => {
-      if (navigationType === 'push' || navigationType === 'replace') rememberPage()
+      if (navigationType !== 'push' && navigationType !== 'replace') return
+      // A native hash change also fires popstate for this exact entry. A history method
+      // only fires currententrychange, so the new URL must already be current either way.
+      const from = pageHistory.current
+      rememberPage(anchorChange(from.url, location.href) ? from : null)
     }
     api.addEventListener('currententrychange', changed)
     return () => api.removeEventListener('currententrychange', changed)
@@ -708,7 +714,7 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
   const target = new URL(asked, location.href)
   requireActive(options.signal)
   const from = new URL(location.href)
-  const anchorOnly = pageUrl(from) === pageUrl(target) && from.hash !== target.hash
+  const anchorOnly = anchorChange(from.href, target.href)
   if (mode !== 'pop' && anchorOnly && options.local !== false && router?.resolve(target)) {
     navigateAnchor(target, mode)
     return
@@ -805,16 +811,19 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
 const navigateAnchor = (target, mode, state = null) => {
   guardAttempt?.abort()
   if (mode === 'push') saveScroll()
-  trackPage(mode, target)
+  if (mode === 'pop') rememberPage()
+  else trackPage(mode, target)
   focusAfterNavigation(target, [], state?.__ketScroll, state?.__ketContext)
 }
 
 const popPage = (pop) => {
   guardAttempt?.abort()
   const target = new URL(location.href)
-  const current = pageHistory?.current
+  let current = pageHistory?.current
   const entry = pageEntry(pop.state)
   const index = historyIndex(entry)
+  if (pageHistory?.anchorFrom && current.historyIndex === index && current.url === target.href)
+    current = pageHistory.anchorFrom
   const position = pageHistory?.positions.get(entry?.index) ?? pop.state
   if (guardedPop) {
     const pending = guardedPop
@@ -844,7 +853,7 @@ const popPage = (pop) => {
   }
   if (current?.index !== undefined && current.index !== entry?.index)
     pageHistory.positions.set(current.index, { __ketScroll: [window.scrollX, window.scrollY], __ketContext: captureContext() })
-  if (current && pageUrl(new URL(current.url)) === pageUrl(target) && new URL(current.url).hash !== target.hash && router.resolve(target)) {
+  if (current && anchorChange(current.url, target.href)) {
     navigateAnchor(target, 'pop', position)
     return
   }
@@ -886,7 +895,7 @@ document.addEventListener('click', (click) => {
   if (anchor.target && anchor.target !== '_self') return
   const target = new URL(anchor.href, location.href)
   if (target.origin !== location.origin) return
-  if (pageUrl(target) === pageUrl(location) && target.hash !== location.hash) {
+  if (anchorChange(location.href, target.href)) {
     if (router?.resolve(target)) {
       click.preventDefault()
       navigateAnchor(target, 'push')

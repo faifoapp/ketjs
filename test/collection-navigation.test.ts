@@ -192,8 +192,15 @@ function session(source: string, native: boolean) {
   }
   history.pushState = write(true)
   history.replaceState = write(false)
-  const back = async () => {
-    app.traversals.push(-1)
+  const nativeHash = async (hash: string, replace = false) => {
+    // A browser fragment navigation fires currententrychange before popstate.
+    // Bypass any history method observers, as a real location.hash write would.
+    write(!replace)({}, '', hash)
+    app.pop(location.href, history.state)
+    await new Promise<void>((resolve) => setImmediate(resolve))
+  }
+  const back = async (distance = 1) => {
+    app.traversals.push(-distance)
     let moves = 0
     while (app.traversals.length) {
       assert.ok(++moves <= 3, 'one Back can restore and replay at most once')
@@ -207,7 +214,7 @@ function session(source: string, native: boolean) {
       await new Promise<void>((resolve) => setImmediate(resolve))
     }
   }
-  return { ...app, entries, back }
+  return { ...app, entries, back, nativeHash }
 }
 
 test('collection navigation uses the shared bootstrap for every route', async (t) => {
@@ -339,6 +346,78 @@ test('collection navigation uses the shared bootstrap for every route', async (t
         assert.deepEqual(app.states, [])
       }
     })
+    await t.test(
+      'native hash navigation and Back keep the mounted page without invoking a guard',
+      async () => {
+        for (const permit of [undefined, true, false]) {
+          const app = session(source, true)
+          const guards: string[] = []
+          const lifetimes: AbortSignal[] = []
+          app.registerRouter({
+            beforeLeave:
+              permit === undefined
+                ? undefined
+                : ({ mode }) => {
+                    if (mode !== 'pop') return true
+                    guards.push(mode)
+                    return permit
+                  },
+            resolve: () => ({
+              outlet: app.outlet,
+              async render(_outlet, signal) {
+                lifetimes.push(signal)
+              },
+            }),
+          })
+          await app.navigate('/orders/1')
+          const events = [...app.events]
+          await app.nativeHash('#row=service-1')
+          assert.equal(app.location.hash, '#row=service-1')
+          assert.equal(app.row.focused, true)
+          assert.equal(app.row.scrolled, true)
+          await app.nativeHash('#details', true)
+          assert.equal(app.location.hash, '#details')
+          assert.equal(app.entries.length, 3)
+          await app.back()
+          assert.equal(app.location.href, 'http://example.test/orders/1')
+          await app.nativeHash('#')
+          assert.equal(app.location.href, 'http://example.test/orders/1#')
+          assert.equal(app.entries.length, 3)
+          await app.back()
+          assert.deepEqual(guards, [])
+          assert.equal(lifetimes.length, 1)
+          assert.equal(lifetimes[0].aborted, false)
+          assert.deepEqual(app.events, events)
+        }
+      },
+    )
+    await t.test(
+      'native hashes on a declined page stay local while external hash writes update the guard origin',
+      async () => {
+        for (const native of [true, false]) {
+          const app = session(source, native)
+          const guards: string[] = []
+          app.registerRouter({
+            beforeLeave({ from }) {
+              guards.push(from.href)
+              return false
+            },
+            resolve: () => undefined,
+          })
+          await app.nativeHash('#row=service-1')
+          assert.equal(app.row.scrolled, true)
+          assert.deepEqual(guards, [])
+          assert.equal(app.applications(), 0)
+          app.history.pushState({}, '', '/legacy')
+          app.history.pushState({ tab: 'items' }, '', '#items')
+          await app.back(2)
+          app.history.replaceState({ tab: 'notes' }, '', '#notes')
+          await app.back(native ? 2 : 1)
+          assert.deepEqual(guards, ['http://example.test/legacy#items', 'http://example.test/legacy#notes'])
+          assert.equal(app.entries.length, native ? 4 : 3)
+        }
+      },
+    )
     await t.test(
       'Back leaves a list after its owner traverses filters and replaces the forward branch',
       async () => {
