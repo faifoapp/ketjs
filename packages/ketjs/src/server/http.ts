@@ -1,3 +1,6 @@
+import { immutableCache, viewEntry } from './asset-release.ts'
+import type { AssetSnapshot } from './asset-release.ts'
+import { assetType, contentType } from './asset-types.ts'
 // One server function, three surfaces: an HTTP endpoint, the typed client that
 // calls it, and an agent tool descriptor — all read off the same manifest entry.
 
@@ -8,7 +11,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { pipeline } from 'node:stream/promises'
 import { isMarkupType, isNavigationRequest, navigablePage } from './respond.ts'
 import type { RouteResult } from './respond.ts'
-import { join, normalize, extname } from 'node:path'
+import { join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { callFn } from './fn.ts'
@@ -264,66 +267,12 @@ export type AssetMount = {
   immutable?: boolean
 }
 
-/**
- * The file types a module may publish, and what they are served as.
- *
- * This doubles as the list of what gets served at all, so it has to cover what
- * a browser actually loads from an asset directory rather than only what this
- * repo happens to ship today. It was briefly the shorter list, which 404'd
- * `.jpeg`, `.gif`, `.webp` and `.woff` — all of which had worked, because an
- * unknown type used to fall through to `application/octet-stream` and browsers
- * sniff images successfully.
- *
- * What stays out is source and anything that carries it: `.ts`, `.tsx`, and
- * `.map` — a minified bundle's sourcemap inlines the whole original file.
- */
-const ASSET_MIME: Record<string, string> = {
-  '.css': 'text/css',
-  '.js': 'text/javascript',
-  '.mjs': 'text/javascript',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif',
-  '.webp': 'image/webp',
-  '.avif': 'image/avif',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2',
-  '.ttf': 'font/ttf',
-  '.otf': 'font/otf',
-  '.ico': 'image/x-icon',
-  '.webmanifest': 'application/manifest+json',
-  '.pdf': 'application/pdf',
-  '.mp4': 'video/mp4',
-  '.webm': 'video/webm',
-}
-
-/**
- * Extensions are compared in lower case, because a file called `logo.PNG` is
- * a PNG. `extname` reports the case it finds, so the table lookup missed it.
- */
-const assetType = (rel: string): string | undefined => ASSET_MIME[extname(rel).toLowerCase()]
-
 const json = (res: ServerResponse, status: number, body: unknown): void => {
   const s = JSON.stringify(body, null, 2)
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' })
   res.end(s)
 }
 
-const contentType = (type: string): string => {
-  const lower = type.toLowerCase()
-  const textual =
-    lower.startsWith('text/') ||
-    lower === 'application/json' ||
-    lower.endsWith('+json') ||
-    lower === 'application/xml' ||
-    lower.endsWith('+xml') ||
-    lower === 'image/svg+xml'
-  return textual && !lower.includes('charset=') ? `${type}; charset=utf-8` : type
-}
-
-const viewRuntimeUrl = '/_ket/view/index.js'
 const TOKENS_PATH = '/_ket/tokens.css'
 const tokensLink = `<link rel="stylesheet" href="${TOKENS_PATH}">`
 
@@ -369,6 +318,7 @@ const browserBootstrap = (
   behaviors: ThemeRuntime['behaviors'],
   buildId: string,
   devIslands: boolean,
+  viewRuntimeUrl: string,
 ): string => `import {
   createIslandManager,
   domHost,
@@ -957,10 +907,12 @@ export async function createHttpServer(
   {
     development,
     previewPath,
+    assetSnapshot,
     serviceRpcHttp,
   }: {
     development: boolean
     previewPath?: string
+    assetSnapshot?: AssetSnapshot
     serviceRpcHttp?: (url: URL, req: IncomingMessage, res: ServerResponse) => Promise<void>
   },
 ) {
@@ -980,6 +932,7 @@ export async function createHttpServer(
       .update(
         JSON.stringify({
           ket: o.manifest.ket,
+          view: assetSnapshot?.view,
           modules: o.manifest.order.map((name) => [name, o.manifest.modules[name]?.version]),
           islands: o.manifest.islands,
           behaviors: o.manifest.behaviors,
@@ -1122,6 +1075,29 @@ export async function createHttpServer(
     try {
       const url = requestUrl(req)
       requested = url
+      const release = assetSnapshot
+      if (release && url.pathname.startsWith(release.prefix)) {
+        requestLog = undefined
+        const key = url.pathname.slice(release.prefix.length)
+        const file = release.files.get(key)
+        if (!file || (req.method !== 'GET' && req.method !== 'HEAD')) {
+          res.writeHead(404, { 'cache-control': 'no-store' })
+          return res.end()
+        }
+        res.setHeader('access-control-allow-origin', '*')
+        await staticFiles.send(
+          req,
+          res,
+          key,
+          {
+            'content-type': file.contentType,
+            'cache-control': immutableCache,
+          },
+          undefined,
+          file.bytes,
+        )
+        return
+      }
       if (serviceRpcHttp && isServiceRpcPath(url.pathname)) {
         route = SERVICE_RPC_PATH
         await serviceRpcHttp(url, req, res)
@@ -1189,7 +1165,7 @@ export async function createHttpServer(
               'content-type': contentType(type),
               'cache-control': mount.immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
             },
-            mount.prefix === '/_ket/asset/' ? rel.split('/')[1] : undefined,
+            !release && mount.prefix === '/_ket/asset/' ? rel.split('/')[1] : undefined,
           )
           .catch(() => false)
         if (sent) return
@@ -1293,7 +1269,16 @@ export async function createHttpServer(
           'cache-control': 'no-cache',
           'x-ket-build': buildId,
         })
-        return res.end(browserBootstrap(clients, islandNames, behaviors, buildId, Boolean(devIslands)))
+        return res.end(
+          browserBootstrap(
+            clients,
+            islandNames,
+            behaviors,
+            buildId,
+            Boolean(devIslands),
+            assetSnapshot?.view ?? viewEntry,
+          ),
+        )
       }
 
       // Resumable stream: the client reconnects with the last id it received and

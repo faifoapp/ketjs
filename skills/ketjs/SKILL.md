@@ -79,6 +79,12 @@ Keep output paths separate from sources. In-place builds keep two distinct chunk
 directory. Preserve `.ket-chunks` between builds and retain older files separately for longer rollbacks. Give an island the page places but does not show at first (a dialog host)
 `load: 'idle'`, and read its initial state when it mounts (`rendering.md`, *When island modules load*).
 
+For [immutable assets](https://ketjs.dev/docs/modules/#immutable-browser-assets), run
+`buildAssetRelease` on the resolved deployment manifest after the client build. Declare relative
+computed import targets in `dynamicImports`. Supply optional S3 or R2 credentials only to the
+build. Configure `serve.assetDelivery` with the public base, directory, version and retained
+versions. Keep HTML, `/_ket/islands.js`, dynamic tokens and APIs on the application origin.
+
 `ket serve` binds to `127.0.0.1` by default. Set `HOST=0.0.0.0` when a deployment needs to listen
 on all IPv4 interfaces. See `cli-config.md` and `deployment.md` for runtime configuration.
 Use `/_ket/health/live` for HTTP liveness and `/_ket/health/ready` for readiness. The

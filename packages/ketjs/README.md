@@ -174,6 +174,14 @@ For outbound email, use `smtpTransport()` from `@faifoapp/ketjs/smtp` in `serve.
 It supports STARTTLS and implicit TLS without adding dependencies. See the
 [SMTP transport guide](../docs/content/docs/integrations.md#smtp-transport) for configuration and receipts.
 
+## Immutable browser assets
+
+Use `buildAssetRelease` after the production client build and set `serve.assetDelivery` to
+the resulting version, directory and public base. The deployment can retain earlier versions
+for open tabs and rollback. See the [asset contract](../docs/content/docs/modules.md#immutable-browser-assets)
+for the manifest, supported dependency graph and optional build-time S3 or R2 upload. The default
+asset paths stay unchanged when this option is absent.
+
 ## Service RPC (Experiment)
 
 Service RPC is off unless a deployment explicitly publishes operations and configures service
