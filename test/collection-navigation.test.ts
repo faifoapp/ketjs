@@ -24,8 +24,13 @@ const runtime = (source: string) => {
     focus: () => events.push('focus'),
   } as unknown as Element
   const viewport = { id: 'table', scrollLeft: 140, scrollTop: 60 }
+  let click!: (event: Event) => void
   const document = {
     body: {},
+    addEventListener(name: string, listener: typeof click) {
+      assert.equal(name, 'click')
+      click = listener
+    },
     dispatchEvent: (_event: Event) => true,
     activeElement: null as unknown,
     documentElement: {
@@ -33,7 +38,8 @@ const runtime = (source: string) => {
       removeAttribute: (name: string) => attributes.delete(name),
     },
     querySelectorAll: () => [viewport],
-    querySelector: (path: string) => (path === '#sort' ? sort : path === '#table' ? viewport : null),
+    querySelector: (path: string) =>
+      path === '[data-ket-slot]' ? outlet : path === '#sort' ? sort : path === '#table' ? viewport : null,
     getElementById: (id: string) => (id === 'row=service-1' ? row : null),
   }
   const row = {
@@ -88,16 +94,20 @@ const runtime = (source: string) => {
   const requireActive = (signal?: AbortSignal) => {
     if (signal?.aborted) throw new DOMException('Navigation aborted', 'AbortError')
   }
-  const applyResponse = async (_response: Response, signal: AbortSignal) => {
+  let syncBehaviors = async () => {}
+  const applyResponse = async (_response: Response, signal: AbortSignal, onApplied: () => void) => {
     requireActive(signal)
     applications++
     document.activeElement = document.body
     viewport.scrollLeft = viewport.scrollTop = 0
+    onApplied()
+    await syncBehaviors()
+    requireActive(signal)
     return []
   }
   const code =
     source.slice(source.indexOf('let router = null'), source.indexOf('const requireActive = ')) +
-    source.slice(source.indexOf('let active = null'), source.indexOf('const optedOut = '))
+    source.slice(source.indexOf('let active = null'), source.indexOf("document.addEventListener('submit'"))
   assert.ok(code.includes('const navigate = '))
   const runtime = new Function(
     'document',
@@ -112,7 +122,6 @@ const runtime = (source: string) => {
     'fragmentsType',
     'buildId',
     'CSS',
-    'navigationEnabled',
     'islands',
     'loadPlaced',
     'syncBehaviors',
@@ -133,10 +142,9 @@ const runtime = (source: string) => {
     'text/vnd.ket.fragments+html',
     'test-build',
     { escape: (value: string) => value },
-    true,
     { dispose: () => events.push('dispose SSR islands'), mount: () => events.push('mount placed islands') },
     async () => {},
-    async () => {},
+    () => syncBehaviors(),
   ) as {
     navigate: Navigate
     registerRouter(router: RouterAdapter): () => void
@@ -145,6 +153,14 @@ const runtime = (source: string) => {
   return {
     ...runtime,
     traversals,
+    async click(href: string) {
+      const anchor = { href: new URL(href, location).href, closest: () => null, hasAttribute: () => false }
+      const event = Object.assign(new Event('click', { cancelable: true }), { button: 0 })
+      Object.defineProperty(event, 'target', { value: { closest: () => anchor } })
+      click(event)
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      return event.defaultPrevented
+    },
     pop(url: string, state: Record<string, unknown>) {
       history.state = state
       location.href = url
@@ -164,6 +180,9 @@ const runtime = (source: string) => {
     window,
     viewport,
     applications: () => applications,
+    behaviors: (fn: typeof syncBehaviors) => {
+      syncBehaviors = fn
+    },
     fetch: (fn: typeof fetcher) => {
       fetcher = fn
     },
@@ -345,6 +364,111 @@ test('collection navigation uses the shared bootstrap for every route', async (t
         assert.equal(app.history.state.dialog, 'list')
         assert.deepEqual(app.states, [])
       }
+    })
+    await t.test('without a router, empty hash links still push fragments and save scroll', async () => {
+      for (const [from, to] of [
+        ['/a', '#'],
+        ['/a#', '/a'],
+      ]) {
+        const app = session(source, true)
+        app.history.replaceState({}, '', from)
+        app.window.scrollY = 500
+        assert.equal(await app.click(to), true)
+        assert.equal(app.applications(), 1)
+        assert.equal(app.completions[0].mode, 'push')
+        assert.equal(app.entries.length, 2)
+        assert.equal(app.window.scrollY, 0)
+        await app.back()
+        assert.equal(app.location.href, 'http://example.test' + from)
+        assert.equal(app.window.scrollY, 500)
+      }
+    })
+    await t.test(
+      'a second Back to an anchor or Forward to the mounted editor supersedes a pending fragment',
+      async () => {
+        for (const native of [true, false]) {
+          for (const local of [true, false]) {
+            for (const forward of [true, false]) {
+              const app = session(source, native)
+              app.history.replaceState({}, '', '/b')
+              const guards: string[] = []
+              const renders: AbortSignal[] = []
+              app.registerRouter({
+                beforeLeave: forward
+                  ? ({ mode, from, to }) => {
+                      if (mode !== 'pop') return true
+                      guards.push(from.pathname + ' -> ' + to.pathname)
+                      return to.pathname === '/a'
+                    }
+                  : undefined,
+                resolve: (url) =>
+                  local && url.pathname === '/b'
+                    ? {
+                        outlet: app.outlet,
+                        async render(_outlet, signal) {
+                          renders.push(signal)
+                        },
+                      }
+                    : undefined,
+              })
+              await app.navigate('/a')
+              await app.navigate(forward ? '/b' : '/b#x')
+              const applied = app.applications()
+              const pending = Promise.withResolvers<Response>()
+              const requests: AbortSignal[] = []
+              app.fetch(async (_url, init) => {
+                requests.push(init.signal!)
+                return pending.promise
+              })
+              await app.back()
+              assert.equal(app.location.pathname, '/a')
+              assert.equal(requests.length, 1)
+              assert.equal(requests[0].aborted, false)
+              await app.back(forward ? -1 : 1)
+              pending.resolve(new Response('stale /a'))
+              await new Promise<void>((resolve) => setImmediate(resolve))
+              assert.equal(requests[0].aborted, true)
+              assert.equal(requests.length, 1)
+              assert.equal(app.applications(), applied)
+              assert.equal(app.location.href, 'http://example.test/b')
+              assert.equal(app.entries.length, 3)
+              assert.deepEqual(guards, forward ? ['/b -> /a'] : [])
+              assert.deepEqual(
+                renders.map((signal) => signal.aborted),
+                local ? [false] : [],
+              )
+              assert.equal(app.completions.length, 2)
+              assert.equal(app.attributes.size, 0)
+              assert.deepEqual(app.calls, [])
+            }
+          }
+        }
+      },
+    )
+    await t.test('Forward during behavior loading leaves from the newly applied fragment', async () => {
+      const app = session(source, true)
+      const guards: string[] = []
+      app.registerRouter({
+        beforeLeave: ({ mode, from, to }) => {
+          if (mode === 'pop') guards.push(from.pathname + ' -> ' + to.pathname)
+          return true
+        },
+        resolve: () => undefined,
+      })
+      await app.navigate('/editor')
+      const pending = Promise.withResolvers<void>()
+      app.behaviors(() => pending.promise)
+      await app.back()
+      assert.equal(app.applications(), 2)
+      app.behaviors(async () => {})
+      await app.back(-1)
+      pending.resolve()
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      assert.deepEqual(guards, ['/editor -> /orders', '/orders -> /editor'])
+      assert.equal(app.location.pathname, '/editor')
+      assert.equal(app.applications(), 3)
+      assert.equal(app.completions.length, 2)
+      assert.equal(app.entries.length, 2)
     })
     await t.test(
       'native hash navigation and Back keep the mounted page without invoking a guard',

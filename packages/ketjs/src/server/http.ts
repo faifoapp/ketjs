@@ -477,7 +477,7 @@ const syncBehaviors = async () => {
   }))
 }
 
-const applyFragments = async (markup, signal) => {
+const applyFragments = async (markup, signal, onApplied) => {
   requireActive(signal)
   const parsed = new DOMParser().parseFromString(markup, 'text/html')
   const envelope = parsed.querySelector('ket-fragments')
@@ -504,12 +504,13 @@ const applyFragments = async (markup, signal) => {
   }
   const title = envelope.getAttribute('data-title')
   if (title !== null) document.title = title
+  onApplied?.()
   await syncBehaviors()
   requireActive(signal)
   return changed
 }
 
-const applyResponse = async (response, signal) => {
+const applyResponse = async (response, signal, onApplied) => {
   requireActive(signal)
   const responseBuild = response.headers.get('x-ket-build')
   if (responseBuild !== buildId) {
@@ -523,13 +524,15 @@ const applyResponse = async (response, signal) => {
     throw Object.assign(new Error('navigation response was interrupted', { cause }), { retryable: true })
   }
   requireActive(signal)
-  const changed = await applyFragments(markup, signal)
+  const changed = await applyFragments(markup, signal, onApplied)
+  requireActive(signal)
   const nextLocation = response.headers.get('x-ket-location')
   if (nextLocation) history.replaceState(history.state ?? {}, '', nextLocation)
   return changed
 }
 
 let active = null
+let activeFragment = null
 // Fetch response URLs omit fragments. Keep an anchor only for the destination
 // actually requested; a redirect must never inherit a record's return anchor.
 const navigationUrl = (response, target) => {
@@ -598,7 +601,8 @@ let pageHistory = null
 let guardedPop = null
 let guardAttempt = null
 // URL.hash reads as an empty string both with and without a trailing '#'.
-const anchorChange = (from, to) => from !== to && from.split('#', 1)[0] === to.split('#', 1)[0]
+const samePage = (from, to) => from.split('#', 1)[0] === to.split('#', 1)[0]
+const anchorChange = (from, to) => from !== to && samePage(from, to)
 const pageEntry = (state = history.state) => {
   const entry = state?.__ketPage
   return pageHistory && entry?.session === pageHistory.session && Number.isSafeInteger(entry.index) ? entry : null
@@ -769,6 +773,7 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
       }
       return
     }
+    activeFragment = controller
     let response
     try { response = await fetch(target, {
       credentials: 'same-origin',
@@ -784,7 +789,12 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
     const finalUrl = navigationUrl(response, target)
     fallback = finalUrl.href
     if (!response.ok) throw Object.assign(new Error('server refused the navigation request'), { status: response.status, retryable: response.status >= 500 })
-    const changed = await applyResponse(response, controller.signal)
+    // On traversal the browser has already changed the URL. Once the slots change,
+    // another pop during behavior loading must leave from the newly visible page.
+    const changed = await applyResponse(response, controller.signal, () => {
+      if (mode === 'pop' && pageHistory) rememberPage()
+    })
+    requireActive(controller.signal)
     trackPage(mode, finalUrl)
     focusAfterNavigation(finalUrl, changed, scroll, context)
     event('ket:navigation-complete', { url: finalUrl.href, mode })
@@ -800,6 +810,7 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
     else hardNavigate(fallback)
   } finally {
     options.signal?.removeEventListener('abort', abort)
+    if (activeFragment === controller) activeFragment = null
     if (active === controller) {
       active = null
       document.documentElement.removeAttribute('data-ket-navigating')
@@ -810,6 +821,7 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
 
 const navigateAnchor = (target, mode, state = null) => {
   guardAttempt?.abort()
+  activeFragment?.abort()
   if (mode === 'push') saveScroll()
   if (mode === 'pop') rememberPage()
   else trackPage(mode, target)
@@ -818,6 +830,9 @@ const navigateAnchor = (target, mode, state = null) => {
 
 const popPage = (pop) => {
   guardAttempt?.abort()
+  // An owner, anchor or guard may handle this traversal without starting navigate().
+  // Cancel the old transport now, but keep a mounted local page's loader alive.
+  if (pageHistory) activeFragment?.abort()
   const target = new URL(location.href)
   let current = pageHistory?.current
   const entry = pageEntry(pop.state)
@@ -853,8 +868,9 @@ const popPage = (pop) => {
   }
   if (current?.index !== undefined && current.index !== entry?.index)
     pageHistory.positions.set(current.index, { __ketScroll: [window.scrollX, window.scrollY], __ketContext: captureContext() })
-  if (current && anchorChange(current.url, target.href)) {
-    navigateAnchor(target, 'pop', position)
+  if (current && samePage(current.url, target.href)) {
+    if (current.url === target.href && current.historyIndex === index) rememberPage()
+    else navigateAnchor(target, 'pop', position)
     return
   }
   if (current && router.beforeLeave) {
@@ -895,7 +911,9 @@ document.addEventListener('click', (click) => {
   if (anchor.target && anchor.target !== '_self') return
   const target = new URL(anchor.href, location.href)
   if (target.origin !== location.origin) return
-  if (anchorChange(location.href, target.href)) {
+  const anchorOnly = router ? anchorChange(location.href, target.href)
+    : target.pathname === location.pathname && target.search === location.search && target.hash !== location.hash
+  if (anchorOnly) {
     if (router?.resolve(target)) {
       click.preventDefault()
       navigateAnchor(target, 'push')
