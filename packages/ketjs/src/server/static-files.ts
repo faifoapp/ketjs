@@ -59,7 +59,7 @@ export const negotiateEncoding = (header: string | string[] | undefined): Encodi
 
 type Variant = { body: Buffer; etag: string }
 type Entry = {
-  mtimeMs: number
+  mtimeMs: number | null
   size: number
   version: string
   raw: Variant
@@ -80,6 +80,7 @@ export type StaticFiles = {
     file: string,
     headers: { 'content-type': string; 'cache-control': string },
     requestedVersion?: string,
+    snapshot?: Buffer,
   ): Promise<boolean>
 }
 
@@ -108,16 +109,25 @@ export function createStaticFiles({ maxBytes = 64 * 1024 * 1024 }: { maxBytes?: 
     evict(file)
   }
 
-  const load = async (file: string): Promise<Entry | null> => {
-    const info = await stat(file).catch(() => null)
-    if (!info?.isFile()) return null
+  const load = async (file: string, snapshot?: Buffer): Promise<Entry | null> => {
+    const info = snapshot
+      ? { mtimeMs: null, size: snapshot.length }
+      : await stat(file)
+          .then((value) => (value.isFile() ? value : null))
+          .catch(() => null)
+    if (!info) return null
     const cached = cache.get(file)
-    if (cached && cached.mtimeMs === info.mtimeMs && cached.size === info.size) {
+    if (
+      cached &&
+      cached.mtimeMs === info.mtimeMs &&
+      cached.size === info.size &&
+      (!snapshot || cached.raw.body === snapshot)
+    ) {
       cache.delete(file)
       cache.set(file, cached)
       return cached
     }
-    const body = await readFile(file).catch(() => null)
+    const body = snapshot ?? (await readFile(file).catch(() => null))
     if (!body) return null
     const digest = createHash('sha256').update(body).digest()
     const entry: Entry = {
@@ -139,9 +149,9 @@ export function createStaticFiles({ maxBytes = 64 * 1024 * 1024 }: { maxBytes?: 
       const etag = `${entry.raw.etag.slice(0, -1)}-${encoding === 'br' ? 'br' : 'gz'}"`
       // A copy the build wrote is used when it is at least as new as the file it compresses.
       const sibling = `${file}${SUFFIX[encoding]}`
-      const prepared = await stat(sibling).catch(() => null)
+      const prepared = entry.mtimeMs === null ? null : await stat(sibling).catch(() => null)
       let body: Buffer | null = null
-      if (prepared?.isFile() && prepared.mtimeMs >= entry.mtimeMs)
+      if (entry.mtimeMs !== null && prepared?.isFile() && prepared.mtimeMs >= entry.mtimeMs)
         body = await readFile(sibling).catch(() => null)
       if (!body)
         body =
@@ -167,8 +177,8 @@ export function createStaticFiles({ maxBytes = 64 * 1024 * 1024 }: { maxBytes?: 
   }
 
   return {
-    async send(req, res, file, headers, requestedVersion) {
-      const entry = await load(file)
+    async send(req, res, file, headers, requestedVersion, snapshot) {
+      const entry = await load(file, snapshot)
       if (!entry) return false
       const shrinks = compressible(headers['content-type']) && entry.raw.body.byteLength >= MIN_BYTES
       const encoding = shrinks ? negotiateEncoding(req.headers['accept-encoding']) : null

@@ -109,6 +109,107 @@ Published packages should expose a bundled stylesheet at that URL. The package k
 CSS import graph as the only source; the release artifact gives the complete graph one immutable
 cache identity.
 
+## Immutable browser assets
+
+A deployment can publish a closed set of browser files under a dedicated path or an HTTPS
+origin. Leave `serve.assetDelivery` unset for the existing module fingerprints, shared chunk
+mount and view runtime paths. Development islands use the development server.
+
+After building the production clients, run the following in the application project with the
+matching `@faifoapp/ketjs-view-tools` installed. Use a fresh composition of the same modules and
+themes as the HTTP deployment, before boot rewrites any URLs.
+
+```ts
+// File: tools/publish-assets.ts
+import { buildAssetRelease, composeWorkspace, resolveWorkspace } from '@faifoapp/ketjs'
+import workspace from '../ket.workspace.js'
+
+const resolved = await resolveWorkspace(workspace, {
+  baseUrl: new URL('../ket.workspace.js', import.meta.url),
+})
+const { deployments } = composeWorkspace(resolved.deployments)
+const release = await buildAssetRelease(deployments.store!, { directory: '.ket/public' })
+console.log(release.version)
+```
+
+The build starts with island and behavior entries, module and package stylesheets (including
+layered imports) and the shared view runtime. It follows static imports, re-exports, literal
+dynamic imports, shared `ket-chunk-*.mjs` files, view subpaths such as `mirror.js`, CSS
+`@import` and local `url()` references including images and fonts. Use `entries` for additional
+public roots such as a generated shell script or a theme stylesheet. These are logical paths
+like `/_ket/asset/store/shell.mjs`. Keep dependencies inside their public directories.
+Bundle bare imports before this step. For a computed import such as
+`import(new URL(name, import.meta.url).href)`, list every possible relative target in
+`dynamicImports`, keyed by the logical path of the importing file. For example, use
+`{ '/_ket/asset/store/shell.mjs': ['./charts/index.mjs'] }`. The build follows those targets
+and leaves the expression intact. It rejects an undeclared computed import. External HTTP(S)
+and data URLs stay external.
+Only include files safe to share across every tenant, user, session and locale.
+
+The result is also written to `<directory>/<version>/manifest.json`. Each file records its
+relative `path`, `contentType`, byte `size` and `sha256`. The version is a SHA-256 digest of
+the sorted file records. Imports within this tree are relative, so cycles work and the same
+tree can be served at different origins. Upload only the listed files, byte for byte, under
+`<base>/<version>/<path>` before switching HTML traffic. Preserve older trees through rollback
+and the lifetime of open tabs. Use the same artifact and version in the server image.
+
+```ts
+// File: apps/store.ts
+const assetDelivery = {
+  base: 'https://static.example.com/store',
+  directory: '.ket/public',
+  version: process.env.ASSET_VERSION!,
+  retain: [process.env.PREVIOUS_ASSET_VERSION!].filter(Boolean),
+}
+```
+
+Pass this object as `serve.assetDelivery`. A path such as `/store-static` works on the same
+origin. A bare HTTPS origin uses the path `/_ket/static`. Reserve the entire prefix for this mount. The server verifies and snapshots the current
+and retained trees at boot. Only exact listed paths support immutable GET and HEAD responses,
+with representation-specific ETags and compression. Unknown versions and files return a
+non-cacheable 404. A separate host must enforce the same allowlist and cache policy, serve
+modules and fonts with CORS, and be allowed by the application's content security policy.
+
+Server-rendered style links and the request-selected island and behavior clients use the active
+tree. The generated `/_ket/islands.js` imports its renderer there too, including after in-page
+navigation. HTML, the bootstrap itself, `/_ket/tokens.css`, site overrides and application routes
+keep their existing request and access policies. Keep these endpoints on the application origin.
+Change an explicitly configured `serve.buildId` with every release to trigger stale-tab reloads.
+
+### Publish to S3 or R2
+
+Pass the optional `s3` setting to `buildAssetRelease` in the build process. It uses the existing
+[SigV4 storage transport](/docs/integrations/#s3-compatible-storage). The following example
+publishes under `store/` for the public base `https://static.example.com/store`.
+
+```ts
+// File: tools/publish-assets.ts
+const release = await buildAssetRelease(deployments.store!, {
+  directory: '.ket/public',
+  s3: {
+    endpoint: process.env.ASSET_S3_ENDPOINT!,
+    bucket: process.env.ASSET_S3_BUCKET!,
+    region: 'auto',
+    pathStyle: true,
+    prefix: 'store',
+    accessKeyId: process.env.ASSET_S3_KEY!,
+    secretAccessKey: process.env.ASSET_S3_SECRET!,
+  },
+})
+```
+
+Use the account S3 API endpoint and region `auto` for [Cloudflare R2](https://developers.cloudflare.com/r2/api/s3/api/).
+For [Amazon S3](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html), use the regional
+endpoint and bucket region, and omit `pathStyle` for virtual-hosted addressing. The prefix is
+an object key prefix without a leading slash. Use a dedicated bucket or prefix, separate from
+tenant uploads. Keep credentials out of the deployment configuration and browser code.
+
+Each upload signs a conditional PUT with `If-None-Match: *`, the payload digest, content type and
+immutable cache policy. A retry checks the existing bytes and headers with GET on HTTP 412.
+Grant both operations on the asset prefix. A conflict or failed upload stops the build. Switch
+traffic only after success. The manifest stays local. The publisher does not change bucket
+permissions, CORS, CDN settings or older releases.
+
 ## Permission bundles
 
 A permission-bearing module classifies exact qualified function keys. Bundle names describe bounded

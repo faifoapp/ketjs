@@ -581,6 +581,14 @@ export type WorkerSpec = {
     scheduleSweepMs?: number;
 };
 
+### packages/ketjs/dist/server/asset-release.d.ts — AssetDelivery
+export type AssetDelivery = {
+    base: string;
+    directory: string;
+    version: string;
+    retain?: readonly string[];
+};
+
 ### packages/ketjs/dist/server/boot.d.ts — BootedDeployment
 export type BootedDeployment = {
     name: string;
@@ -716,6 +724,7 @@ export type ServeSpec = {
         prefix: string;
         dir: string;
     };
+    assetDelivery?: AssetDelivery;
     buildId?: string;
     securityHeaders?: SecurityHeaders;
     routes?: (ctx: ServeContext) => Record<string, HttpRouteEntry>;

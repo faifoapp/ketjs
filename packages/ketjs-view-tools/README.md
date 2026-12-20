@@ -86,6 +86,11 @@ copies beside each output unless `compress` is `false`. Before writing, the comp
 chunk and compression paths for collisions with each other and the build inputs. It uses esbuild's
 public path for module imports so string literals keep their original values.
 
+For [immutable delivery](../docs/content/docs/modules.md#immutable-browser-assets), the server
+package's `buildAssetRelease` calls `linkBrowserAsset` from this same build entry point. It uses
+Acorn to rewrite only module specifiers and esbuild to link CSS imports and URLs. Run it from
+the project with the matching view tools installed after compiling clients.
+
 Production builds finish writing chunks and compressed copies before updating entries. Use a
 dedicated chunk directory for each deployment and run one build there at a time. Keep the
 `.ket-chunks` file in that directory between builds. It records the current and previous distinct

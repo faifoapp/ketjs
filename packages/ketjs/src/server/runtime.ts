@@ -67,7 +67,7 @@ export async function bootRuntimeFromSpec(
     })
   // Asset URLs carry their file's digest from here on, so a browser and
   // anything in front of it may keep them until the bytes change.
-  await fingerprintAssets(manifest)
+  if (!spec.serve?.assetDelivery) await fingerprintAssets(manifest)
 
   // Redaction and isolation are applied here rather than left to whoever opened the
   // driver, so a deployment's own sink is held to the same rules as the built-in
