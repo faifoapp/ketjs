@@ -605,6 +605,41 @@ const pageEntry = (state = history.state) => {
 // Native indices span entries pushed by other owners. The shell's own sequence also works
 // across reloads in browsers without the Navigation API.
 const historyIndex = (entry) => window.navigation?.currentEntry?.index ?? entry?.index
+const rememberPage = () => {
+  const entry = pageEntry()
+  pageHistory.current = { ...entry, url: location.href, state: history.state, historyIndex: historyIndex(entry) }
+}
+// A legacy page may write history without navigating through the shell. Observe those writes,
+// but keep the departure entry intact on traversal until popPage decides who owns it.
+const observePageHistory = () => {
+  const api = window.navigation
+  if (api?.addEventListener) {
+    const changed = ({ navigationType }) => {
+      if (navigationType === 'push' || navigationType === 'replace') rememberPage()
+    }
+    api.addEventListener('currententrychange', changed)
+    return () => api.removeEventListener('currententrychange', changed)
+  }
+  // Older browsers do not emit an event for pushState or replaceState. Limit observation
+  // to this history instance and restore its original methods when the router detaches.
+  const owner = pageHistory
+  const restore = ['pushState', 'replaceState'].map((name) => {
+    const original = history[name]
+    const own = Object.hasOwn(history, name)
+    const observed = function (...args) {
+      const result = original.apply(this, args)
+      if (pageHistory === owner) rememberPage()
+      return result
+    }
+    history[name] = observed
+    return () => {
+      if (history[name] !== observed) return
+      if (own) history[name] = original
+      else delete history[name]
+    }
+  })
+  return () => restore.forEach((reset) => reset())
+}
 const trackPage = (mode, url) => {
   if (!pageHistory) {
     if (mode === 'push') history.pushState({ __ketScroll: [0, 0] }, '', url.href)
@@ -631,7 +666,7 @@ const trackPage = (mode, url) => {
     }
     history.replaceState(state, '', url)
   }
-  pageHistory.current = { ...entry, url: String(url), state: history.state, historyIndex: historyIndex(entry) }
+  rememberPage()
 }
 const allowPageLeave = async (from, to, mode, options = {}) => {
   guardAttempt?.abort()
@@ -657,8 +692,10 @@ const registerRouter = (adapter) => {
   const session = history.state?.__ketPage?.session
   pageHistory = { session: Number.isFinite(session) ? session : Math.random(), current: null, positions: new Map() }
   trackPage('adopt', location.href)
+  const stopObserving = observePageHistory()
   return () => {
     if (router !== adapter) return
+    stopObserving()
     router = null
     pageHistory = null
     guardedPop = null
@@ -801,8 +838,11 @@ const popPage = (pop) => {
   }
 
   const owned = new CustomEvent('ket:popstate', { cancelable: true, detail: { url: target.href, state: pop.state } })
-  if (!document.dispatchEvent(owned)) return
-  if (current && current.index !== entry?.index)
+  if (!document.dispatchEvent(owned)) {
+    if (pageHistory) rememberPage()
+    return
+  }
+  if (current?.index !== undefined && current.index !== entry?.index)
     pageHistory.positions.set(current.index, { __ketScroll: [window.scrollX, window.scrollY], __ketContext: captureContext() })
   if (current && pageUrl(new URL(current.url)) === pageUrl(target) && new URL(current.url).hash !== target.hash && router.resolve(target)) {
     navigateAnchor(target, 'pop', position)
@@ -823,6 +863,9 @@ const popPage = (pop) => {
       guardedPop = null
       if (allowed) {
         void navigate(target, 'pop', position?.__ketScroll ?? [0, 0], { context: position?.__ketContext })
+      } else if (current.index === undefined) {
+        history.pushState(current.state, '', current.url)
+        rememberPage()
       } else {
         history.pushState({ ...current.state, __ketPage: null }, '', current.url)
         trackPage('adopt', current.url)

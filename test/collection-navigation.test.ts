@@ -170,6 +170,46 @@ const runtime = (source: string) => {
   }
 }
 
+// Give the shell and an independent list owner one shared stack. A push after Back
+// drops the forward branch, so a stale history.go distance becomes observable.
+function session(source: string, native: boolean) {
+  const app = runtime(source)
+  const { history, location } = app
+  const api = Object.assign(new EventTarget(), { currentEntry: { index: 0 } })
+  if (native) app.window.navigation = api
+  const entries = [{ url: location.href, state: history.state }]
+  const changed = (navigationType: string) =>
+    api.dispatchEvent(Object.assign(new Event('currententrychange'), { navigationType }))
+  const write = (push: boolean) => (state: Record<string, unknown>, _title: string, url: string) => {
+    location.href = new URL(url, location).href
+    history.state = state
+    if (push) {
+      api.currentEntry.index++
+      entries.length = api.currentEntry.index
+    }
+    entries[api.currentEntry.index] = { url: location.href, state }
+    changed(push ? 'push' : 'replace')
+  }
+  history.pushState = write(true)
+  history.replaceState = write(false)
+  const back = async () => {
+    app.traversals.push(-1)
+    let moves = 0
+    while (app.traversals.length) {
+      assert.ok(++moves <= 3, 'one Back can restore and replay at most once')
+      api.currentEntry.index += app.traversals.shift()!
+      const entry = entries[api.currentEntry.index]
+      assert.ok(entry, 'history.go must stay inside the surviving branch')
+      location.href = entry.url
+      history.state = entry.state
+      changed('traverse')
+      app.pop(entry.url, entry.state)
+      await new Promise<void>((resolve) => setImmediate(resolve))
+    }
+  }
+  return { ...app, entries, back }
+}
+
 test('collection navigation uses the shared bootstrap for every route', async (t) => {
   const adapter = sqliteAdapter()
   await adapter.open()
@@ -299,6 +339,76 @@ test('collection navigation uses the shared bootstrap for every route', async (t
         assert.deepEqual(app.states, [])
       }
     })
+    await t.test(
+      'Back leaves a list after its owner traverses filters and replaces the forward branch',
+      async () => {
+        const app = session(source, true)
+        app.history.replaceState({}, '', '/home')
+        const guards: string[] = []
+        const rendered: string[] = []
+        app.registerRouter({
+          beforeLeave: ({ from, to, mode }) => {
+            if (mode === 'pop') guards.push(from.pathname + from.search + ' -> ' + to.pathname + to.search)
+            return true
+          },
+          resolve: (url) => ({
+            outlet: app.outlet,
+            async render() {
+              rendered.push(url.pathname)
+            },
+          }),
+        })
+        app.document.dispatchEvent = () => !(rendered.at(-1) === '/list' && app.location.pathname === '/list')
+        await app.navigate('/list')
+        app.history.pushState({}, '', '/list?q=1')
+        app.history.pushState({}, '', '/list?q=2')
+        await app.navigate('/orders/one')
+        await app.back()
+        await app.back()
+        await app.back()
+        assert.equal(app.location.search, '')
+        app.history.pushState({}, '', '/list?q=3')
+        await app.back()
+        await app.back()
+        assert.equal(app.location.pathname, '/home')
+        assert.deepEqual(guards, ['/orders/one -> /list?q=2', '/list -> /home'])
+        assert.deepEqual(rendered, ['/list', '/orders/one', '/list', '/home'])
+        assert.equal(app.entries.length, 3)
+      },
+    )
+    await t.test(
+      'a legacy editor remains the departure page on refused Back, with or without Navigation API',
+      async () => {
+        for (const native of [true, false]) {
+          const app = session(source, native)
+          const { pushState, replaceState } = app.history
+          const guards: string[] = []
+          const dispose = app.registerRouter({
+            beforeLeave: ({ mode, from, to }) => {
+              if (mode !== 'pop') return true
+              guards.push(from.pathname + from.search + ' -> ' + to.pathname)
+              return false
+            },
+            resolve: () => ({ outlet: app.outlet, async render() {} }),
+          })
+          await app.navigate('/orders/1')
+          app.history.pushState({ editor: 'draft' }, '', '/legacy')
+          for (const path of ['/legacy', '/legacy?tab=edit']) {
+            if (path.includes('?')) app.history.replaceState({ editor: 'draft' }, '', path)
+            await app.back()
+            assert.deepEqual(guards.splice(0), [path + ' -> /orders/1'])
+            assert.equal(app.location.pathname + app.location.search, path)
+            assert.deepEqual(app.history.state, { editor: 'draft' })
+            assert.equal(app.entries.length, 3)
+            assert.equal(app.completions.length, 1)
+          }
+          dispose()
+          assert.equal(app.history.pushState, pushState)
+          assert.equal(app.history.replaceState, replaceState)
+          app.history.pushState({}, '', '/other')
+        }
+      },
+    )
     await t.test('an unknown traversal distance never bypasses the draft guard', async () => {
       const app = runtime(source)
       const editor = app.location.href
