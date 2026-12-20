@@ -554,8 +554,9 @@ Browser behaviors can request the same treatment with
 `navigation.navigate(href, { preserveContext: true })`. Pass `fallback: 'error'` to receive a rejected
 promise instead of a document reload on failure, and an optional `signal` to cancel stale requests.
 Network failures and HTTP 5xx errors carry `retryable: true`; HTTP refusals carry `retryable: false`.
-Aborted requests reject with `AbortError` in this mode. History is committed after the fragment has
-been applied. A server/browser build mismatch still reloads to obtain compatible assets.
+Aborted requests reject with `AbortError` in this mode for both local pages and fragments.
+The shell commits a local URL before loading its data and a fragment URL after applying its response.
+A server/browser build mismatch still reloads to obtain compatible assets.
 
 Put long-lived islands outside slots that do not need them. For example, a global inbox indicator may
 live in a stable sidebar footer while the server replaces sidebar navigation, topbar, and content.

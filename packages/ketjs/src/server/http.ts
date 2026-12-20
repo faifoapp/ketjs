@@ -600,8 +600,11 @@ let guardAttempt = null
 const pageUrl = (url) => url.origin + url.pathname + url.search
 const pageEntry = (state = history.state) => {
   const entry = state?.__ketPage
-  return pageHistory && entry?.session === pageHistory.session ? entry : null
+  return pageHistory && entry?.session === pageHistory.session && Number.isSafeInteger(entry.index) ? entry : null
 }
+// Native indices span entries pushed by other owners. The shell's own sequence also works
+// across reloads in browsers without the Navigation API.
+const historyIndex = (entry) => window.navigation?.currentEntry?.index ?? entry?.index
 const trackPage = (mode, url) => {
   if (!pageHistory) {
     if (mode === 'push') history.pushState({ __ketScroll: [0, 0] }, '', url.href)
@@ -628,27 +631,31 @@ const trackPage = (mode, url) => {
     }
     history.replaceState(state, '', url)
   }
-  pageHistory.current = { ...entry, url: String(url) }
+  pageHistory.current = { ...entry, url: String(url), state: history.state, historyIndex: historyIndex(entry) }
 }
-const allowPageLeave = async (from, to, mode, signal) => {
+const allowPageLeave = async (from, to, mode, options = {}) => {
   guardAttempt?.abort()
   const controller = new AbortController()
+  const signal = options.signal
   const attempt = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal
   guardAttempt = controller
+  let allowed = false
   try {
-    return await router.beforeLeave({ from, to: new URL(to), mode, signal: attempt }) && !attempt.aborted
+    allowed = await router.beforeLeave({ from, to: new URL(to), mode, signal: attempt })
   } catch (error) {
     if (!attempt.aborted) event('ket:navigation-error', { url: to.href, mode, error })
-    return false
   } finally {
     if (guardAttempt === controller) guardAttempt = null
   }
+  if (options.fallback === 'error') requireActive(attempt)
+  return allowed && !attempt.aborted
 }
 const registerRouter = (adapter) => {
   if (!navigationEnabled) throw new Error('a page router requires a KetJS navigation shell')
   if (router) throw new Error('the KetJS navigation shell already has a page router')
   router = adapter
-  pageHistory = { session: Math.random(), current: null, positions: new Map() }
+  const session = history.state?.__ketPage?.session
+  pageHistory = { session: Number.isFinite(session) ? session : Math.random(), current: null, positions: new Map() }
   trackPage('adopt', location.href)
   return () => {
     if (router !== adapter) return
@@ -674,7 +681,7 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
     guardAttempt?.abort()
   }
   if (mode !== 'pop' && router?.beforeLeave && !anchorOnly) {
-    if (!await allowPageLeave(from, target, mode, options.signal)) return
+    if (!await allowPageLeave(from, target, mode, options)) return
   }
   requireActive(options.signal)
   const context = options.preserveContext ? captureContext() : options.context
@@ -689,15 +696,14 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
   document.documentElement.setAttribute('aria-busy', 'true')
   event('ket:navigation-start', { url: target.href, mode })
   let fallback = target.href
-  let committedLocally = false
+  let lifetime
   try {
     requireActive(controller.signal)
     const visit = options.local !== false && target.origin === location.origin && router?.resolve(target)
     if (visit) {
       trackPage(mode, target)
-      committedLocally = true
       releaseLocalPage()
-      const lifetime = new AbortController()
+      lifetime = new AbortController()
       localPage = { outlet: visit.outlet, lifetime }
       const stopLoading = () => lifetime.abort()
       controller.signal.addEventListener('abort', stopLoading, { once: true })
@@ -706,12 +712,12 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
         visit.outlet.replaceChildren()
         if (visit.title !== undefined) document.title = visit.title
         await visit.render(visit.outlet, lifetime.signal)
-        if (lifetime.signal.aborted) return
+        requireActive(lifetime.signal)
         await loadPlaced(visit.outlet, true)
-        if (lifetime.signal.aborted) return
+        requireActive(lifetime.signal)
         islands.mount(visit.outlet)
         await syncBehaviors()
-        if (lifetime.signal.aborted) return
+        requireActive(lifetime.signal)
         const finalUrl = new URL(location.href)
         focusAfterNavigation(finalUrl, [visit.outlet], scroll, context)
         event('ket:navigation-complete', { url: finalUrl.href, mode })
@@ -740,14 +746,14 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
     focusAfterNavigation(finalUrl, changed, scroll, context)
     event('ket:navigation-complete', { url: finalUrl.href, mode })
   } catch (caught) {
-    if (controller.signal.aborted) {
+    if (controller.signal.aborted || lifetime?.signal.aborted) {
       if (options.fallback === 'error') throw new DOMException('Navigation aborted', 'AbortError')
       return
     }
-    if (committedLocally) releaseLocalPage()
+    if (lifetime) releaseLocalPage()
     event('ket:navigation-error', { url: fallback, mode, error: caught })
     if (options.fallback === 'error') throw caught
-    if (committedLocally) location.replace(fallback)
+    if (lifetime) location.reload()
     else hardNavigate(fallback)
   } finally {
     options.signal?.removeEventListener('abort', abort)
@@ -771,10 +777,11 @@ const popPage = (pop) => {
   const target = new URL(location.href)
   const current = pageHistory?.current
   const entry = pageEntry(pop.state)
+  const index = historyIndex(entry)
   const position = pageHistory?.positions.get(entry?.index) ?? pop.state
   if (guardedPop) {
     const pending = guardedPop
-    if (pending.restoring && entry?.index === pending.from.index) {
+    if (pending.restoring && index === pending.from.historyIndex) {
       pending.restoring = false
       void allowPageLeave(new URL(pending.from.url), pending.target, 'pop').then((allowed) => {
         if (guardedPop !== pending) return
@@ -787,7 +794,7 @@ const popPage = (pop) => {
     }
     guardedPop = null
     guardAttempt?.abort()
-    if (pending.approved && entry?.index === pending.to.index) {
+    if (pending.approved && index === pending.to && target.href === pending.target.href) {
       void navigate(target, 'pop', position?.__ketScroll, { context: position?.__ketContext })
       return
     }
@@ -801,10 +808,26 @@ const popPage = (pop) => {
     navigateAnchor(target, 'pop', position)
     return
   }
-  const delta = current && entry && entry.index - current.index
-  if (delta && router.beforeLeave) {
-    guardedPop = { from: current, to: entry, delta, target, restoring: true, approved: false }
-    history.go(-delta)
+  if (current && router.beforeLeave) {
+    const delta = index - current.historyIndex
+    if (delta) {
+      guardedPop = { from: current, to: index, delta, target, restoring: true, approved: false }
+      history.go(-delta)
+      return
+    }
+    // Without a trustworthy traversal distance, never guess the direction of history.go().
+    // Keep the editor mounted and restore its URL on refusal, even for an unmarked entry.
+    const pending = guardedPop = {}
+    void allowPageLeave(new URL(current.url), target, 'pop').then((allowed) => {
+      if (guardedPop !== pending) return
+      guardedPop = null
+      if (allowed) {
+        void navigate(target, 'pop', position?.__ketScroll ?? [0, 0], { context: position?.__ketContext })
+      } else {
+        history.pushState({ ...current.state, __ketPage: null }, '', current.url)
+        trackPage('adopt', current.url)
+      }
+    })
     return
   }
   void navigate(target, 'pop', position?.__ketScroll ?? [0, 0], { context: position?.__ketContext })

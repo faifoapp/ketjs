@@ -50,9 +50,9 @@ with code they share in hashed chunks, and refreshes mounted islands for changes
 A behavior edit reloads only tabs that have mounted or are loading it. Other tabs use the new
 URL on their next mount.
 
-A hydrated browser behavior can opt into [page routing](../docs/content/docs/view-router.md) through
-`attachRouter(navigation, options)` from `@faifoapp/ketjs-view`. The shell dispatches matching
-navigation to the router and uses its fragment transport when the router declines.
+A [page routing](../docs/content/docs/view-router.md) behavior can use `defineRouter({ outlet, routes })`
+from `@faifoapp/ketjs-view` or call `attachRouter(navigation, options)` inside an existing behavior.
+The shell sends matching URLs to the router and uses its fragment transport when the router declines.
 
 Assets, the view runtime and chunks are sent with brotli or gzip compression. A module asset
 inherits immutable caching only when the requested version matches its own content hash.

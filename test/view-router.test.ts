@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { attachRouter, defineRoute, html } from '@faifoapp/ketjs-view'
+import type { BrowserBehavior } from '@faifoapp/ketjs'
+import { attachRouter, defineRoute, defineRouter, html } from '@faifoapp/ketjs-view'
 import type { RouterAdapter } from '@faifoapp/ketjs-view'
 import { document } from './helpers/dom.ts'
 
@@ -102,6 +103,40 @@ test('a group index route matches the group path and registration follows the be
   lifetime.abort()
   dispose()
   assert.equal(detached, 1)
+})
+
+test('a router behavior resolves its named slot after replacement and forwards the draft guard', () => {
+  const beforeLeave = () => false
+  const behavior = defineRouter({
+    outlet: 'backend.content',
+    beforeLeave,
+    routes: [order('/orders/{id}')],
+  }) satisfies BrowserBehavior
+  const slot = (name: string) => ({ isConnected: true, getAttribute: () => name })
+  const slots = [slot('backend.header')]
+  const lifetime = new AbortController()
+  let adapter: RouterAdapter | undefined
+  behavior({
+    document: { querySelectorAll: () => slots } as unknown as Document,
+    lifetime: lifetime.signal,
+    navigation: {
+      registerRouter(router) {
+        adapter = router
+        return () => {
+          adapter = undefined
+        }
+      },
+    },
+  })
+  const target = new URL('https://example.test/orders/one')
+  assert.equal(adapter?.beforeLeave, beforeLeave)
+  assert.equal(adapter?.resolve(target), undefined)
+  slots.push(slot('backend.content'))
+  assert.equal(adapter?.resolve(target)?.outlet, slots[1])
+  slots[1] = slot('backend.content')
+  assert.equal(adapter?.resolve(target)?.outlet, slots[1])
+  lifetime.abort()
+  assert.equal(adapter, undefined)
 })
 
 test('a page loads immediately, mounts once, disposes on abort and ignores stale results', async () => {

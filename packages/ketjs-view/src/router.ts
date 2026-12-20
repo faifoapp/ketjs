@@ -215,6 +215,27 @@ function firstMatch(routes: readonly Route[], url: URL): MatchedPage | undefined
 /** Define a page or a group of ordered child routes for existing server pathnames. */
 export const defineRoute = defineAt('')
 
+/** Define a KetJS browser behavior that routes into a named shell slot. */
+export function defineRouter(options: Pick<RouterOptions, 'routes' | 'beforeLeave'> & { outlet: string }) {
+  return ({
+    document,
+    navigation,
+    lifetime,
+  }: {
+    document: Document
+    navigation: RouterHost
+    lifetime: AbortSignal
+  }) =>
+    attachRouter(navigation, {
+      ...options,
+      lifetime,
+      outlet: () =>
+        Array.from(document.querySelectorAll('[data-ket-slot]')).find(
+          (slot) => slot.getAttribute('data-ket-slot') === options.outlet,
+        ) ?? null,
+    })
+}
+
 /** Activate local page rendering for the lifetime of a hydrated shell behavior. */
 export function attachRouter(host: RouterHost, options: RouterOptions): () => void {
   if (options.lifetime.aborted) return () => {}

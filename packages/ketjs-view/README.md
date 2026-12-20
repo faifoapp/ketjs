@@ -38,8 +38,9 @@ This build compiles the view package independently, without the application serv
 
 ## Page routing
 
-Use `defineRoute()` to register a page or group related paths with `children`. Use `attachRouter()`
-in a hydrated KetJS browser behavior to bind those routes to a shell content slot. Matched navigation
+Use `defineRoute()` to register a page or group related paths with `children`. Export
+`defineRouter({ outlet: 'backend.content', routes })` as the browser behavior for a named slot.
+Use `attachRouter()` for a custom outlet inside an existing behavior. Matched navigation
 loads data and mounts the page locally. Keep server GET routes for initial loads and document exits.
 The application supplies loaders, loading and error views, permission checks, draft policy and cache
 scope. See [Page routing](../docs/content/docs/view-router.md).

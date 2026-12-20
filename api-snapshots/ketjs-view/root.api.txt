@@ -782,6 +782,15 @@ const defineIsland: <Props extends IslandProps>() => <Definition extends IslandD
 ## defineRoute (value)
 const defineRoute: DefineRoute<"">;
 
+## defineRouter (value)
+export declare function defineRouter(options: Pick<RouterOptions, 'routes' | 'beforeLeave'> & {
+    outlet: string;
+}): ({ document, navigation, lifetime, }: {
+    document: Document;
+    navigation: RouterHost;
+    lifetime: AbortSignal;
+}) => () => void;
+
 ## defineStore (value, experimental)
 export declare function defineStore<Input, Deps, S extends Record<string, unknown>>(id: string, setup: (input: Readonly<Input>, deps: Deps, use: StoreScope) => S): StoreFactory<Input, Deps, S>;
 

@@ -9,33 +9,55 @@ Register a page router in an application-wide browser behavior. The shell keeps 
 
 ```ts
 // File: src/browser/router.ts
-import type { BrowserBehavior } from '@faifoapp/ketjs'
-import { attachRouter, defineRoute, html } from '@faifoapp/ketjs-view'
-import { loadOrder, orderPage, confirmLeavingDraft } from './orders.ts'
+import { defineRoute, defineRouter } from '@faifoapp/ketjs-view'
+import { orderPage, confirmLeavingDraft } from './orders.ts'
 
-const purchase = defineRoute({
-  path: '/admin/purchase',
-  children: (route) => [
-    route({
-      path: '/orders/{id}',
-      title: () => 'Purchase order',
-      load: ({ params, query, signal }) => loadOrder(params.id, query.get('lang'), signal),
-      loading: () => html`<p role="status">Loading order…</p>`,
-      error: () => html`<p role="alert">Unable to open the order.</p>`,
-      view: (data) => orderPage(data),
-    }),
+export default defineRouter({
+  outlet: 'backend.content',
+  beforeLeave: confirmLeavingDraft,
+  routes: [
+    defineRoute({ path: '/admin/purchase/rfqs/{id}', ...orderPage }),
+    defineRoute({ path: '/admin/purchase/orders/{id}', ...orderPage }),
   ],
 })
+```
 
-const purchaseRouter: BrowserBehavior = ({ document, navigation, lifetime }) =>
-  attachRouter(navigation, {
-    lifetime,
-    outlet: () => document.querySelector('[data-ket-slot="backend.content"]'),
-    routes: [purchase],
-    beforeLeave: confirmLeavingDraft,
-  })
+`defineRouter` returns a browser behavior. Register its default export with the shell. The outlet is
+the value of `data-ket-slot`. The behavior looks it up on each visit and unregisters on teardown.
+For a custom outlet or an existing behavior, call `attachRouter(navigation, { lifetime, outlet, routes, beforeLeave })`
+with an `outlet` function that returns the current element or `null`.
 
-export default purchaseRouter
+Both paths can use the same page definition. Keep the loader, feedback and view together.
+
+```ts
+// File: src/browser/orders.ts
+import { html, type RouteContext } from '@faifoapp/ketjs-view'
+import { loadOrder, renderOrder } from './order-page.ts'
+export { confirmLeavingDraft } from './order-page.ts'
+
+export const orderPage = {
+  load: ({ params, query, signal }: RouteContext<'/{id}'>) =>
+    loadOrder(params.id, query.get('lang'), signal),
+  loading: () => html`<p role="status">Loading order…</p>`,
+  error: () => html`<p role="alert">Unable to open the order.</p>`,
+  view: renderOrder,
+}
+```
+
+For a group of routes, pass the group in `routes`. The child builder infers parameters from both paths.
+
+```ts
+// File: src/browser/purchase.ts
+import { defineRoute } from '@faifoapp/ketjs-view'
+import { orderPage } from './orders.ts'
+
+export const purchase = defineRoute({
+  path: '/admin/purchase',
+  children: (route) => [
+    route({ path: '/rfqs/{id}', ...orderPage }),
+    route({ path: '/orders/{id}', ...orderPage }),
+  ],
+})
 ```
 
 - Register one router per shell behavior lifetime. It can contain routes from several modules. The first eligible exact pathname pattern wins. Use literal segments and `{name}` for a single nonempty decoded segment. Put `/orders/new` before `/orders/{id}` when both apply. Query values do not change pathname matching. Read repeated values with `query.getAll()` and use the route's `accept` predicate to decline query or scope combinations.
@@ -43,7 +65,8 @@ export default purchaseRouter
 - The outlet must be a shell slot owned by the behavior, outside any island that renders its contents. The router calls `load` immediately when navigation commits and shows `loading` while it waits. A rejection renders `error`. The `view` returns a pure view function or an island-style controller with `mount` and `dispose`. The signal belongs to the active page and aborts on replacement or teardown. Pass it through to data sources and check it before publishing to shared state.
 - Use ordinary `<a href>` for menus and links, or `navigation.navigate(url)` from browser handlers. Query changes load the destination. Hash changes within the same managed page keep the mounted view and scroll to the anchor. Back and Forward restore the page and available scroll and focus context.
 - When the route declines or its outlet is absent, the shell tries its existing HTML fragment path. Use `data-ket-reload` on links or `navigation.reload(url)` to request a document explicitly. Native POST, downloads, links with a target or modifier, and cross-origin links retain their browser semantics. A shell-enhanced GET form keeps its existing fragment behavior. Use `data-ket-reload` for a native GET form.
-- Use `beforeLeave` with the application's draft confirmation, reading `FormSession.dirty()` or the current native-form baseline. The shell consults it for page transitions it owns. Full document exits still use the application's `beforeunload` guard. When converting a legacy workspace, remove its click and popstate ownership for the URLs the router handles. A dialog or other legacy owner can still handle its own entries through the shell's cancellable `ket:popstate` event.
+- Use `beforeLeave` with the application's draft confirmation, reading `FormSession.dirty()` or the current native-form baseline. It covers same-document Back and Forward, including entries from before a reload and entries created outside the router. If the browser cannot identify the distance to an unmarked entry, refusing the transition pushes the editor URL back onto history and clears forward entries. Full document exits still use the application's `beforeunload` guard. When converting a legacy workspace, remove its click and popstate ownership for the URLs the router handles. A dialog or other legacy owner can still handle its own entries through the shell's cancellable `ket:popstate` event.
+- If constructing or mounting the view fails, the shell reloads the committed URL, including any hash. Use `navigation.navigate(url, { fallback: 'error' })` to handle a failure yourself. In this mode, a superseded or caller-aborted visit rejects with `AbortError`.
 
 In KetSuite Commerce, register the purchase collection and record routes in a shared shell behavior, using the corresponding authorized `/read` and `/record/{id}/context` sources. Reuse the same list or RecordPage controller with its Store and form session. Keep scope and locale in the app's route predicate and loader. Read the authorized projection from a scoped Mirror when present and start the app's source request on a miss. Let the app choose when to revalidate or invalidate after a write. Compose Sales and Purchase routes in the same list as each module opts in. Leave print, export, command and data URLs to their existing paths.
 

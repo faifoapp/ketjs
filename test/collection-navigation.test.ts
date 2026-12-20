@@ -10,8 +10,10 @@ type Navigate = (href: string, mode?: string, scroll?: number[] | null, options?
 // Execute the published bootstrap's navigation functions, with deterministic IO.
 // This catches request/history ordering and cancellation without a second router.
 const runtime = (source: string) => {
-  const location = new URL('http://example.test/orders?q=old')
   const calls: string[] = []
+  const location = Object.assign(new URL('http://example.test/orders?q=old'), {
+    reload: () => calls.push('reload ' + location.href),
+  })
   const events: string[] = []
   const completions: Array<{ url: string; mode: string }> = []
   const attributes = new Set<string>()
@@ -58,6 +60,7 @@ const runtime = (source: string) => {
   }
   document.activeElement = sort
   const window = {
+    navigation: undefined as { currentEntry: { index: number } } | undefined,
     scrollX: 0,
     scrollY: 200,
     scrollTo: (x: number, y: number) => {
@@ -223,6 +226,164 @@ test('collection navigation uses the shared bootstrap for every route', async (t
         assert.deepEqual(app.traversals, [])
       },
     )
+    await t.test('a new shell after reload can refuse Back and replay it on confirmation', async () => {
+      const first = runtime(source)
+      first.registerRouter({ resolve: () => ({ outlet: first.outlet, async render() {} }) })
+      const listUrl = first.location.href
+      const listState = first.history.state
+      await first.navigate('/orders/one')
+      const app = runtime(source)
+      const editUrl = first.location.href
+      app.history.replaceState(first.history.state, '', editUrl)
+      let allow = false
+      const guards: string[] = []
+      app.registerRouter({
+        beforeLeave: ({ from, to, mode }) => {
+          guards.push(`${mode} ${from.href} -> ${to.href}`)
+          return allow
+        },
+        resolve: () => ({ outlet: app.outlet, async render() {} }),
+      })
+      const editState = app.history.state
+      for (allow of [false, true]) {
+        app.pop(listUrl, listState)
+        assert.equal(app.traversals.shift(), 1)
+        app.pop(editUrl, editState)
+        await new Promise<void>((resolve) => setImmediate(resolve))
+        assert.equal(guards.shift(), `pop ${editUrl} -> ${listUrl}`)
+        assert.equal(app.location.href, editUrl)
+        assert.deepEqual(app.events, [])
+        assert.deepEqual(app.traversals, allow ? [-1] : [])
+      }
+      app.pop(listUrl, listState)
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      assert.equal(app.completions.length, 1)
+      assert.deepEqual(guards, [])
+      assert.deepEqual(app.states, [])
+    })
+    await t.test('unmarked history entries consult the guard on Back and Forward', async () => {
+      for (const delta of [-1, 1]) {
+        const app = runtime(source)
+        const native = { index: 3 }
+        app.window.navigation = { currentEntry: native }
+        const editor = app.location.href
+        const other = 'http://example.test/legacy'
+        const legacy = { dialog: 'list' }
+        let allow = false
+        let guards = 0
+        app.registerRouter({
+          beforeLeave: () => {
+            guards++
+            return allow
+          },
+          resolve: () => undefined,
+        })
+        const editorState = app.history.state
+        for (allow of [false, true]) {
+          native.index += delta
+          app.pop(other, legacy)
+          assert.equal(app.traversals.shift(), -delta)
+          native.index -= delta
+          app.pop(editor, editorState)
+          await new Promise<void>((resolve) => setImmediate(resolve))
+          assert.equal(app.location.href, editor)
+          assert.equal(app.applications(), 0)
+          assert.deepEqual(app.traversals, allow ? [delta] : [])
+        }
+        native.index += delta
+        app.pop(other, legacy)
+        await new Promise<void>((resolve) => setImmediate(resolve))
+        assert.equal(guards, 2)
+        assert.equal(app.applications(), 1)
+        assert.equal(app.history.state.dialog, 'list')
+        assert.deepEqual(app.states, [])
+      }
+    })
+    await t.test('an unknown traversal distance never bypasses the draft guard', async () => {
+      const app = runtime(source)
+      const editor = app.location.href
+      app.history.replaceState({ editor: 'draft' }, '', editor)
+      const other = 'http://example.test/legacy'
+      let allow = false
+      const guards: string[] = []
+      app.registerRouter({
+        beforeLeave: ({ from }) => {
+          guards.push(from.href)
+          return allow
+        },
+        resolve: () => ({ outlet: app.outlet, async render() {} }),
+      })
+      app.pop(other, {})
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      assert.equal(app.location.href, editor)
+      assert.equal(app.history.state.editor, 'draft')
+      assert.deepEqual(app.events, [])
+      allow = true
+      app.pop(other, {})
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      assert.deepEqual(guards, [editor, editor])
+      assert.equal(app.location.href, other)
+      assert.equal(app.completions.length, 1)
+      assert.deepEqual(app.traversals, [])
+    })
+    await t.test('caller and replacement cancellation reject local navigation in error mode', async () => {
+      for (const stage of ['guard', 'render']) {
+        for (const cancel of ['caller', 'replacement']) {
+          const app = runtime(source)
+          const caller = new AbortController()
+          const waiting = Promise.withResolvers<void>()
+          const started = Promise.withResolvers<void>()
+          const pause = () => {
+            started.resolve()
+            return waiting.promise
+          }
+          app.registerRouter({
+            async beforeLeave({ to }) {
+              if (stage === 'guard' && to.pathname === '/slow') await pause()
+              return true
+            },
+            resolve: (url) => ({
+              outlet: app.outlet,
+              async render() {
+                if (stage === 'render' && url.pathname === '/slow') await pause()
+              },
+            }),
+          })
+          const slow = app.navigate('/slow', 'push', null, { fallback: 'error', signal: caller.signal })
+          const rejected = assert.rejects(slow, { name: 'AbortError' })
+          await started.promise
+          if (cancel === 'caller') caller.abort()
+          else await app.navigate('/ready')
+          waiting.resolve()
+          await rejected
+          assert.deepEqual(app.calls, [])
+          assert.equal(app.completions.length, cancel === 'caller' ? 0 : 1)
+          assert.equal(app.attributes.size, 0)
+        }
+      }
+    })
+    await t.test('a broken local view reloads the committed document even at a hash URL', async () => {
+      const app = runtime(source)
+      app.registerRouter({
+        resolve: () => ({
+          outlet: app.outlet,
+          async render() {
+            throw new Error('broken view')
+          },
+        }),
+      })
+      const target = 'http://example.test/orders/one#items'
+      await app.navigate(target)
+      assert.equal(app.location.href, target)
+      assert.deepEqual(app.calls, ['reload ' + target])
+      assert.equal(app.states.length, 1)
+      assert.equal(app.completions.length, 0)
+      await assert.rejects(
+        app.navigate('/orders/two#items', 'push', null, { fallback: 'error' }),
+        /broken view/,
+      )
+      assert.equal(app.calls.length, 1)
+    })
     await t.test(
       'an opted-in page commits its URL before loading and shares history with the fragment fallback',
       async () => {
