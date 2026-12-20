@@ -43,6 +43,10 @@ Do not unconditionally read and write the same signal in an effect. Prefer a com
 
 ## Browser ownership and server rendering
 
+Use [Page routing](/docs/view-router/) when a hydrated shell can construct the next page locally. Its
+route loader receives a page lifetime for application data reads and the server route still handles
+direct requests.
+
 Island factories and their `view` may run on the server, during static generation and during browser hydration. Keep the initial output deterministic. Browser-only work belongs in `mount({ root, lifetime })`, which runs after the existing HTML has been adopted. A controller's `dispose()` or the aborting `lifetime` releases resources. `mount` does not consume a returned cleanup function.
 
 Create browser effects in `mount` and register their returned disposer with the island lifetime. Do not create an effect in `view`: rerenders would accumulate subscriptions. Do not read localStorage, access the DOM or start browser requests from the server/shared view.

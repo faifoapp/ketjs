@@ -159,6 +159,7 @@ export type BrowserBehaviorDefinition = {
 
 ## BrowserNavigation (type)
 export type BrowserNavigation = {
+    registerRouter?: import('@faifoapp/ketjs-view').RouterHost['registerRouter'];
     navigate(target: string | URL, options?: {
         replace?: boolean;
         preserveContext?: boolean;
@@ -4300,6 +4301,32 @@ const EACH: unique symbol;
 
 ### packages/ketjs-view/dist/render.d.ts — RESULT
 const RESULT: unique symbol;
+
+### packages/ketjs-view/dist/router.d.ts — NavigationChange
+export type NavigationChange = {
+    readonly from: URL;
+    readonly to: URL;
+    readonly mode: 'push' | 'replace' | 'pop';
+    readonly signal: AbortSignal;
+};
+
+### packages/ketjs-view/dist/router.d.ts — RouterAdapter
+export type RouterAdapter = {
+    resolve(url: URL): RouterVisit | undefined;
+    beforeLeave?(change: NavigationChange): boolean | PromiseLike<boolean>;
+};
+
+### packages/ketjs-view/dist/router.d.ts — RouterHost
+export type RouterHost = {
+    registerRouter?(router: RouterAdapter): () => void;
+};
+
+### packages/ketjs-view/dist/router.d.ts — RouterVisit
+export type RouterVisit = {
+    readonly outlet: Element;
+    readonly title?: string;
+    render(outlet: Element, signal: AbortSignal): Promise<void>;
+};
 
 ### packages/ketjs-view/dist/signal.d.ts — Cleanup
 type Cleanup = () => void;

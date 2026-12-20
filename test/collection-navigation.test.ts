@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { compose, createKetServer, sqliteAdapter } from '@faifoapp/ketjs'
 import type { BrowserNavigation } from '@faifoapp/ketjs'
+import type { RouterAdapter } from '@faifoapp/ketjs-view'
 
 type Options = NonNullable<Parameters<BrowserNavigation['navigate']>[1]> & { context?: unknown }
 type Navigate = (href: string, mode?: string, scroll?: number[] | null, options?: Options) => Promise<void>
@@ -14,9 +15,16 @@ const runtime = (source: string) => {
   const events: string[] = []
   const completions: Array<{ url: string; mode: string }> = []
   const attributes = new Set<string>()
+  const outlet = {
+    replaceChildren: () => events.push('clear'),
+    matches: () => true,
+    hasAttribute: () => true,
+    focus: () => events.push('focus'),
+  } as unknown as Element
   const viewport = { id: 'table', scrollLeft: 140, scrollTop: 60 }
   const document = {
     body: {},
+    dispatchEvent: (_event: Event) => true,
     activeElement: null as unknown,
     documentElement: {
       setAttribute: (name: string) => attributes.add(name),
@@ -58,8 +66,10 @@ const runtime = (source: string) => {
     },
   }
   const states: Array<{ url: string; state: unknown }> = []
+  const traversals: number[] = []
   const history = {
     state: {} as Record<string, unknown>,
+    go: (delta: number) => traversals.push(delta),
     replaceState: (state: Record<string, unknown>, _title: string, url: string) => {
       history.state = state
       location.href = new URL(url, location).href
@@ -82,9 +92,11 @@ const runtime = (source: string) => {
     viewport.scrollLeft = viewport.scrollTop = 0
     return []
   }
-  const code = source.slice(source.indexOf('let active = null'), source.indexOf('const optedOut = '))
+  const code =
+    source.slice(source.indexOf('let router = null'), source.indexOf('const requireActive = ')) +
+    source.slice(source.indexOf('let active = null'), source.indexOf('const optedOut = '))
   assert.ok(code.includes('const navigate = '))
-  const navigate = new Function(
+  const runtime = new Function(
     'document',
     'window',
     'location',
@@ -97,7 +109,11 @@ const runtime = (source: string) => {
     'fragmentsType',
     'buildId',
     'CSS',
-    `${code}\nreturn navigate`,
+    'navigationEnabled',
+    'islands',
+    'loadPlaced',
+    'syncBehaviors',
+    `${code}\nreturn { navigate, registerRouter, popPage }`,
   )(
     document,
     window,
@@ -114,9 +130,24 @@ const runtime = (source: string) => {
     'text/vnd.ket.fragments+html',
     'test-build',
     { escape: (value: string) => value },
-  ) as Navigate
+    true,
+    { dispose: () => events.push('dispose SSR islands'), mount: () => events.push('mount placed islands') },
+    async () => {},
+    async () => {},
+  ) as {
+    navigate: Navigate
+    registerRouter(router: RouterAdapter): () => void
+    popPage(pop: { state: unknown }): void
+  }
   return {
-    navigate,
+    ...runtime,
+    traversals,
+    pop(url: string, state: Record<string, unknown>) {
+      history.state = state
+      location.href = url
+      runtime.popPage({ state })
+    },
+    outlet,
     location,
     history,
     states,
@@ -143,6 +174,105 @@ test('collection navigation uses the shared bootstrap for every route', async (t
   const port = await server.listen(0)
   try {
     const source = await fetch(`http://127.0.0.1:${port}/_ket/islands.js`).then((response) => response.text())
+    await t.test(
+      'a refused Back keeps the editor and an accepted traversal restores the destination once',
+      async () => {
+        const app = runtime(source)
+        const rendered: string[] = []
+        let keepDraft = true
+        app.registerRouter({
+          beforeLeave: ({ mode }) => mode !== 'pop' || !keepDraft,
+          resolve: (url) => ({
+            outlet: app.outlet,
+            async render() {
+              rendered.push(url.pathname)
+            },
+          }),
+        })
+        const listUrl = app.location.href
+        const listState = app.history.state
+        await app.navigate('/orders/one')
+        const editUrl = app.location.href
+        const editState = app.history.state
+        const back = async () => {
+          app.pop(listUrl, listState)
+          assert.equal(app.traversals.shift(), 1)
+          app.pop(editUrl, editState)
+          await new Promise<void>((resolve) => setImmediate(resolve))
+        }
+        await back()
+        assert.equal(app.location.href, editUrl)
+        assert.deepEqual(app.traversals, [])
+        assert.deepEqual(rendered, ['/orders/one'])
+        keepDraft = false
+        await back()
+        assert.equal(app.traversals.shift(), -1)
+        app.pop(listUrl, listState)
+        await new Promise<void>((resolve) => setImmediate(resolve))
+        assert.equal(app.location.href, listUrl)
+        assert.deepEqual(rendered, ['/orders/one', '/orders'])
+        assert.equal(app.states.length, 1)
+        await app.navigate(listUrl + '#row=service-1')
+        assert.equal(app.row.scrolled, true)
+        assert.equal(app.row.focused, true)
+        assert.equal(rendered.length, 2)
+        assert.equal(app.states.length, 2)
+        app.document.dispatchEvent = () => false
+        app.pop(listUrl, listState)
+        assert.equal(rendered.length, 2)
+        assert.deepEqual(app.traversals, [])
+      },
+    )
+    await t.test(
+      'an opted-in page commits its URL before loading and shares history with the fragment fallback',
+      async () => {
+        const app = runtime(source)
+        const finished = Promise.withResolvers<void>()
+        let firstPageSignal: AbortSignal | undefined
+        let permit = false
+        let fragmentRequests = 0
+        app.fetch(async () => {
+          fragmentRequests++
+          return new Response('rows')
+        })
+        const unregister = app.registerRouter({
+          beforeLeave: async () => permit,
+          resolve: (url) =>
+            url.pathname.startsWith('/purchase/')
+              ? {
+                  outlet: app.outlet,
+                  title: 'Purchase',
+                  async render(_outlet, signal) {
+                    assert.equal(app.location.href, url.href)
+                    if (url.pathname.endsWith('/late')) {
+                      firstPageSignal = signal
+                      await finished.promise
+                    }
+                  },
+                }
+              : undefined,
+        })
+        await app.navigate('/purchase/denied')
+        assert.equal(app.states.length, 0)
+        permit = true
+        const late = app.navigate('/purchase/late')
+        await new Promise<void>((resolve) => setImmediate(resolve))
+        assert.equal(app.location.pathname, '/purchase/late')
+        assert.equal(app.states.length, 1)
+        await app.navigate('/purchase/ready')
+        assert.equal(firstPageSignal?.aborted, true)
+        finished.resolve()
+        await late
+        assert.equal(app.completions.length, 1)
+        assert.equal(app.completions[0]?.url, 'http://example.test/purchase/ready')
+        assert.equal(fragmentRequests, 0)
+        assert.equal(app.states.length, 2)
+        await app.navigate('/fallback')
+        assert.equal(fragmentRequests, 1)
+        assert.equal(app.states.length, 3)
+        unregister()
+      },
+    )
     await t.test(
       'an interrupted response body is retryable and build changes keep the reload fallback',
       async () => {

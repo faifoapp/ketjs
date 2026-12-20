@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const VERSION = '1.1.0-rc.7'
+const VERSION = '1.2.0-rc.0'
 const TEMPLATES = new URL('./templates/', import.meta.url)
 
 const LAYOUT: Array<[string, string]> = [

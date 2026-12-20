@@ -530,6 +530,11 @@ an unknown island in strict mode, still throw.
 
 ## Fragment navigation and persistent islands
 
+To render selected destinations locally, register [View routes](/docs/view-router/) in a shell
+behavior. A local visit disposes the islands inside its outlet and mounts the route controller.
+Keep persistent islands and the router behavior outside that outlet. The shell uses its existing
+fragment transport for destinations that the router declines.
+
 Fetch response URLs omit fragments. A requested anchor is retained when the response still names
 the same origin, path and query and was not redirected. History, anchor focus and the navigation
 completion event use the complete destination. Redirects and changed destinations do not inherit

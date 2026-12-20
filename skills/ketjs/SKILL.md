@@ -327,6 +327,10 @@ owners below. If you cannot name its owner, stop and redesign before writing cod
 | URL and history | The navigation runtime (`navigation.navigate`, `replace`, `reload`) | `history.pushState`, `history.replaceState`, `location.href =` |
 | Document-wide wiring that spans several server-rendered regions | A **behavior** (`behaviors` in `defineModule`, with `when`) bound to its `lifetime` | Global listeners added from an island or at module top level |
 
+For opt-in local pages, use `defineRoute` and `attachRouter` inside one hydrated shell behavior.
+Keep the server GET entry point, pass the page lifetime to scoped loaders, and connect the current
+Form session's draft policy through `beforeLeave`. See [Page routing](https://ketjs.dev/docs/view-router/).
+
 Rules that hold in every case:
 
 - **No module-level mutable state in browser code.** No top-level `let`, no top-level `Map`/`Set` cache,

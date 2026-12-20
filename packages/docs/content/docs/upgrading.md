@@ -19,6 +19,10 @@ Update development, CI and production images before upgrading. Work through
 [Changes in 1.1.0-rc.5](#changes-in-1-1-0-rc-5), [Changes in 1.1.0-rc.4](#changes-in-1-1-0-rc-4) and, when you come from 0.9.0, [Changes in 1.0](#changes-in-1-0).
 See [Changes in 0.9.0](#changes-in-0-9-0) for the previous line.
 
+The 1.2 line adds opt-in [page routing](/docs/view-router/) for hydrated KetJS shells. Register the
+client paths and outlet in a browser behavior and keep their server GET routes for deep links and
+reloads. Applications with existing client navigation should assign each URL to one owner.
+
 The 1.1 line adds the optional MySQL 8.4 adapter `@faifoapp/ketjs-mysql` without changing SQLite or
 PostgreSQL deployments. Adopting MySQL is an explicit datastore choice: follow
 [MySQL 8.4 external apply](/docs/migrations/#mysql-8-4-external-apply) for its schema workflow.
@@ -126,7 +130,7 @@ the 1.0 and 1.1 release candidates. Run `ket check` first: it reports the compos
 
 ## Changes in 1.0
 
-Use this checklist when upgrading from 0.9.0 to any 1.x release. The first stable 1.x release will be 1.1.0.
+Use this checklist when upgrading from 0.9.0 to any 1.x release.
 
 | Area | What changes | What to do |
 | --- | --- | --- |

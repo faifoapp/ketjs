@@ -408,6 +408,13 @@ const slotSelector = (name) => '[data-ket-slot="' + name + '"]'
 const mountedBehaviors = new Map()
 const loadingBehaviors = new Map()
 let navigation
+let router = null
+let localPage = null
+const releaseLocalPage = () => {
+  const page = localPage
+  localPage = null
+  page?.lifetime.abort()
+}
 const requireActive = (signal) => {
   if (signal?.aborted) throw new DOMException('Navigation aborted', 'AbortError')
 }
@@ -491,6 +498,7 @@ const applyFragments = async (markup, signal) => {
   for (const template of templates) {
     const name = template.getAttribute('data-ket-slot')
     const slot = document.querySelector(slotSelector(name))
+    if (localPage && slot.contains(localPage.outlet)) releaseLocalPage()
     islands.reconcile(slot, template.content)
     changed.push(slot)
   }
@@ -554,10 +562,13 @@ const captureContext = () => ({
 const saveScroll = () => {
   const state = { ...(history.state ?? {}), __ketScroll: [window.scrollX, window.scrollY], __ketContext: captureContext() }
   history.replaceState(state, '', location.href)
+  if (pageHistory) pageHistory.positions.delete(pageHistory.current.index)
 }
 const focusAfterNavigation = (url, changed, scroll, context = null) => {
   if (url.hash) {
-    const target = document.getElementById(decodeURIComponent(url.hash.slice(1)))
+    let id = url.hash.slice(1)
+    try { id = decodeURIComponent(id) } catch {}
+    const target = document.getElementById(id)
     if (target) {
       target.focus?.({ preventScroll: true })
       target.scrollIntoView()
@@ -583,8 +594,88 @@ const focusAfterNavigation = (url, changed, scroll, context = null) => {
   if (!hadTabIndex) target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true })
 }
 
+let pageHistory = null
+let guardedPop = null
+let guardAttempt = null
+const pageUrl = (url) => url.origin + url.pathname + url.search
+const pageEntry = (state = history.state) => {
+  const entry = state?.__ketPage
+  return pageHistory && entry?.session === pageHistory.session ? entry : null
+}
+const trackPage = (mode, url) => {
+  if (!pageHistory) {
+    if (mode === 'push') history.pushState({ __ketScroll: [0, 0] }, '', url.href)
+    if (mode === 'replace') history.replaceState({ ...history.state, __ketScroll: [0, 0] }, '', url.href)
+    return
+  }
+  const current = pageEntry()
+  if (!current) {
+    pageHistory.session++
+    pageHistory.positions.clear()
+  }
+  const index = (current?.index ?? 0) + (mode === 'push' ? 1 : 0)
+  const entry = { session: pageHistory.session, index }
+  if (mode === 'push') {
+    for (const position of pageHistory.positions.keys())
+      if (position >= index) pageHistory.positions.delete(position)
+    history.pushState({ __ketScroll: [0, 0], __ketPage: entry }, '', url)
+  } else if (mode !== 'pop' || !current) {
+    const state = { ...history.state, __ketPage: entry }
+    if (mode === 'replace') {
+      state.__ketScroll = [0, 0]
+      delete state.__ketContext
+      pageHistory.positions.delete(index)
+    }
+    history.replaceState(state, '', url)
+  }
+  pageHistory.current = { ...entry, url: String(url) }
+}
+const allowPageLeave = async (from, to, mode, signal) => {
+  guardAttempt?.abort()
+  const controller = new AbortController()
+  const attempt = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal
+  guardAttempt = controller
+  try {
+    return await router.beforeLeave({ from, to: new URL(to), mode, signal: attempt }) && !attempt.aborted
+  } catch (error) {
+    if (!attempt.aborted) event('ket:navigation-error', { url: to.href, mode, error })
+    return false
+  } finally {
+    if (guardAttempt === controller) guardAttempt = null
+  }
+}
+const registerRouter = (adapter) => {
+  if (!navigationEnabled) throw new Error('a page router requires a KetJS navigation shell')
+  if (router) throw new Error('the KetJS navigation shell already has a page router')
+  router = adapter
+  pageHistory = { session: Math.random(), current: null, positions: new Map() }
+  trackPage('adopt', location.href)
+  return () => {
+    if (router !== adapter) return
+    router = null
+    pageHistory = null
+    guardedPop = null
+    guardAttempt?.abort()
+    releaseLocalPage()
+  }
+}
+
 const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
   const target = new URL(asked, location.href)
+  requireActive(options.signal)
+  const from = new URL(location.href)
+  const anchorOnly = pageUrl(from) === pageUrl(target) && from.hash !== target.hash
+  if (mode !== 'pop' && anchorOnly && options.local !== false && router?.resolve(target)) {
+    navigateAnchor(target, mode)
+    return
+  }
+  if (mode !== 'pop' && guardedPop) {
+    guardedPop = null
+    guardAttempt?.abort()
+  }
+  if (mode !== 'pop' && router?.beforeLeave && !anchorOnly) {
+    if (!await allowPageLeave(from, target, mode, options.signal)) return
+  }
   requireActive(options.signal)
   const context = options.preserveContext ? captureContext() : options.context
   if (options.preserveContext && !scroll) scroll = [window.scrollX, window.scrollY]
@@ -598,7 +689,37 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
   document.documentElement.setAttribute('aria-busy', 'true')
   event('ket:navigation-start', { url: target.href, mode })
   let fallback = target.href
+  let committedLocally = false
   try {
+    requireActive(controller.signal)
+    const visit = options.local !== false && target.origin === location.origin && router?.resolve(target)
+    if (visit) {
+      trackPage(mode, target)
+      committedLocally = true
+      releaseLocalPage()
+      const lifetime = new AbortController()
+      localPage = { outlet: visit.outlet, lifetime }
+      const stopLoading = () => lifetime.abort()
+      controller.signal.addEventListener('abort', stopLoading, { once: true })
+      try {
+        islands.dispose(visit.outlet)
+        visit.outlet.replaceChildren()
+        if (visit.title !== undefined) document.title = visit.title
+        await visit.render(visit.outlet, lifetime.signal)
+        if (lifetime.signal.aborted) return
+        await loadPlaced(visit.outlet, true)
+        if (lifetime.signal.aborted) return
+        islands.mount(visit.outlet)
+        await syncBehaviors()
+        if (lifetime.signal.aborted) return
+        const finalUrl = new URL(location.href)
+        focusAfterNavigation(finalUrl, [visit.outlet], scroll, context)
+        event('ket:navigation-complete', { url: finalUrl.href, mode })
+      } finally {
+        controller.signal.removeEventListener('abort', stopLoading)
+      }
+      return
+    }
     let response
     try { response = await fetch(target, {
       credentials: 'same-origin',
@@ -615,8 +736,7 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
     fallback = finalUrl.href
     if (!response.ok) throw Object.assign(new Error('server refused the navigation request'), { status: response.status, retryable: response.status >= 500 })
     const changed = await applyResponse(response, controller.signal)
-    if (mode === 'push') history.pushState({ __ketScroll: [0, 0] }, '', finalUrl.href)
-    if (mode === 'replace') history.replaceState({ ...(history.state ?? {}), __ketScroll: [0, 0] }, '', finalUrl.href)
+    trackPage(mode, finalUrl)
     focusAfterNavigation(finalUrl, changed, scroll, context)
     event('ket:navigation-complete', { url: finalUrl.href, mode })
   } catch (caught) {
@@ -624,9 +744,11 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
       if (options.fallback === 'error') throw new DOMException('Navigation aborted', 'AbortError')
       return
     }
+    if (committedLocally) releaseLocalPage()
     event('ket:navigation-error', { url: fallback, mode, error: caught })
     if (options.fallback === 'error') throw caught
-    hardNavigate(fallback)
+    if (committedLocally) location.replace(fallback)
+    else hardNavigate(fallback)
   } finally {
     options.signal?.removeEventListener('abort', abort)
     if (active === controller) {
@@ -635,6 +757,57 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
       document.documentElement.removeAttribute('aria-busy')
     }
   }
+}
+
+const navigateAnchor = (target, mode, state = null) => {
+  guardAttempt?.abort()
+  if (mode === 'push') saveScroll()
+  trackPage(mode, target)
+  focusAfterNavigation(target, [], state?.__ketScroll, state?.__ketContext)
+}
+
+const popPage = (pop) => {
+  guardAttempt?.abort()
+  const target = new URL(location.href)
+  const current = pageHistory?.current
+  const entry = pageEntry(pop.state)
+  const position = pageHistory?.positions.get(entry?.index) ?? pop.state
+  if (guardedPop) {
+    const pending = guardedPop
+    if (pending.restoring && entry?.index === pending.from.index) {
+      pending.restoring = false
+      void allowPageLeave(new URL(pending.from.url), pending.target, 'pop').then((allowed) => {
+        if (guardedPop !== pending) return
+        if (allowed) {
+          pending.approved = true
+          history.go(pending.delta)
+        } else guardedPop = null
+      })
+      return
+    }
+    guardedPop = null
+    guardAttempt?.abort()
+    if (pending.approved && entry?.index === pending.to.index) {
+      void navigate(target, 'pop', position?.__ketScroll, { context: position?.__ketContext })
+      return
+    }
+  }
+
+  const owned = new CustomEvent('ket:popstate', { cancelable: true, detail: { url: target.href, state: pop.state } })
+  if (!document.dispatchEvent(owned)) return
+  if (current && current.index !== entry?.index)
+    pageHistory.positions.set(current.index, { __ketScroll: [window.scrollX, window.scrollY], __ketContext: captureContext() })
+  if (current && pageUrl(new URL(current.url)) === pageUrl(target) && new URL(current.url).hash !== target.hash && router.resolve(target)) {
+    navigateAnchor(target, 'pop', position)
+    return
+  }
+  const delta = current && entry && entry.index - current.index
+  if (delta && router.beforeLeave) {
+    guardedPop = { from: current, to: entry, delta, target, restoring: true, approved: false }
+    history.go(-delta)
+    return
+  }
+  void navigate(target, 'pop', position?.__ketScroll ?? [0, 0], { context: position?.__ketContext })
 }
 
 const optedOut = (element) => Boolean(element.closest?.('[data-ket-reload]'))
@@ -647,7 +820,13 @@ document.addEventListener('click', (click) => {
   if (anchor.target && anchor.target !== '_self') return
   const target = new URL(anchor.href, location.href)
   if (target.origin !== location.origin) return
-  if (target.pathname === location.pathname && target.search === location.search && target.hash !== location.hash) return
+  if (pageUrl(target) === pageUrl(location) && target.hash !== location.hash) {
+    if (router?.resolve(target)) {
+      click.preventDefault()
+      navigateAnchor(target, 'push')
+    }
+    return
+  }
   click.preventDefault()
   void navigate(target, 'push', null, { preserveContext: target.pathname === location.pathname && Boolean(anchor.closest('[data-ket-preserve-context]')) })
 })
@@ -663,25 +842,23 @@ document.addEventListener('submit', (submit) => {
   for (const [name, value] of new FormData(form, submit.submitter))
     target.searchParams.append(name, typeof value === 'string' ? value : value.name)
   submit.preventDefault()
-  void navigate(target, 'push', null, { preserveContext: target.pathname === location.pathname && Boolean(form.closest('[data-ket-preserve-context]')) })
+  void navigate(target, 'push', null, { local: false, preserveContext: target.pathname === location.pathname && Boolean(form.closest('[data-ket-preserve-context]')) })
 })
 
 if (navigationEnabled) {
   history.scrollRestoration = 'manual'
   if (!history.state?.__ketScroll) history.replaceState({ ...(history.state ?? {}), __ketScroll: [window.scrollX, window.scrollY] }, '', location.href)
-  window.addEventListener('popstate', (pop) => {
-    // A client-owned history entry — a record modal opening over its collection —
-    // changes the URL without changing the server screen. Its owner cancels this
-    // event so going back closes the modal instead of re-fetching the page.
-    const owned = new CustomEvent('ket:popstate', { cancelable: true, detail: { url: location.href, state: pop.state } })
-    if (!document.dispatchEvent(owned)) return
-    void navigate(location.href, 'pop', pop.state?.__ketScroll ?? [0, 0], { context: pop.state?.__ketContext })
-  })
+  window.addEventListener('popstate', popPage)
 }
 navigation = {
+  registerRouter,
   navigate: (target, options = {}) => navigate(target, options.replace ? 'replace' : 'push', null, options),
   apply: (response, options = {}) => applyResponse(response, options.signal),
-  replace: (target) => history.replaceState(history.state ?? {}, '', new URL(target, location.href)),
+  replace: (target) => {
+    const url = new URL(target, location.href)
+    history.replaceState(history.state ?? {}, '', url)
+    if (pageHistory) trackPage('adopt', url)
+  },
   reload: (target = location.href) => hardNavigate(target),
 }
 await syncBehaviors()
