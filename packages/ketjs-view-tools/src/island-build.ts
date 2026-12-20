@@ -371,3 +371,5 @@ export async function createIslandCompiler(
     close,
   }
 }
+
+export { linkBrowserAsset } from './link-asset.ts'

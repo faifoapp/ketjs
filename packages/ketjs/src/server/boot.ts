@@ -11,6 +11,8 @@
 // a datastore that is not SQLite. Those arrive through `DeploymentSpec.serve` as data
 // rather than as a closure the framework has to trust.
 
+import { loadAssetRelease } from './asset-release.ts'
+import type { AssetDelivery } from './asset-release.ts'
 import { chunkFiles, withoutVersion } from './assets.ts'
 import { translator } from '../kernel/i18n.ts'
 import { Diagnostics, KetError } from '../kernel/errors.ts'
@@ -330,6 +332,8 @@ export type ServeSpec = {
    */
   cascadeLayers?: readonly string[]
   assets?: { prefix: string; dir: string }
+  /** Immutable assets built from this deployment's composed browser graph. */
+  assetDelivery?: AssetDelivery
   /** Immutable release/image identifier used to reject a stale browser runtime. */
   buildId?: string
   securityHeaders?: SecurityHeaders
@@ -535,6 +539,9 @@ async function openDeployment(
     await logSink.flush?.()
     await logSink.close?.()
   })
+  const assetSnapshot = serve.assetDelivery
+    ? await loadAssetRelease(manifest, serve.assetDelivery)
+    : undefined
   const rpcDiagnostics = new Diagnostics()
   const rpcBindings = checkServiceRpc(spec.serviceRpc, manifest, spec.name, rpcDiagnostics)
   rpcDiagnostics.throwIfAny()
@@ -1206,6 +1213,7 @@ async function openDeployment(
       const owner = rest.slice(0, slash)
       // A version segment names the bytes, not a directory — see assets.ts.
       const file = withoutVersion(rest.slice(slash + 1))
+      if (assetSnapshot && file !== rest.slice(slash + 1)) return null
       const dir = manifest.assets[owner]
       if (!dir || !file || file.startsWith('..') || isAbsolute(file)) return null
       return join(dir, file)
@@ -1215,7 +1223,7 @@ async function openDeployment(
   const findChunk = chunkFiles(manifest)
   const chunkMount = {
     prefix: '/_ket/chunk/',
-    immutable: true,
+    immutable: !assetSnapshot,
     resolve: (rest: string): Promise<string | null> => findChunk(rest),
   }
 
@@ -1706,6 +1714,7 @@ async function openDeployment(
     },
   }
   const server = await createHttpServer(serverOptions, {
+    ...(assetSnapshot ? { assetSnapshot } : {}),
     development: config.developmentIdentity,
     ...(serviceRpc && spec.serviceRpc
       ? { serviceRpcHttp: createServiceRpcHttp(serviceRpc.dispatcher, serviceRpcLimits(spec.serviceRpc)) }

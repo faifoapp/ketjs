@@ -104,6 +104,9 @@ export type { ReadinessOptions } from './server/health.ts'
 export { cspNonce } from './server/http-security.ts'
 export type { SecurityHeaders } from './server/http-security.ts'
 export { hashPassword, verifyPassword } from './server/password.ts'
+export { buildAssetRelease } from './server/build-assets.ts'
+export type { AssetBuildOptions } from './server/build-assets.ts'
+export type { AssetDelivery, AssetRelease } from './server/asset-release.ts'
 export { bootDeployment, serveDeployment } from './server/boot.ts'
 export type {
   ServeSpec,
