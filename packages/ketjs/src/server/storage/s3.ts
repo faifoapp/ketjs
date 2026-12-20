@@ -33,7 +33,7 @@ const xml = (value: string): string =>
     return found[entity] as string
   })
 
-export function s3Storage(options: S3StorageOptions): Storage {
+function s3Client(options: S3StorageOptions) {
   const request = options.fetch ?? globalThis.fetch
   const endpoint = new URL(options.endpoint)
   const timeoutMs = options.timeoutMs ?? 60_000
@@ -117,6 +117,44 @@ export function s3Storage(options: S3StorageOptions): Storage {
     throw new Error(`S3 ${operation} failed (${response.status}): ${detail}`)
   }
 
+  return { signedFetch, urlOf, checked, credentials }
+}
+
+export function s3AssetWriter(options: S3StorageOptions) {
+  const { signedFetch, urlOf } = s3Client(options)
+  return async (key: string, bytes: Buffer, type: string, digest: string, cache: string) => {
+    const url = urlOf(key)
+    const headers = {
+      'content-type': type,
+      'content-length': String(bytes.length),
+      'cache-control': cache,
+      'if-none-match': '*',
+    }
+    const body = (async function* () {
+      yield bytes
+    })()
+    const response = await signedFetch('PUT', url, { headers, body, redirect: 'error' }, digest)
+    await response.body?.cancel()
+    if (response.ok) return
+    if (response.status !== 412) throw new Error(`Asset upload failed for ${key} (HTTP ${response.status})`)
+
+    // A retry may find an earlier partial upload. Never replace an existing key.
+    const existing = await signedFetch('GET', url, { redirect: 'error' })
+    if (
+      existing.ok &&
+      existing.headers.get('content-type') === type &&
+      existing.headers.get('cache-control') === cache &&
+      !existing.headers.has('content-encoding') &&
+      bytes.equals(Buffer.from(await existing.arrayBuffer()))
+    )
+      return
+    if (!existing.bodyUsed) await existing.body?.cancel()
+    throw new Error(`Asset upload conflicts with existing object: ${key}`)
+  }
+}
+
+export function s3Storage(options: S3StorageOptions): Storage {
+  const { signedFetch, urlOf, checked, credentials } = s3Client(options)
   const meta = (key: string, headers: Headers): Stored => ({
     key,
     size: Number(headers.get('content-length') ?? 0),

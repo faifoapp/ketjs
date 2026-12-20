@@ -38,5 +38,8 @@ export declare function createIslandCompiler(root: string, config: IslandBuildCo
     chunkUrl?: string;
 }): Promise<ClientCompiler>;
 
+## linkBrowserAsset (value)
+export declare function linkBrowserAsset(source: string, kind: 'js' | 'css', resolve: (specifier: string) => string, onComputedImport?: () => void): Promise<string>;
+
 ## writeCompressed (value)
 export declare function writeCompressed(file: string, bytes: Uint8Array, compress?: boolean): Promise<void>;

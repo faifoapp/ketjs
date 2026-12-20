@@ -13,8 +13,8 @@
 // caches where they are.
 
 import { createHash } from 'node:crypto'
-import { readFile, readdir, stat } from 'node:fs/promises'
-import { basename, dirname, join, relative } from 'node:path'
+import { lstat, readFile, readdir, stat } from 'node:fs/promises'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 import type { Manifest } from '../types.ts'
 
 /** How much of the digest goes in the path. Eight hex is 4 billion; a file is not adversarial. */
@@ -42,7 +42,8 @@ export const withoutVersion = (path: string): string => {
 export const assetVersion = (digest: Buffer): string =>
   VERSION_PREFIX + digest.toString('hex').slice(0, DIGEST)
 
-const walk = async (dir: string, base = dir): Promise<string[]> => {
+const walk = async (dir: string, base = dir, output?: string): Promise<string[]> => {
+  if (output && resolve(dir) === output) return []
   const found: string[] = []
   let entries: string[]
   try {
@@ -52,9 +53,9 @@ const walk = async (dir: string, base = dir): Promise<string[]> => {
   }
   for (const entry of entries) {
     const full = join(dir, entry)
-    const info = await stat(full).catch(() => null)
-    if (!info) continue
-    if (info.isDirectory()) found.push(...(await walk(full, base)))
+    const info = await (output ? lstat(full) : stat(full)).catch(() => null)
+    if (!info || info.isSymbolicLink()) continue
+    if (info.isDirectory()) found.push(...(await walk(full, base, output)))
     else found.push(relative(base, full))
   }
   return found
@@ -111,7 +112,7 @@ export const CHUNK_FILE = /^ket-chunk-[A-Z0-9]{8,}\.mjs$/
  * server finds them by name. Limit full directory scans to one per second. During
  * that interval a newly published chunk can still be read from a known chunk directory.
  */
-export function chunkFiles(manifest: Manifest): (name: string) => Promise<string | null> {
+export function chunkFiles(manifest: Manifest, output?: string): (name: string) => Promise<string | null> {
   let index: Map<string, string> | null = null
   let directories = new Set<string>()
   let scanned = 0
@@ -121,7 +122,7 @@ export function chunkFiles(manifest: Manifest): (name: string) => Promise<string
       const found = new Map<string, string>()
       const locations = new Set<string>()
       for (const dir of Object.values(manifest.assets))
-        for (const file of await walk(dir)) {
+        for (const file of await walk(dir, dir, output)) {
           const name = basename(file)
           const full = join(dir, file)
           if (name === '.ket-chunks' || CHUNK_FILE.test(name)) locations.add(dirname(full))

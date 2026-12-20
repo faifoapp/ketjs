@@ -1,6 +1,6 @@
 {
   "name": "@faifoapp/lantern",
-  "version": "1.1.0-rc.6",
+  "version": "1.1.0-rc.7",
   "description": "Lantern: an API reference and try-it console for OpenAPI 3 documents, built on Faifo Design.",
   "type": "module",
   "license": "MIT",
@@ -58,7 +58,7 @@
     "@faifoapp/ketjs-view"
   ],
   "peerDependencies": {
-    "@faifoapp/ketjs": "1.1.0-rc.6"
+    "@faifoapp/ketjs": "1.1.0-rc.7"
   },
   "peerDependenciesMeta": {
     "@faifoapp/ketjs": {
