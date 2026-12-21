@@ -3,7 +3,7 @@
 The browser-safe view layer used by KetJS: signals, surgical DOM updates, SSR, hydration, JSX
 runtime support, and persistent islands. It has no runtime dependencies.
 
-> **This is a release candidate for 1.1.0**, published under the `next` tag.
+> **This is a release candidate for 1.2.0**, published under the `next` tag.
 > Stable 1.x releases follow Semantic Versioning. Use one exact version for the server and browser bundles,
 > and rebuild them together. See the [upgrade guide](https://ketjs.dev/docs/upgrading/).
 
@@ -35,6 +35,15 @@ npm run build --workspace @faifoapp/ketjs-view
 ```
 
 This build compiles the view package independently, without the application server or adapters.
+
+## Page routing
+
+Use `defineRoute()` to register a page or group related paths with `children`. Export
+`defineRouter({ outlet: 'backend.content', routes })` as the browser behavior for a named slot.
+Use `attachRouter()` for a custom outlet inside an existing behavior. Matched navigation
+loads data and mounts the page locally. Keep server GET routes for initial loads and document exits.
+The application supplies loaders, loading and error views, permission checks, draft policy and cache
+scope. See [Page routing](../docs/content/docs/view-router.md).
 
 ## Server state
 

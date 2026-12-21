@@ -22,7 +22,7 @@ const Footer = () => (
       <p>One framework for your entire stack.</p>
       <p class="metadata">MIT licensed. Built with ketjs-view.</p>
       <p class="metadata">
-        This is a release candidate for 1.1.0. Stable 1.x releases follow Semantic Versioning.{' '}
+        Version {frameworkVersion} is a release candidate. Stable 1.x releases follow Semantic Versioning.{' '}
         <a href="/docs/support-policy/">Support policy</a>
       </p>
     </div>

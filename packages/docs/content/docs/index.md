@@ -8,7 +8,7 @@ order: 0
 ## Find your entry point
 
 :::note[About ketjs {{VERSION}}]
-ketjs `{{VERSION}}` is a release candidate for 1.1.0: rehearse upgrades in staging and pin the exact version. Stable 1.x releases follow Semantic Versioning. The [support policy](/docs/support-policy/) lists the supported runtimes, platforms and databases, and the [compatibility policy](/docs/api/#compatibility-policy) covers APIs marked experimental.
+ketjs `{{VERSION}}` is a release candidate. Rehearse upgrades in staging and pin the exact version. Stable 1.x releases follow Semantic Versioning. The [support policy](/docs/support-policy/) lists the supported runtimes, platforms and databases, and the [compatibility policy](/docs/api/#compatibility-policy) covers APIs marked experimental.
 :::
 
 For step-by-step projects, follow [Learn ketjs](/learn/). These Docs explain the contracts behind those projects and provide a reference when you are building your own application. To run a first application, read:
@@ -100,10 +100,11 @@ Understand pure rendering and island lifecycles, then add browser data loading, 
 3. [Server state with Mirror](/docs/view-mirror/)
 4. [Island state with stores](/docs/view-stores/)
 5. [Forms and edit sessions](/docs/view-forms/)
-6. [Static sites with ketjs-view](/docs/view-static-sites/)
-7. [Themes and KTL](/docs/themes/)
-8. [Menus and localization](/docs/menus-i18n/)
-9. [Reports and PDF](/docs/reports/)
+6. [Page routing](/docs/view-router/)
+7. [Static sites with ketjs-view](/docs/view-static-sites/)
+8. [Themes and KTL](/docs/themes/)
+9. [Menus and localization](/docs/menus-i18n/)
+10. [Reports and PDF](/docs/reports/)
 
 </section>
 
