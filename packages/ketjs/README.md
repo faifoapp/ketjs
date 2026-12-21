@@ -4,7 +4,7 @@ KetJS is a module-composable, SSR-first full-stack framework for Node.js. It pro
 migrations, typed functions, jobs, themes, fragment navigation, and persistent islands without a
 required application-server dependency.
 
-> **This is a release candidate for 1.1.0**, published under the `next` tag.
+> **This is a release candidate for 1.2.0**, published under the `next` tag.
 > Stable 1.x releases follow Semantic Versioning. Install the same exact version of every framework package,
 > and review the [upgrade guide](https://ketjs.dev/docs/upgrading/) before upgrading a deployment.
 
@@ -49,6 +49,16 @@ with code they share in hashed chunks, and refreshes mounted islands for changes
 `browserOnly` paths. Declare a browser behavior under `clients` using its registered name.
 A behavior edit reloads only tabs that have mounted or are loading it. Other tabs use the new
 URL on their next mount.
+
+A [page routing](../docs/content/docs/view-router.md) behavior can use `defineRouter({ outlet, routes })`
+from `@faifoapp/ketjs-view` or call `attachRouter(navigation, options)` inside an existing behavior.
+The shell sends matching URLs to the router and uses its fragment transport when the router declines.
+With a router attached, Back and Forward cancel pending fragment requests. Returning to the
+page still on screen keeps the mounted view and its draft. If a fragment request interrupted
+the local loader, returning via history or an anchor restarts that loader. The shell commits a
+fragment URL when it replaces the slots, before waiting for browser behaviors. Without a router,
+links that only add or remove an empty `#` continue to use fragment navigation and save the scroll position.
+
 Assets, the view runtime and chunks are sent with brotli or gzip compression. A module asset
 inherits immutable caching only when the requested version matches its own content hash.
 The server checks known chunk directories directly between full scans. In-place builds retain

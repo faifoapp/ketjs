@@ -26,7 +26,7 @@ reasons:
     link: See how modules work
 fitTitle: Where to start
 fitDescription: Try a customer portal, an internal dashboard, or a workflow app that needs both screens and server-side rules. For a frontend-only example, this site is built with ketjs-view and served as static files.
-fitLimit: This is a release candidate for 1.1.0. Stable 1.x releases follow Semantic Versioning. Production deployments run on Linux with Node.js 24 or 26. Check the support policy for databases and experimental APIs before you commit.
+fitLimit: This is a release candidate. Stable 1.x releases follow Semantic Versioning. Production deployments run on Linux with Node.js 24 or 26. Check the support policy for databases and experimental APIs before you commit.
 features:
   - title: Interactive web pages
     description: Render TSX to HTML on the server. Add interactive filters, forms, and controls with signals and islands, without hydrating the whole page.

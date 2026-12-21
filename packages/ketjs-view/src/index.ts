@@ -54,6 +54,18 @@ export {
 export type { TemplateResult, EachResult, Renderable, Root } from './render.ts'
 export { mount, mountHydrated } from './mount.ts'
 export type { Mounted } from './mount.ts'
+export { attachRouter, defineRoute, defineRouter } from './router.ts'
+export type {
+  NavigationChange,
+  Route,
+  RouteContext,
+  RouteLocation,
+  RouteOptions,
+  RouterAdapter,
+  RouterHost,
+  RouterOptions,
+  RouterVisit,
+} from './router.ts'
 export { SVG_NAMESPACE, countingHost, domHost, escapeHtml } from './host.ts'
 export { isUrlAttribute, safeUrl } from './url.ts'
 export type { Host, HostNode } from './host.ts'
