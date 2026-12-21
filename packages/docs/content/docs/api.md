@@ -19,7 +19,7 @@ from documented package entrypoints; deep imports into `dist/` or `src/` are imp
 | `@faifoapp/ketjs/theme` | Theme compilation and presentation helpers without the wider server API. |
 | `@faifoapp/ketjs/testing` | Isolated headless applications, test clients, cookie jars, and fixture types. |
 | `@faifoapp/ketjs/service-rpc-connect` | Experimental Connect listener for [Service RPC](/docs/service-rpc/), in Node only. |
-| `@faifoapp/ketjs-view` | Browser-safe signals, rendering, SSR, hydration, and islands. |
+| `@faifoapp/ketjs-view` | Browser-safe signals, rendering, SSR, hydration, islands and [page routing](/docs/view-router/). |
 | `@faifoapp/ketjs-view/i18n` | Browser-safe translation, locale formatting, and catalog audits. |
 | `@faifoapp/ketjs-view/mirror` | Experimental server-state cache for API answers, with shared reads, invalidation, optimistic writes, pages and snapshots. |
 | `@faifoapp/ketjs-view/store` | Experimental island stores with read-only state, batched actions, async tasks and browser wiring after mount. |
@@ -196,7 +196,7 @@ include `ReportDocument`, `ReportElement`, `ReportNode`, `PdfRenderOptions`, `Tr
 | `isTokenValue`, `partitionTokens` | Check a token value typed into a form, and split a record into renderable and refused tokens. A value with a comment or an unbalanced bracket is refused, because it would take in the CSS after it. |
 | `renderToString`, `hydrateRoot`, `mount`, `mountHydrated` | Selected `@faifoapp/ketjs-view` rendering helpers. |
 | `defineIsland`, `renderIsland`, `hydrateIslands`, `createIslandManager`, `ISLAND_TAG` | Type, server-render, hydrate, and reconcile named islands. |
-| `BrowserBehavior`, `BrowserBehaviorContext`, `BrowserNavigation` | Document-wide progressive enhancement and the public fragment-navigation service. |
+| `BrowserBehavior`, `BrowserBehaviorContext`, `BrowserNavigation` | Document-wide progressive enhancement, opt-in local routes and fragment navigation. |
 | `reachOf`, `functionsOf`, `formatReach`, `formatInventory` | Inspect function and data/effect permission reach. |
 | `permissionInventory` | Build a deterministic, serializable module/function permission inventory, including modules with no functions. |
 | `agentTools`, `agentDescriptor`, `compositionSchema` | Experimental descriptors of the composed application for tooling and agents. |
@@ -285,6 +285,7 @@ The entrypoint also exports `TestDeployment`, `CreateTestDeploymentOptions`, `Te
 | `isResult`, `isEach`, `isMarkup` | Type guards for the three values the renderer understands. |
 | `createRoot`, `hydrateRoot` | Create or hydrate a rendering root. |
 | `mount`, `mountHydrated` | Mount component-style view functions. |
+| `defineRoute`, `attachRouter` | Define typed nested routes and connect them to the hydrated navigation shell. See [Page routing](/docs/view-router/). |
 | `renderToString`, `renderToStaticString`, `trustedMarkup` | Hydratable server rendering, static document rendering, and explicit trusted markup. |
 | `HydrationMismatch`, `HOLE_MARKER`, `HOLE_OPEN` | Hydration diagnostics and the pair of protocol markers. |
 | `EVENT_PREFIX` | The attribute prefix that makes an attribute a listener rather than markup. |

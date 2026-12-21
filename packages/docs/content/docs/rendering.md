@@ -530,6 +530,11 @@ an unknown island in strict mode, still throw.
 
 ## Fragment navigation and persistent islands
 
+To render selected destinations locally, register [View routes](/docs/view-router/) in a shell
+behavior. A local visit disposes the islands inside its outlet and mounts the route controller.
+Keep persistent islands and the router behavior outside that outlet. The shell uses its existing
+fragment transport for destinations that the router declines.
+
 Fetch response URLs omit fragments. A requested anchor is retained when the response still names
 the same origin, path and query and was not redirected. History, anchor focus and the navigation
 completion event use the complete destination. Redirects and changed destinations do not inherit
@@ -549,8 +554,9 @@ Browser behaviors can request the same treatment with
 `navigation.navigate(href, { preserveContext: true })`. Pass `fallback: 'error'` to receive a rejected
 promise instead of a document reload on failure, and an optional `signal` to cancel stale requests.
 Network failures and HTTP 5xx errors carry `retryable: true`; HTTP refusals carry `retryable: false`.
-Aborted requests reject with `AbortError` in this mode. History is committed after the fragment has
-been applied. A server/browser build mismatch still reloads to obtain compatible assets.
+Aborted requests reject with `AbortError` in this mode for both local pages and fragments.
+The shell commits a local URL before loading its data and a fragment URL after applying its response.
+A server/browser build mismatch still reloads to obtain compatible assets.
 
 Put long-lived islands outside slots that do not need them. For example, a global inbox indicator may
 live in a stable sidebar footer while the server replaces sidebar navigation, topbar, and content.

@@ -662,6 +662,7 @@ export type BrowserBehaviorDefinition = {
 }
 
 export type BrowserNavigation = {
+  registerRouter?: import('@faifoapp/ketjs-view').RouterHost['registerRouter']
   navigate(
     target: string | URL,
     options?: {

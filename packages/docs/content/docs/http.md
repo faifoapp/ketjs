@@ -294,6 +294,11 @@ external URLs, hash-only links, and elements under `data-ket-reload` are left al
 history, back/forward restoration, request cancellation, title, scroll, hash focus, and `aria-busy`,
 and emits `ket:navigation-start`, `ket:navigation-complete`, and `ket:navigation-error`.
 
+An application can opt into [page routing](/docs/view-router/) after hydration. For a managed link,
+the shell renders the registered view locally and sends only the data requests the loader initiates.
+Hash changes on that page keep the mounted controller. Unmatched links and enhanced GET forms use
+the fragment protocol above.
+
 Every routed response and the generated browser runtime carry the same `X-Ket-Build` identifier. A
 fragment from a different deployment build is never reconciled into the current document: the browser
 performs a normal navigation to obtain a matching HTML/runtime pair. Low-level servers set

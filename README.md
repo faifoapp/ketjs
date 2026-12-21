@@ -17,7 +17,7 @@ Server-rendered pages. Reactive islands. Durable workflows. A small dependency s
 [View packages](#a-small-core-optional-adapters)
 
 > [!NOTE]
-> **This is a release candidate for 1.1.0.** Install it with the `next` tag and rehearse upgrades in staging.
+> **This is a release candidate for 1.2.0.** Install it with the `next` tag and rehearse upgrades in staging.
 > Stable 1.x releases follow Semantic Versioning; the [support policy](https://ketjs.dev/docs/support-policy/)
 > lists supported runtimes and databases. Install the same exact version of every `@faifoapp` framework
 > package. Upgrading from 0.9.0? Start with the [upgrade guide](https://ketjs.dev/docs/upgrading/#changes-in-1-0).

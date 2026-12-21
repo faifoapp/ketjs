@@ -17,7 +17,9 @@ Use [npm](https://www.npmjs.com/package/@faifoapp/ketjs) and the [{{VERSION}} Gi
 
 ## What {{VERSION}} changes
 
-This release candidate collects everything planned for 1.1.0, the first stable ketjs release; there will be no separate stable 1.0.0. All seven packages share this version, published under npm's `next` tag, and `latest` stays unchanged. Stable 1.x releases follow the [support policy](/docs/support-policy/).
+This release candidate adds [page routing](/docs/view-router/) to KetJS View. Use `defineRoute` for a page or a group of nested paths, then `attachRouter` in a browser behavior. The shell handles links, history and focus, and the application supplies the view, authorized data loader and draft guard. Existing server routes serve direct visits and reloads.
+
+All seven packages share this version under npm's `next` tag. Stable 1.x releases follow the [support policy](/docs/support-policy/).
 
 Upgrading from 0.9.0 needs application changes: work through [Changes in 1.0](/docs/upgrading/#changes-in-1-0) on a staging copy first. Then apply [Changes in 1.1.0-rc.4](/docs/upgrading/#changes-in-1-1-0-rc-4), which also covers applications that already run a release candidate. [Changes in 1.1.0-rc.5](/docs/upgrading/#changes-in-1-1-0-rc-5) covers the client build.
 

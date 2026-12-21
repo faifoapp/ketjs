@@ -518,6 +518,14 @@ export type Mounted = {
     refresh(): void;
 };
 
+## NavigationChange (type)
+export type NavigationChange = {
+    readonly from: URL;
+    readonly to: URL;
+    readonly mode: 'push' | 'replace' | 'pop';
+    readonly signal: AbortSignal;
+};
+
 ## ReadonlySignal (type)
 export type ReadonlySignal<T> = {
     (): T;
@@ -539,6 +547,60 @@ export type Root = {
     dispose(options?: {
         remove?: boolean;
     }): void;
+};
+
+## Route (type)
+export type Route = {
+    match(url: URL): MatchedPage | undefined;
+};
+
+## RouteContext (type)
+export type RouteContext<Path extends string = string> = RouteLocation<Path> & {
+    readonly signal: AbortSignal;
+};
+
+## RouteLocation (type)
+export type RouteLocation<Path extends string = string> = {
+    readonly url: URL;
+    readonly params: Readonly<Record<string, string | undefined> & Record<ParamNames<Path>, string>>;
+    readonly query: URLSearchParams;
+};
+
+## RouteOptions (type)
+export type RouteOptions<Path extends string, Data> = {
+    path: Path;
+    accept?(location: RouteLocation<Path>): boolean;
+    title?(location: RouteLocation<Path>): string;
+    load(context: RouteContext<Path>): Data | PromiseLike<Data>;
+    loading(context: RouteContext<Path>): TemplateResult;
+    error(error: unknown, context: RouteContext<Path>): TemplateResult;
+    view(data: Data, context: RouteContext<Path>): IslandView | IslandController;
+};
+
+## RouterAdapter (type)
+export type RouterAdapter = {
+    resolve(url: URL): RouterVisit | undefined;
+    beforeLeave?(change: NavigationChange): boolean | PromiseLike<boolean>;
+};
+
+## RouterHost (type)
+export type RouterHost = {
+    registerRouter?(router: RouterAdapter): () => void;
+};
+
+## RouterOptions (type)
+export type RouterOptions = {
+    lifetime: AbortSignal;
+    outlet(): Element | null;
+    routes: readonly Route[];
+    beforeLeave?: RouterAdapter['beforeLeave'];
+};
+
+## RouterVisit (type)
+export type RouterVisit = {
+    readonly outlet: Element;
+    readonly title?: string;
+    render(outlet: Element, signal: AbortSignal): Promise<void>;
 };
 
 ## SVG_NAMESPACE (value)
@@ -650,6 +712,9 @@ export declare function attachForm<T extends FormValues, R>(form: HTMLFormElemen
     onOutcome?: (outcome: FormAttempt<T, R>) => void;
 }): () => void;
 
+## attachRouter (value)
+export declare function attachRouter(host: RouterHost, options: RouterOptions): () => void;
+
 ## batch (value)
 export declare function batch<T>(fn: () => T): T;
 
@@ -713,6 +778,18 @@ const defineFormSchema: <TValues extends FormValues = FormValues>(schema: FormSc
 
 ## defineIsland (value)
 const defineIsland: <Props extends IslandProps>() => <Definition extends IslandDefinition<Props>>(definition: Definition) => Definition;
+
+## defineRoute (value)
+const defineRoute: DefineRoute<"">;
+
+## defineRouter (value)
+export declare function defineRouter(options: Pick<RouterOptions, 'routes' | 'beforeLeave'> & {
+    outlet: string;
+}): ({ document, navigation, lifetime, }: {
+    document: Document;
+    navigation: RouterHost;
+    lifetime: AbortSignal;
+}) => () => void;
 
 ## defineStore (value, experimental)
 export declare function defineStore<Input, Deps, S extends Record<string, unknown>>(id: string, setup: (input: Readonly<Input>, deps: Deps, use: StoreScope) => S): StoreFactory<Input, Deps, S>;
@@ -847,6 +924,26 @@ const EACH: unique symbol;
 
 ### packages/ketjs-view/dist/render.d.ts — RESULT
 const RESULT: unique symbol;
+
+### packages/ketjs-view/dist/router.d.ts — DefineRoute
+type DefineRoute<Prefix extends string> = {
+    <const Path extends string, Data>(options: Omit<RouteOptions<RoutePath<Prefix, Path>, Data>, 'path'> & {
+        path: Path;
+    }): Route;
+    <const Path extends string>(options: {
+        path: Path;
+        children(define: DefineRoute<RoutePath<Prefix, Path>>): readonly Route[];
+    }): Route;
+};
+
+### packages/ketjs-view/dist/router.d.ts — MatchedPage
+type MatchedPage = Omit<RouterVisit, 'outlet'>;
+
+### packages/ketjs-view/dist/router.d.ts — ParamNames
+type ParamNames<Path extends string> = Path extends `${infer Head}/${infer Tail}` ? ParamNames<Head> | ParamNames<Tail> : Path extends `{${infer Name}}` ? Name : never;
+
+### packages/ketjs-view/dist/router.d.ts — RoutePath
+type RoutePath<Prefix extends string, Path extends string> = Prefix extends '' | '/' ? Path : Path extends '/' ? Prefix : `${Prefix}${Path}`;
 
 ### packages/ketjs-view/dist/signal.d.ts — Cleanup
 type Cleanup = () => void;

@@ -1,6 +1,6 @@
 {
   "name": "@faifoapp/create-view",
-  "version": "1.1.0-rc.7",
+  "version": "1.2.0-rc.0",
   "description": "Create a static HTML project powered by ketjs-view.",
   "type": "module",
   "license": "MIT",
