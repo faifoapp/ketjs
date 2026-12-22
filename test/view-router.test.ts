@@ -2,7 +2,14 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { BrowserBehavior } from '@faifoapp/ketjs'
 import { attachRouter, defineRoute, defineRouter, html, openDocument, redirect } from '@faifoapp/ketjs-view'
-import type { RouterAdapter } from '@faifoapp/ketjs-view'
+import type {
+  NavigationMode,
+  RouteContext,
+  RouteOptions,
+  RouteOutcome,
+  RouterAdapter,
+  RouterVisit,
+} from '@faifoapp/ketjs-view'
 import { document } from './helpers/dom.ts'
 
 const order = (path: string) =>
@@ -214,26 +221,86 @@ test('a loader answers with a redirect or a document in place of data and learns
     // The outcomes are not part of the data a view receives.
     view: (data) => () => html`<p>${data.total.toFixed(1)}</p>`,
   })
-  const open = async (id: string, navigation?: { mode: 'push' | 'replace' | 'pop' }) => {
+  const open = async (id: string, mode?: NavigationMode) => {
     outlet.replaceChildren()
     const lifetime = new AbortController()
     const match = route.match(new URL('/orders/' + id, 'https://example.test'))!
-    const outcome = await match.render(outlet, lifetime.signal, navigation)
+    let outcome: RouteOutcome | undefined
+    await match.render(outlet, lifetime.signal, mode && { mode, answer: (value) => (outcome = value) })
     const shown = node.innerHTML
     lifetime.abort()
-    return [outcome, shown]
+    return [outcome?.kind, outcome?.url, shown]
   }
   const loading = '<p>Loading</p>'
-  assert.deepEqual(await open('old', { mode: 'pop' }), [
-    { ketRouteOutcome: 'redirect', url: 'https://example.test/orders/new' },
-    loading,
-  ])
-  assert.deepEqual(await open('denied', { mode: 'replace' }), [{ ketRouteOutcome: 'document' }, loading])
-  assert.deepEqual(await open('login'), [{ ketRouteOutcome: 'document', url: '/login' }, loading])
-  const [outcome, shown] = await open('1')
-  assert.equal(outcome, undefined)
+  assert.deepEqual(await open('old', 'pop'), ['redirect', 'https://example.test/orders/new', loading])
+  assert.deepEqual(await open('denied', 'replace'), ['document', undefined, loading])
+  assert.deepEqual(await open('login', 'push'), ['document', '/login', loading])
+  const [kind, , shown] = await open('1')
+  assert.equal(kind, undefined)
   assert.match(String(shown), /3\.0/)
   assert.deepEqual(modes, ['pop', 'replace', 'push', 'push'])
+})
+
+test('application data is never taken for a redirect, whatever its fields are called', async () => {
+  const node = document.createElement('main')
+  const outlet = Object.assign(node, {
+    ownerDocument: document,
+    replaceChildren: () => {
+      for (const child of [...node.childNodes]) child.remove()
+    },
+  }) as unknown as Element
+  // What a redirect looks like once it has been through JSON is still data.
+  const copy = JSON.parse(JSON.stringify(redirect('/other'))) as object
+  for (const fields of [
+    copy,
+    { ketRouteOutcome: 'redirect', url: '/other' },
+    { kind: 'redirect', url: '/other' },
+  ]) {
+    const route = defineRoute({
+      path: '/orders',
+      load: () => ({ ...fields, name: 'Orders' }),
+      loading: () => html`<p>Loading</p>`,
+      error: () => html`<p>Failed</p>`,
+      view: (data) => () => html`<p>${data.name}</p>`,
+    })
+    const lifetime = new AbortController()
+    outlet.replaceChildren()
+    await route
+      .match(new URL('https://example.test/orders'))!
+      .render(outlet, lifetime.signal, { mode: 'push', answer: () => assert.fail('taken for a redirect') })
+    assert.match(node.innerHTML, /Orders/)
+    lifetime.abort()
+  }
+})
+
+// Written against 1.2.0-rc.0. It has to keep compiling: every line is a use its types allowed.
+test('code written against the first router types keeps compiling and working', async () => {
+  type Data = { id: string }
+  const url = new URL('https://example.test/orders/1')
+  const context: RouteContext<'/orders/{id}'> = {
+    url,
+    params: { id: '1' },
+    query: url.searchParams,
+    signal: new AbortController().signal,
+  }
+  const options: RouteOptions<'/orders/{id}', Data> = {
+    path: '/orders/{id}',
+    load: ({ params }) => ({ id: params.id }),
+    loading: () => html`<p>Loading</p>`,
+    error: () => html`<p>Failed</p>`,
+    view: (data) => () => html`<p>${data.id}</p>`,
+  }
+  const data: Data = await options.load(context)
+  assert.equal(data.id, '1')
+  assert.ok(defineRoute(options).match(url))
+  assert.ok(defineRoute<'/orders/{id}', Data>(options).match(url))
+  const wrap = <const Path extends string, Value>(page: RouteOptions<Path, Value>) => page.load
+  assert.equal(wrap(options), options.load)
+  const visit: RouterVisit = { outlet: {} as Element, render: async () => {} }
+  const rendered: Promise<void> = visit.render(visit.outlet, context.signal)
+  await rendered
+  const adapter: RouterAdapter = { resolve: () => visit }
+  assert.equal(adapter.resolve(url), visit)
 })
 
 test('a download route is matched in order and never rendered', () => {

@@ -60,6 +60,7 @@ export type {
   DownloadRouteOptions,
   NavigationChange,
   NavigationMode,
+  PageRouteOptions,
   Route,
   RouteContext,
   RouteLocation,
@@ -69,6 +70,7 @@ export type {
   RouterHost,
   RouterOptions,
   RouterVisit,
+  VisitNavigation,
 } from './router.ts'
 export { SVG_NAMESPACE, countingHost, domHost, escapeHtml } from './host.ts'
 export { isUrlAttribute, safeUrl } from './url.ts'

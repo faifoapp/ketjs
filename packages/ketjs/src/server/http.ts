@@ -331,9 +331,14 @@ const buildId = ${JSON.stringify(buildId)}
 // The reader can press Back before the shell takes over: while this script downloads, or while
 // it waits for an island. Remember which address the document was made for and whether history
 // moved, so the shell can open the page the address names by then (see below popPage).
-const servedUrl = performance.getEntriesByType('navigation')[0]?.name || location.href
-let movedEarly = Boolean(history.state?.__ketScroll) ||
-  window.navigation?.currentEntry?.index < window.navigation?.activation?.entry?.index
+// Only a document the browser loaded again (a reload, a return) starts among entries it can move to
+// without loading another one. In a first load, a script of the page rewrote its own address.
+const served = performance.getEntriesByType('navigation')[0]
+const servedUrl = served?.name || location.href
+const servedIndex = window.navigation?.activation?.entry?.index
+const entryIndex = window.navigation?.currentEntry?.index
+let movedEarly = Boolean(history.state?.__ketScroll) || entryIndex < servedIndex ||
+  (['reload', 'back_forward'].includes(served?.type) && (servedIndex === undefined || entryIndex !== servedIndex))
 const noteEarlyMove = () => { movedEarly = true }
 window.addEventListener('popstate', noteEarlyMove)
 document.documentElement.dataset.ketBuild = buildId
@@ -781,7 +786,35 @@ const registerRouter = (adapter) => {
 const resumeLocalPage = () => {
   if (active || guardedPop || canKeepPage()) return
   const state = history.state
-  void navigate(location.href, 'pop', state?.__ketScroll, { context: state?.__ketContext })
+  void navigate(location.href, 'pop', state?.__ketScroll, { context: state?.__ketContext, origin: localPage?.origin })
+}
+// A loader led to a file. The browser fetches it and stays, so there is no page to put in place of the
+// one that asked: go back to the page the reader came from, then start the file.
+let undoingPush = null
+const openFile = async (target, origin, options) => {
+  const { signal, fallback, redirects = 0 } = options
+  const visit = { fallback: 'error', redirects: redirects + 1 }
+  try {
+    if (origin.mode === 'push') {
+      const returned = new Promise((resolve) => { undoingPush = resolve })
+      history.back()
+      await returned
+      const state = history.state
+      await navigate(location.href, 'pop', state?.__ketScroll, { ...visit, context: state?.__ketContext })
+    } else {
+      // Its own entry is gone or at an unknown distance, so the page takes this one. An address that
+      // only ever led to the file has no such page, and the server answers for it.
+      const same = samePage(origin.url, location.href)
+      await navigate(origin.url, same ? 'pop' : 'replace', origin.scroll, { ...visit, context: origin.context, local: !same })
+    }
+  } catch (error) {
+    if (fallback === 'error') throw error
+    // Another navigation took over, or the page could not be shown again.
+    if (error?.name !== 'AbortError') location.reload()
+    return
+  }
+  if (fallback === 'error') requireActive(signal)
+  if (!signal?.aborted) hardNavigate(target)
 }
 // A document replaces the entry of the page that asked for it, so Back does not return to that page.
 const openDocument = (target) => {
@@ -834,6 +867,13 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
   let applied = false
   let leaving = false
   let outcome
+  // Where the reader is before this visit, also when it continues one that redirected.
+  const origin = options.origin ?? {
+    url: mode === 'pop' ? screenUrl : from.href,
+    mode,
+    // A push saves its position in the entry it leaves.
+    ...(mode === 'replace' ? { scroll: [window.scrollX, window.scrollY], context: captureContext() } : {}),
+  }
   try {
     requireActive(controller.signal)
     const route = options.local !== false && target.origin === location.origin ? routeFor(target) : undefined
@@ -843,21 +883,23 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
       screenUrl = target.href
       releaseLocalPage()
       lifetime = new AbortController()
-      localPage = { outlet: visit.outlet, lifetime, adapter: route.adapter }
+      localPage = { outlet: visit.outlet, lifetime, adapter: route.adapter, origin }
       const stopLoading = () => lifetime.abort()
       controller.signal.addEventListener('abort', stopLoading, { once: true })
       try {
         islands.dispose(visit.outlet)
         visit.outlet.replaceChildren()
         if (visit.title !== undefined) document.title = visit.title
-        const result = await visit.render(visit.outlet, lifetime.signal, { mode })
+        let result
+        await visit.render(visit.outlet, lifetime.signal, { mode, answer: (value) => { result = value } })
         requireActive(lifetime.signal)
         if (result) {
           const url = new URL(result.url ?? location.href, location.href)
           if (url.protocol !== 'http:' && url.protocol !== 'https:')
             throw new TypeError('a page loader can only open an http or https address')
           if ((options.redirects ?? 0) >= 20) throw new Error('page loaders redirected too many times')
-          outcome = { url, document: result.ketRouteOutcome === 'document' || url.origin !== location.origin }
+          const local = url.origin === location.origin
+          outcome = { url, document: result.kind === 'document' || !local, download: local && routeFor(url)?.download }
           localPage.moved = true
           return
         }
@@ -931,14 +973,17 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
       document.documentElement.removeAttribute('data-ket-navigating')
       document.documentElement.removeAttribute('aria-busy')
     }
-    if (!lifetime && !applied && !leaving) resumeLocalPage()
-    if (outcome?.document) openDocument(outcome.url)
+    // A page that redirected here has nothing left to load: its loader would only ask for this again.
+    if (!lifetime && !applied && !leaving && !options.redirects) resumeLocalPage()
+    if (outcome?.download) await openFile(outcome.url, origin, options)
+    else if (outcome?.document) openDocument(outcome.url)
     else if (outcome) {
       // The reader already agreed to leave, and the address of the moved page is not one to go Back to.
       await navigate(outcome.url, 'replace', scroll, {
         signal: options.signal,
         fallback: options.fallback,
         context,
+        origin,
         fresh: true,
         redirects: (options.redirects ?? 0) + 1,
       })
@@ -960,6 +1005,11 @@ const popPage = (pop) => {
   // An owner, anchor or guard may handle this traversal without starting navigate().
   // Cancel the old transport now, but keep a mounted local page's loader alive.
   if (pageHistory) activeFragment?.abort()
+  if (undoingPush) {
+    undoingPush()
+    undoingPush = null
+    return
+  }
   const target = new URL(location.href)
   let current = pageHistory?.current
   const entry = pageEntry(pop.state)

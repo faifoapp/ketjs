@@ -22,6 +22,7 @@ const page = (path) => defineRoute({
     if (params.id === 'fresh') return openDocument()
     if (params.id === 'login') return openDocument('/server/b')
     if (params.id === 'loop') return redirect(url)
+    if (params.id === 'file') return openDocument('/local/orders.csv')
     const response = await fetch('/data' + url.pathname + url.search, { signal })
     return response.text()
   },
@@ -96,7 +97,7 @@ async function shell(t: { after(fn: () => Promise<void>): void }) {
     })
   }
   const paths = ['local', 'server', 'more'].flatMap((kind) =>
-    ['a', 'b', 'c', 'search', 'moved', 'fresh', 'login', 'loop'].map((id) => `/${kind}/${id}`),
+    ['a', 'b', 'c', 'search', 'moved', 'fresh', 'login', 'loop', 'file'].map((id) => `/${kind}/${id}`),
   )
   const server = await createKetServer({
     manifest: compose([]),
@@ -124,6 +125,10 @@ async function shell(t: { after(fn: () => Promise<void>): void }) {
         return withHeaders(text('id\n1', { type: 'text/csv' }), {
           'content-disposition': 'attachment; filename="orders.csv"',
         })
+      },
+      '/server/down': async (url: URL) => {
+        requests.push('down ' + url.pathname)
+        return text('down', { status: 503 })
       },
       '/slow/island.mjs': async () => text(ISLAND, { type: 'text/javascript' }),
     },
@@ -209,6 +214,50 @@ test('the shell and the page router keep address and content together in real br
           await shows(page, `/${kind}/a`)
           await page.context().close()
         })
+    void t.test('two Backs while the shell loads open an entry the application wrote', async (t) => {
+      const app = await shell(t)
+      const page = await browser.open()
+      await open(page, `${app.origin}/server/c`)
+      // None of these entries carries the shell's own state.
+      await page.evaluate(() => {
+        history.pushState({ tab: 'orders' }, '', '/local/a')
+        history.pushState({ tab: 'lines' }, '', '/local/b')
+        history.pushState(null, '', '/server/c')
+      })
+      const gate = Promise.withResolvers<void>()
+      await page.route('**/_ket/islands.js', async (route) => {
+        await gate.promise
+        await route.continue()
+      })
+      const asked = page.waitForRequest('**/_ket/islands.js')
+      await page.reload({ waitUntil: 'commit' })
+      await asked
+      await page.waitForSelector('#shown')
+      await back(page, '/local/b')
+      await back(page, '/local/a')
+      gate.resolve()
+      await ready(page)
+      await shows(page, '/local/a')
+      assert.equal(await page.evaluate(() => history.state.tab), 'orders')
+      await page.context().close()
+    })
+    void t.test('an address the page rewrites while it starts is not requested again', async (t) => {
+      const app = await shell(t)
+      const page = await browser.open()
+      await page.addInitScript(() => {
+        if (location.search) history.replaceState({ own: true }, '', location.pathname)
+      })
+      app.requests.length = 0
+      await open(page, `${app.origin}/server/a?token=1`)
+      await page.waitForTimeout(200)
+      assert.deepEqual(app.requests, ['document /server/a?token=1'])
+      assert.equal(await page.textContent('#shown'), 'server /server/a?token=1')
+      await page.reload()
+      await ready(page)
+      await page.waitForTimeout(200)
+      assert.deepEqual(app.requests, ['document /server/a?token=1', 'document /server/a'])
+      await page.context().close()
+    })
     void t.test('two Backs in a row settle on one page while a guard is consulted', async (t) => {
       const app = await shell(t)
       const page = await browser.open()
@@ -371,6 +420,82 @@ test('the shell and the page router keep address and content together in real br
         await page.context().close()
       },
     )
+    void t.test('a caller that handles errors gets the refusal of a redirect target once', async (t) => {
+      const app = await shell(t)
+      const page = await browser.open()
+      await open(page, `${app.origin}/server/a`)
+      await page.evaluate(() => Object.assign(window, { sameDocument: true, modes: [] }))
+      app.requests.length = 0
+      const failed = await page.evaluate(() =>
+        (globalThis as unknown as { __ketNavigation: BrowserNavigation }).__ketNavigation
+          .navigate('/local/moved?to=/server/down', { fallback: 'error' })
+          .then(
+            () => 'opened',
+            (error: Error) => error.message,
+          ),
+      )
+      assert.equal(failed, 'server refused the navigation request')
+      await page.waitForTimeout(500)
+      assert.deepEqual(app.requests, ['down /server/down'])
+      assert.deepEqual(
+        await page.evaluate(() => {
+          const { sameDocument, modes } = window as unknown as { sameDocument?: boolean; modes: string[] }
+          return [sameDocument, modes, document.documentElement.hasAttribute('data-ket-navigating')]
+        }),
+        [true, ['push /local/moved'], false],
+      )
+      await back(page, '/server/a')
+      await shows(page, '/server/a', 'server')
+      await page.context().close()
+    })
+    void t.test('a loader that leads to a file returns the reader to the page they were on', async (t) => {
+      const app = await shell(t)
+      const page = await browser.open()
+      await open(page, `${app.origin}/server/a`)
+      await click(page, '/local/b')
+      await shows(page, '/local/b')
+      const go = (path: string, options = {}) =>
+        page.evaluate(
+          ([path, options]) =>
+            (globalThis as unknown as { __ketNavigation: BrowserNavigation }).__ketNavigation.navigate(
+              path,
+              options,
+            ),
+          [path, options] as const,
+        )
+      const file = () => app.requests.filter((request) => request.startsWith('file '))
+      const once = async (ask: () => Promise<unknown>, path: string, by = 'client') => {
+        app.requests.length = 0
+        const [download] = await Promise.all([page.waitForEvent('download'), ask()])
+        assert.equal(download.suggestedFilename(), 'orders.csv')
+        await shows(page, path, by)
+        await page.waitForTimeout(200)
+        assert.deepEqual(file(), ['file /local/orders.csv'])
+        await shows(page, path, by)
+      }
+      await page.evaluate(() => Object.assign(window, { sameDocument: true }))
+      const chain = '/local/moved?to=' + encodeURIComponent('/local/moved?to=/local/orders.csv')
+      for (const path of ['/local/moved?to=/local/orders.csv', '/local/file', chain])
+        await once(() => go(path, { fallback: 'error' }), '/local/b')
+      await once(() => go('/local/file', { replace: true }), '/local/b')
+      // The visit left no entry behind the page, and Forward to it asks for the file again.
+      await back(page, '/server/a')
+      await shows(page, '/server/a', 'server')
+      await back(page, '/local/b', 1)
+      await shows(page, '/local/b')
+      await go('/server/b')
+      await shows(page, '/server/b', 'server')
+      await page.evaluate(() => {
+        history.pushState({}, '', '/local/file')
+        history.pushState({}, '', '/server/b')
+      })
+      await once(() => page.evaluate(() => history.back()), '/server/b', 'server')
+      // The entry that asked for the file now holds the page; the one before it was there already.
+      await back(page, '/local/b', -2)
+      await shows(page, '/local/b')
+      assert.equal(await page.evaluate(() => 'sameDocument' in window), true)
+      await page.context().close()
+    })
     void t.test('Back to a page that moved keeps the address of the page it opens', async (t) => {
       const app = await shell(t)
       const page = await browser.open()

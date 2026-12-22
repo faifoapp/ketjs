@@ -563,6 +563,11 @@ export type NavigationChange = {
 ## NavigationMode (type)
 export type NavigationMode = 'push' | 'replace' | 'pop';
 
+## PageRouteOptions (type)
+export type PageRouteOptions<Path extends string, Data> = Omit<RouteOptions<Path, Data>, 'load'> & {
+    load(context: VisitContext<Path>): Data | RouteOutcome | PromiseLike<Data | RouteOutcome>;
+};
+
 ## ReadonlySignal (type)
 export type ReadonlySignal<T> = {
     (): T;
@@ -594,7 +599,7 @@ export type Route = {
 ## RouteContext (type)
 export type RouteContext<Path extends string = string> = RouteLocation<Path> & {
     readonly signal: AbortSignal;
-    readonly mode: NavigationMode;
+    readonly mode?: NavigationMode;
 };
 
 ## RouteLocation (type)
@@ -609,7 +614,7 @@ export type RouteOptions<Path extends string, Data> = {
     path: Path;
     accept?(location: RouteLocation<Path>): boolean;
     title?(location: RouteLocation<Path>): string;
-    load(context: RouteContext<Path>): Data | RouteOutcome | PromiseLike<Data | RouteOutcome>;
+    load(context: RouteContext<Path>): Data | PromiseLike<Data>;
     loading(context: RouteContext<Path>): TemplateResult;
     error(error: unknown, context: RouteContext<Path>): TemplateResult;
     view(data: Data, context: RouteContext<Path>): IslandView | IslandController;
@@ -617,7 +622,8 @@ export type RouteOptions<Path extends string, Data> = {
 
 ## RouteOutcome (type)
 export type RouteOutcome = {
-    readonly ketRouteOutcome: 'redirect' | 'document';
+    readonly [routeOutcome]: true;
+    readonly kind: 'redirect' | 'document';
     readonly url?: string;
 };
 
@@ -645,9 +651,7 @@ export type RouterOptions = {
 export type RouterVisit = {
     readonly outlet: Element;
     readonly title?: string;
-    render(outlet: Element, signal: AbortSignal, navigation?: {
-        readonly mode: NavigationMode;
-    }): Promise<void> | Promise<RouteOutcome | undefined>;
+    render(outlet: Element, signal: AbortSignal, navigation?: VisitNavigation): Promise<void>;
 };
 
 ## SVG_NAMESPACE (value)
@@ -748,6 +752,12 @@ export type ValidationIssueInput = Omit<ValidationIssue, 'params'> & {
 
 ## ValidationVerdict (type)
 export type ValidationVerdict = true | ValidationIssueInput | readonly ValidationIssueInput[];
+
+## VisitNavigation (type)
+export type VisitNavigation = {
+    readonly mode: NavigationMode;
+    answer(outcome: RouteOutcome): void;
+};
 
 ## attachForm (value, experimental)
 export declare function attachForm<T extends FormValues, R>(form: HTMLFormElement, session: FormSession<T, R>, options: {
@@ -981,7 +991,7 @@ const RESULT: unique symbol;
 
 ### packages/ketjs-view/dist/router.d.ts — DefineRoute
 type DefineRoute<Prefix extends string> = {
-    <const Path extends string, Data>(options: Omit<RouteOptions<RoutePath<Prefix, Path>, Data>, 'path'> & {
+    <const Path extends string, Data>(options: Omit<PageRouteOptions<RoutePath<Prefix, Path>, Data>, 'path'> & {
         path: Path;
     }): Route;
     <const Path extends string>(options: Omit<DownloadRouteOptions<RoutePath<Prefix, Path>>, 'path'> & {
@@ -1003,6 +1013,14 @@ type ParamNames<Path extends string> = Path extends `${infer Head}/${infer Tail}
 
 ### packages/ketjs-view/dist/router.d.ts — RoutePath
 type RoutePath<Prefix extends string, Path extends string> = Prefix extends '' | '/' ? Path : Path extends '/' ? Prefix : `${Prefix}${Path}`;
+
+### packages/ketjs-view/dist/router.d.ts — VisitContext
+type VisitContext<Path extends string> = RouteContext<Path> & {
+    readonly mode: NavigationMode;
+};
+
+### packages/ketjs-view/dist/router.d.ts — routeOutcome
+const routeOutcome: unique symbol;
 
 ### packages/ketjs-view/dist/signal.d.ts — Cleanup
 type Cleanup = () => void;
