@@ -42,7 +42,9 @@ Use `defineRoute()` to register a page or group related paths with `children`. E
 `defineRouter({ outlet: 'backend.content', routes })` as the browser behavior for a named slot.
 Use `attachRouter()` for a custom outlet inside an existing behavior. Matched navigation
 loads data and mounts the page locally. Keep server GET routes for initial loads and document exits.
-The application supplies loaders, loading and error views, permission checks, draft policy and cache
+A loader can return `redirect(url)` or `openDocument(url?)` in place of data, and `mode` in its context
+tells `push`, `replace` and `pop` apart. Declare a file with `defineRoute({ path, download: true })`.
+Render island hosts inside a client page empty. The application supplies loaders, loading and error views, permission checks, draft policy and cache
 scope. See [Page routing](../docs/content/docs/view-router.md).
 
 ## Server state

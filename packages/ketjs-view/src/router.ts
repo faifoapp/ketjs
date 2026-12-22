@@ -16,9 +16,48 @@ export type RouteLocation<Path extends string = string> = {
   readonly query: URLSearchParams
 }
 
+/**
+ * How the page is reached. `pop` covers Back, Forward and loading an interrupted page again; a page
+ * another loader redirected to is reached by `replace`.
+ */
+export type NavigationMode = 'push' | 'replace' | 'pop'
+
 export type RouteContext<Path extends string = string> = RouteLocation<Path> & {
   readonly signal: AbortSignal
+  /** Always set in a context the router passes. Optional for code that builds its own. */
+  readonly mode?: NavigationMode
 }
+
+type VisitContext<Path extends string> = RouteContext<Path> & { readonly mode: NavigationMode }
+
+// Loaded data can use any field name, and bundles carry their own copy of this module. A registered
+// symbol is shared between copies and never arrives in JSON.
+const routeOutcome = Symbol.for('ketjs.route-outcome')
+
+/** What a loader returns in place of data when another page or document answers its address. */
+export type RouteOutcome = {
+  readonly [routeOutcome]: true
+  readonly kind: 'redirect' | 'document'
+  /** Resolved against the page's own address, which is also the default. */
+  readonly url?: string
+}
+
+/** Open another page in place of this one. A page of the router or a server fragment, as for a link. */
+export const redirect = (url: string | URL): RouteOutcome => ({
+  [routeOutcome]: true,
+  kind: 'redirect',
+  url: String(url),
+})
+
+/** Let the server answer with a new document, for this address unless another one is given. */
+export const openDocument = (url?: string | URL): RouteOutcome => ({
+  [routeOutcome]: true,
+  kind: 'document',
+  ...(url === undefined ? {} : { url: String(url) }),
+})
+
+const isOutcome = (value: unknown): value is RouteOutcome =>
+  typeof value === 'object' && value !== null && routeOutcome in value
 
 export type RouteOptions<Path extends string, Data> = {
   path: Path
@@ -30,22 +69,44 @@ export type RouteOptions<Path extends string, Data> = {
   view(data: Data, context: RouteContext<Path>): IslandView | IslandController
 }
 
+/** The options `defineRoute` takes: those of a page, whose loader may also send the reader elsewhere. */
+export type PageRouteOptions<Path extends string, Data> = Omit<RouteOptions<Path, Data>, 'load'> & {
+  /** Return the page's data, or `redirect()` or `openDocument()` when something else answers. */
+  load(context: VisitContext<Path>): Data | RouteOutcome | PromiseLike<Data | RouteOutcome>
+}
+
+/** An address that answers a file. The browser fetches it once and the page stays. */
+export type DownloadRouteOptions<Path extends string = string> = {
+  path: Path
+  accept?(location: RouteLocation<Path>): boolean
+  download: true
+}
+
 export type NavigationChange = {
   readonly from: URL
   readonly to: URL
-  readonly mode: 'push' | 'replace' | 'pop'
+  readonly mode: NavigationMode
   readonly signal: AbortSignal
+}
+
+/** What the shell tells a visit it renders, and how the visit asks for something else instead. */
+export type VisitNavigation = {
+  readonly mode: NavigationMode
+  /** Open this in place of the page once `render` resolves. */
+  answer(outcome: RouteOutcome): void
 }
 
 export type RouterVisit = {
   readonly outlet: Element
   readonly title?: string
-  render(outlet: Element, signal: AbortSignal): Promise<void>
+  render(outlet: Element, signal: AbortSignal, navigation?: VisitNavigation): Promise<void>
 }
 
 /** The browser shell calls this adapter before using its fragment transport. */
 export type RouterAdapter = {
   resolve(url: URL): RouterVisit | undefined
+  /** Whether the address answers a file, which the shell leaves to the browser. */
+  download?(url: URL): boolean
   beforeLeave?(change: NavigationChange): boolean | PromiseLike<boolean>
 }
 
@@ -53,7 +114,7 @@ export type RouterHost = {
   registerRouter?(router: RouterAdapter): () => void
 }
 
-type MatchedPage = Omit<RouterVisit, 'outlet'>
+type MatchedPage = Omit<RouterVisit, 'outlet'> & { readonly download?: true }
 
 export type Route = {
   match(url: URL): MatchedPage | undefined
@@ -67,7 +128,10 @@ type RoutePath<Prefix extends string, Path extends string> = Prefix extends '' |
 
 type DefineRoute<Prefix extends string> = {
   <const Path extends string, Data>(
-    options: Omit<RouteOptions<RoutePath<Prefix, Path>, Data>, 'path'> & { path: Path },
+    options: Omit<PageRouteOptions<RoutePath<Prefix, Path>, Data>, 'path'> & { path: Path },
+  ): Route
+  <const Path extends string>(
+    options: Omit<DownloadRouteOptions<RoutePath<Prefix, Path>>, 'path'> & { path: Path },
   ): Route
   <const Path extends string>(options: {
     path: Path
@@ -109,9 +173,10 @@ function matchPath(pattern: readonly Segment[], pathname: string) {
 
 async function renderPage<Path extends string, Data>(
   outlet: Element,
-  options: RouteOptions<Path, Data>,
-  context: RouteContext<Path>,
-) {
+  options: PageRouteOptions<Path, Data>,
+  context: VisitContext<Path>,
+  answer?: VisitNavigation['answer'],
+): Promise<void> {
   const host = domHost(outlet.ownerDocument)
   const root = outlet as unknown as IslandElement
   let mounted: Mounted | undefined
@@ -132,13 +197,18 @@ async function renderPage<Path extends string, Data>(
   mounted = mount(host, root, () => options.loading(context))
   const result = await data
   if (context.signal.aborted) return
-  mounted.dispose()
-  outlet.replaceChildren()
   if (!result.ok) {
+    mounted.dispose()
+    outlet.replaceChildren()
     mounted = mount(host, root, () => options.error(result.error, context))
     return
   }
-  const view = options.view(result.value, context)
+  const { value } = result
+  // The loading view stays until the shell shows what answers instead.
+  if (isOutcome(value)) return answer?.(value)
+  mounted.dispose()
+  outlet.replaceChildren()
+  const view = options.view(value, context)
   controller = typeof view === 'function' ? { view } : view
   mounted = mount(host, root, controller.view.bind(controller))
   controller.mount?.({ root, lifetime: context.signal })
@@ -164,7 +234,8 @@ function routePattern(path: string): Segment[] {
 function defineAt<Prefix extends string>(prefix: Prefix): DefineRoute<Prefix> {
   return function define<const Path extends string, Data>(
     options:
-      | (Omit<RouteOptions<RoutePath<Prefix, Path>, Data>, 'path'> & { path: Path })
+      | (Omit<PageRouteOptions<RoutePath<Prefix, Path>, Data>, 'path'> & { path: Path })
+      | (Omit<DownloadRouteOptions<RoutePath<Prefix, Path>>, 'path'> & { path: Path })
       | { path: Path; children(define: DefineRoute<RoutePath<Prefix, Path>>): readonly Route[] },
   ): Route {
     const segment = options.path
@@ -183,7 +254,7 @@ function defineAt<Prefix extends string>(prefix: Prefix): DefineRoute<Prefix> {
 
 function matchRoute<Path extends string, Data>(
   pattern: readonly Segment[],
-  options: RouteOptions<Path, Data>,
+  options: PageRouteOptions<Path, Data> | DownloadRouteOptions<Path>,
 ): Route {
   return {
     match(url) {
@@ -195,10 +266,17 @@ function matchRoute<Path extends string, Data>(
         query: new URLSearchParams(url.search),
       }
       if (options.accept?.(location) === false) return undefined
+      if ('download' in options) return { download: true, render: async () => {} }
       const title = options.title?.(location)
       return {
         ...(title === undefined ? {} : { title }),
-        render: (outlet, signal) => renderPage(outlet, options, { ...location, signal }),
+        render: (outlet, signal, navigation) =>
+          renderPage(
+            outlet,
+            options,
+            { ...location, signal, mode: navigation?.mode ?? 'push' },
+            navigation?.answer,
+          ),
       }
     },
   }
@@ -246,8 +324,9 @@ export function attachRouter(host: RouterHost, options: RouterOptions): () => vo
       const outlet = options.outlet()
       if (!outlet?.isConnected) return undefined
       const match = firstMatch(options.routes, url)
-      return match && { ...match, outlet }
+      return match && !match.download ? { ...match, outlet } : undefined
     },
+    download: (url) => firstMatch(options.routes, url)?.download === true,
   })
   let attached = true
   const dispose = () => {

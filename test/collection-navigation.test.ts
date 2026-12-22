@@ -108,7 +108,7 @@ const runtime = (source: string) => {
     return []
   }
   const code =
-    source.slice(source.indexOf('let router = null'), source.indexOf('const requireActive = ')) +
+    source.slice(source.indexOf('const routers = []'), source.indexOf('const requireActive = ')) +
     source.slice(source.indexOf('let active = null'), source.indexOf("document.addEventListener('submit'"))
   assert.ok(code.includes('const navigate = '))
   const runtime = new Function(

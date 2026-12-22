@@ -332,7 +332,9 @@ owners below. If you cannot name its owner, stop and redesign before writing cod
 For opt-in local pages, group `defineRoute` entries in one `defineRouter({ outlet, routes })`
 browser behavior. Use the shell slot name for `outlet`, or `attachRouter` for a custom outlet.
 Keep the server GET entry point, pass the page lifetime to scoped loaders, and connect the current
-Form session's draft policy through `beforeLeave`. See [Page routing](https://ketjs.dev/docs/view-router/).
+Form session's draft policy through `beforeLeave`. Return `redirect(url)` or `openDocument()` from a
+loader instead of navigating and throwing, declare files with `download: true`, and render island
+hosts in a client page empty. Each bundle can register its own router. See [Page routing](https://ketjs.dev/docs/view-router/).
 
 Rules that hold in every case:
 
