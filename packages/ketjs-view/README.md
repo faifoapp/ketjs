@@ -66,8 +66,7 @@ import `createIndexedDBStorage({ name })` from `@faifoapp/ketjs-view/mirror-inde
 owns session checks, encryption and the moment to purge. `mirror.remove(match)` forgets answers in memory;
 the controller's `remove(match)` and `clear()` also delete stored copies, `save(key, { since })` refuses an
 answer read before a scope change or purge, and the IndexedDB adapter takes `maxAgeMs`, `maxEntries` and
-`maxBytes`. The root build retains Mirror JavaScript source maps
-in `.build` and omits them from the package because they reference unpublished source files.
+`maxBytes`.
 `createMirror` and its types are also exported from the root `@faifoapp/ketjs-view` entry point.
 Read [Server state with Mirror](../docs/content/docs/view-mirror.md).
 
