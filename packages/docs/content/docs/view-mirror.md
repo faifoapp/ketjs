@@ -379,7 +379,7 @@ database, over all scopes:
 
 | Option | Behavior |
 | --- | --- |
-| `maxAgeMs` | An answer older than this is a miss. The read that finds it deletes it, and every write deletes all expired answers. Rows saved before this release carry no date and count as expired. |
+| `maxAgeMs` | An answer older than this is a miss. The read that finds it deletes it, and every write deletes all expired answers. Rows saved by 1.2.0-rc.0 or earlier carry no date and count as expired. |
 | `maxEntries` | A write deletes the answers saved longest ago until this many remain. |
 | `maxBytes` | The same by size, estimated as the UTF-8 length of key and JSON. An answer larger than the limit is refused, and the copy it would have replaced is deleted. |
 

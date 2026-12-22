@@ -300,7 +300,7 @@ The view entrypoint also exports `EachResult`, `IslandDefinition`, `IslandFactor
 `RenderIslandOptions`, and their related prop/instance types.
 
 The experimental form session helpers and their types (`FormContract`, `FormSession`, `FormSubmission`,
-`FormOutcome`, `FormAttempt`, and `FormTransport`) are available from both `@faifoapp/ketjs-view` and
+`FormOutcome`, `FormRefusal`, `FormAttempt`, and `FormTransport`) are available from both `@faifoapp/ketjs-view` and
 `@faifoapp/ketjs`. The framework also re-exports selected rendering and form validation APIs.
 
 ## `@faifoapp/ketjs-view/mirror`

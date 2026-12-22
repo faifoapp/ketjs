@@ -124,6 +124,8 @@ export type {
   MirrorProjection,
   MirrorStorage,
   MirrorPersistence,
+  MirrorCapture,
+  MirrorSaveOptions,
   MirrorStatus,
   MirrorRetry,
   MirrorOptions,

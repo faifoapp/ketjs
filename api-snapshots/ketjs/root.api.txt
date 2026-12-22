@@ -726,8 +726,11 @@ export type FormActionInput<T extends FormValues> = {
 };
 
 ## FormAttempt (type, experimental)
-export type FormAttempt<T extends FormValues = FormValues, R = unknown> = FormOutcome<T, R> | {
+export type FormAttempt<T extends FormValues = FormValues, R = unknown> = FormOutcome<T, R> | FormRefusal
+/** `refusal` is the answer to a retry: it says nothing about the attempt whose answer was lost. */
+ | {
     status: 'unknown';
+    refusal?: FormRefusal;
 };
 
 ## FormContract (type, experimental)
@@ -811,6 +814,13 @@ export type FormPath = readonly (string | number | {
     key: string;
 })[];
 
+## FormRefusal (type, experimental)
+export type FormRefusal = {
+    status: 'refused';
+    httpStatus: number;
+    code: string | null;
+};
+
 ## FormSchema (type)
 export type FormSchema<TValues extends FormValues = FormValues> = {
     fields: Record<Extract<keyof TValues, string>, FormFieldRule>;
@@ -831,7 +841,7 @@ export type FormSubmission<T extends FormValues = FormValues> = {
 };
 
 ## FormTransport (type, experimental)
-export type FormTransport<T extends FormValues, R = unknown> = (submission: Readonly<FormSubmission<T>>, signal: AbortSignal) => Promise<FormOutcome<T, R>>;
+export type FormTransport<T extends FormValues, R = unknown> = (submission: Readonly<FormSubmission<T>>, signal: AbortSignal) => Promise<FormOutcome<T, R> | FormRefusal>;
 
 ## FormValidationError (value)
 export declare class FormValidationError extends KetError {
@@ -2663,6 +2673,7 @@ export type ServeContext = {
         head?: Html;
         body: Html;
     }) => Html;
+    assetUrl: (path: string) => string;
     styles: (req: IncomingMessage) => Promise<Html>;
     joint: (url: URL, req: IncomingMessage, key: string, props?: Record<string, unknown>) => Promise<Markup>;
     jointShows: (url: URL, req: IncomingMessage, key: string) => Promise<boolean>;
@@ -3474,7 +3485,8 @@ export declare function createFormSession<T extends FormValues, R = unknown>(con
     contract: FormContract<T>;
     values: ReadonlySignal<Readonly<T>>;
     revision: ReadonlySignal<string | null>;
-    status: ReadonlySignal<"committed" | "conflict" | "idle" | "invalid" | "submitting" | "unknown">;
+    status: ReadonlySignal<"committed" | "conflict" | "idle" | "invalid" | "refused" | "submitting" | "unknown">;
+    refusal: ReadonlySignal<FormRefusal | null>;
     submitted: ReadonlySignal<boolean>;
     touched: ReadonlySignal<readonly string[]>;
     issues: ReadonlySignal<ValidationIssue[]>;
