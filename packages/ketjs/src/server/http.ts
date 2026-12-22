@@ -852,7 +852,8 @@ const dropAnchors = async (origin, ahead) => {
     await new Promise((resolve) => setTimeout(resolve))
     return !active && !guardAttempt
   }
-  if (!asking() || (first() && !origin.anchored)) return true
+  // An entry left ahead by an earlier redirect names a page that moved in its turn: name the new one.
+  if (!asking() || (first() && !origin.anchored && !origin.ahead)) return true
   origin.anchored = false
   while (asking() && !first() && behind() && await stepBack());
   // Only a push removes the entries ahead, so push the page again from the entry before it.
@@ -863,6 +864,7 @@ const dropAnchors = async (origin, ahead) => {
     return true
   }
   // Nothing of this document is before the page. One entry that asks for nothing takes the anchors' place.
+  origin.ahead = true
   history.pushState(null, '', new URL(ahead).origin === location.origin ? ahead : origin.url)
   await stepBack()
   return settled()

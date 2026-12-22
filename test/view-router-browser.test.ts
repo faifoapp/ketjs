@@ -520,14 +520,19 @@ test('the shell and the page router keep address and content together in real br
         { path: later(later(file)) },
         { path: later(file), replace: true },
         { path: later(file) + '#lines', replace: true },
+        // Nothing of this document comes before the page.
+        { path: later(file), replace: true, initial: true },
+        { path: later(later(file)), replace: true, initial: true },
       ]
       await Promise.all(
-        cases.map(async ({ path, shell = false, replace = false }, index) => {
+        cases.map(async ({ path, shell = false, replace = false, initial = false }, index) => {
           const page = await browser.open()
           const label = `case ${index}`
           await open(page, `${app.origin}/server/a`)
-          await click(page, '/local/b')
-          await shows(page, '/local/b')
+          const [from, by] = initial ? ['/server/b', 'server'] : ['/local/b', 'client']
+          if (initial) await open(page, `${app.origin}${from}`)
+          else await click(page, from)
+          await shows(page, from, by)
           await page.evaluate(() => Object.assign(window, { modes: [], sameDocument: true }))
           const files: string[] = []
           page.on('download', (download) => files.push(download.url()))
@@ -558,14 +563,14 @@ test('the shell and the page router keep address and content together in real br
           const downloaded = page.waitForEvent('download')
           gate.resolve()
           await downloaded
-          await shows(page, '/local/b', 'client')
+          await shows(page, from, by)
           await page.waitForTimeout(300)
-          await shows(page, '/local/b', 'client')
+          await shows(page, from, by)
           let distance = -1
           if (replace) {
             // No anchor of the address that led to the file is left ahead, to fetch it once more.
             distance = await forward(page)
-            await shows(page, '/local/b', 'client')
+            await shows(page, from, by)
           }
           assert.equal(files.length, 1, label)
           const visits = await page.evaluate(() => (window as unknown as { modes: string[] }).modes)
@@ -576,7 +581,8 @@ test('the shell and the page router keep address and content together in real br
           )
           await back(page, '/server/a', distance)
           await shows(page, '/server/a', 'server')
-          assert.equal(await page.evaluate(() => 'sameDocument' in window), true, label)
+          // The page before belongs to another document when this one was opened directly.
+          assert.equal(await page.evaluate(() => 'sameDocument' in window), !initial, label)
           await page.context().close()
         }),
       )
@@ -619,6 +625,20 @@ test('the shell and the page router keep address and content together in real br
           to: '/server/c',
           by: 'server',
           path: '/local/later?document=1&to=%2Fserver%2Fc',
+          initial: true,
+        },
+        // Each page that redirects in its turn renews the entry left ahead.
+        ...[{}, { shell: true }, { returned: true }].map((how) => ({
+          to: '/local/c',
+          path: later(later('/local/c')),
+          initial: true,
+          ...how,
+        })),
+        { to: '/local/c', path: later(later(later('/local/c'))), initial: true },
+        {
+          to: '/server/c',
+          by: 'server',
+          path: later('/local/later?document=1&to=%2Fserver%2Fc'),
           initial: true,
         },
       ]
