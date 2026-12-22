@@ -76,7 +76,9 @@ export const purchase = defineRoute({
 
 A loader can find out that its address is answered by another page, or only by the server. Return the
 outcome in place of data. The loading view stays until the other page takes its place, so no error is
-shown, and the address that redirected leaves no history entry.
+shown, and the address that redirected leaves no history entry. Anchors the reader followed while the
+loader ran are removed too, for Back and for Forward. When no earlier entry of the same document is known,
+Forward has one entry left, which shows the page the last redirect led to.
 
 ```ts
 // File: src/browser/order-page.ts

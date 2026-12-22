@@ -79,10 +79,10 @@ async function limits(name) {
 
 async function expiry(name) {
   const lasting = createIndexedDBStorage({ name })
-  const brief = createIndexedDBStorage({ name, maxAgeMs: 60 })
+  const brief = createIndexedDBStorage({ name, maxAgeMs: 1000 })
   await lasting.write('', thread('1'), { data: 'one' })
   same(await brief.read('', thread('1')), { data: 'one' }, 'a recent answer must be readable')
-  await wait(80)
+  await wait(1100)
   same((await brief.read('', thread('1'))) ?? null, null, 'an expired answer was returned')
   same(await stored(name), [], 'an expired answer must be deleted')
 }
