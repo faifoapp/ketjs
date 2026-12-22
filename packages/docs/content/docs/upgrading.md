@@ -115,7 +115,7 @@ compile. The rows below also list the behavior that changes without a type error
 | [Route loaders](/docs/view-router/#send-the-reader-elsewhere-from-a-loader) | `load` can return `redirect(url)` or `openDocument(url?)`, and its context carries `mode`. | Optional: replace the workarounds in [the routing guide](/docs/view-router/#replace-an-application-side-wrapper). |
 | [Downloads](/docs/view-router/#declare-a-download) | New `defineRoute({ path, download: true })` leaves a file to the browser. | Declare exports so they are requested once. |
 | [Several routers](/docs/view-router/#compose-routes-from-several-bundles) | Each bundle can register its own router; every `beforeLeave` is asked. | Remove a registry that gathered the routes of all bundles. |
-| Back and Forward | A Back pressed while the document starts, while a guard is consulted or after a loader redirected opens the page the address names. | Nothing. Remove workarounds that reloaded the page. |
+| Back and Forward | A Back pressed while the document starts, while a guard is consulted or after a loader redirected opens the page the address names. Anchors followed while that loader ran leave no entry that redirects again. | Nothing. Remove workarounds that reloaded the page. |
 | Published packages | JavaScript source maps are no longer in the framework packages. They pointed to TypeScript files the packages never contained. | Nothing. A bundler that warned about the missing sources stops doing so. |
 | Missing assets | A 404 under an asset mount carries `Cache-Control: no-store`. | Nothing. Check that a CDN rule does not override it. |
 

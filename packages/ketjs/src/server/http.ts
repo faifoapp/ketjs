@@ -815,7 +815,7 @@ const openFile = async (target, origin, options) => {
     } else {
       // Its own entry is gone or at an unknown distance, so the page takes this one. An address that
       // only ever led to the file has no such page, and the server answers for it.
-      while (location.href !== origin.entry && asking() && await stepBack());
+      if (!await dropAnchors(origin, origin.url)) throw new DOMException('Navigation aborted', 'AbortError')
       const same = samePage(origin.url, location.href)
       await navigate(origin.url, same ? 'pop' : 'replace', origin.scroll, { ...visit, context: origin.context, local: !same })
     }
@@ -828,27 +828,44 @@ const openFile = async (target, origin, options) => {
   if (fallback === 'error') requireActive(signal)
   if (!signal?.aborted) hardNavigate(target)
 }
-// A loader led to another page after the reader followed anchors. Each anchor left an entry for the page
-// that moved, and Back to one would only send the reader here again: return to the page's first entry.
-// False when another navigation took over meanwhile.
-const dropAnchors = async (origin) => {
+// A loader led away after the reader followed anchors. Each anchor left an entry for the page that moved,
+// and opening one would only send the reader on again: return to the page's first entry, with no anchor
+// ahead of it. False when another navigation took over meanwhile.
+const dropAnchors = async (origin, ahead) => {
   const asking = () => origin.pages.some((page) => samePage(page, location.href))
-  // An anchor the browser followed itself has no state of the shell's.
+  // Never by address: the reader may have followed an anchor back to the one the page was opened with.
   const first = () => {
     const entry = history.state?.__ketPage
-    return entry ? entry.session === origin.first?.session && entry.index === origin.first.index
-      : location.href === origin.entry
+    return origin.first.key ? window.navigation.currentEntry.key === origin.first.key
+      : entry?.session === origin.first.session && entry.index === origin.first.index
   }
-  if (!asking() || first()) return true
-  while (asking() && !first() && await stepBack());
-  // The entry before a push is a page of this document. Pushing again from there also removes the
-  // anchors ahead, which replacing the first entry would leave for Forward.
-  const before = first() ? origin.mode === 'push' && await stepBack() : !asking()
+  // Going back from the first entry of this document would unload it. Without the Navigation API that
+  // is the entry the shell's own sequence starts with.
+  const behind = () => {
+    const api = window.navigation
+    if (api?.currentEntry) return Boolean(api.entries()[api.currentEntry.index - 1]?.sameDocument)
+    const entry = history.state?.__ketPage
+    return entry?.index !== 0 || entry.session !== origin.first.session
+  }
   // Firefox misplaces an entry replaced by a document before the traversal's own task has ended.
-  await new Promise((resolve) => setTimeout(resolve))
-  if (active || guardAttempt) return false
-  if (before && pageHistory) trackPage('push', new URL(origin.entry))
-  return true
+  const settled = async () => {
+    await new Promise((resolve) => setTimeout(resolve))
+    return !active && !guardAttempt
+  }
+  if (!asking() || (first() && !origin.anchored)) return true
+  origin.anchored = false
+  while (asking() && !first() && behind() && await stepBack());
+  // Only a push removes the entries ahead, so push the page again from the entry before it.
+  const before = !asking() || (behind() && await stepBack())
+  if (!await settled()) return false
+  if (before) {
+    trackPage('push', new URL(origin.entry))
+    return true
+  }
+  // Nothing of this document is before the page. One entry that asks for nothing takes the anchors' place.
+  history.pushState(null, '', new URL(ahead).origin === location.origin ? ahead : origin.url)
+  await stepBack()
+  return settled()
 }
 // A document replaces the entry of the page that asked for it, so Back does not return to that page.
 const openDocument = (target) => {
@@ -920,7 +937,7 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
       origin.pages.push(target.href)
       if (origin.entry === from.href) origin.entry = target.href
       // A page loaded again may stand on one of its anchors.
-      if (!options.origin || options.redirects) origin.first = pageEntry()
+      if (!options.origin || options.redirects) origin.first = pageHistory.current
       screenUrl = target.href
       releaseLocalPage()
       lifetime = new AbortController()
@@ -1017,7 +1034,7 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
     // A page that redirected here has nothing left to load: its loader would only ask for this again.
     if (!lifetime && !applied && !leaving && !options.redirects) resumeLocalPage()
     if (outcome?.download) await openFile(outcome.url, origin, options)
-    else if (outcome && !(samePage(outcome.url.href, location.href) || await dropAnchors(origin))) {
+    else if (outcome && !(samePage(outcome.url.href, location.href) || await dropAnchors(origin, outcome.url.href))) {
       if (options.fallback === 'error') throw new DOMException('Navigation aborted', 'AbortError')
     } else if (outcome?.document) openDocument(outcome.url)
     else if (outcome) {
@@ -1115,6 +1132,8 @@ const popPage = (pop) => {
     pageHistory.positions.set(current.index, { __ketScroll: [window.scrollX, window.scrollY], __ketContext: captureContext() })
   const returning = current && samePage(current.url, target.href)
   if (returning && canKeepPage()) {
+    // Back on its first entry, the page still has the anchors ahead.
+    if (localPage) localPage.origin.anchored = true
     if (current.url === target.href && current.historyIndex === index) rememberPage()
     else navigateAnchor(target, 'pop', position)
     return

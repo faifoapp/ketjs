@@ -186,6 +186,16 @@ const back = async (page: Page, path: string, delta = -1) => {
   await page.evaluate((delta) => history.go(delta), delta)
   await page.waitForFunction((path) => location.pathname === path, path)
 }
+/** Press Forward on a page that should have nothing else ahead. Answers how far Back then leaves it. */
+const forward = async (page: Page) => {
+  await page.evaluate(() => {
+    history.replaceState({ ...history.state, marked: true }, '')
+    history.forward()
+  })
+  await page.waitForTimeout(300)
+  await ready(page)
+  return (await page.evaluate(() => history.state?.marked)) ? -1 : -2
+}
 
 test('the shell and the page router keep address and content together in real browsers', {
   timeout: 300_000,
@@ -509,6 +519,7 @@ test('the shell and the page router keep address and content together in real br
         { path: later(file), shell: true },
         { path: later(later(file)) },
         { path: later(file), replace: true },
+        { path: later(file) + '#lines', replace: true },
       ]
       await Promise.all(
         cases.map(async ({ path, shell = false, replace = false }, index) => {
@@ -550,6 +561,12 @@ test('the shell and the page router keep address and content together in real br
           await shows(page, '/local/b', 'client')
           await page.waitForTimeout(300)
           await shows(page, '/local/b', 'client')
+          let distance = -1
+          if (replace) {
+            // No anchor of the address that led to the file is left ahead, to fetch it once more.
+            distance = await forward(page)
+            await shows(page, '/local/b', 'client')
+          }
           assert.equal(files.length, 1, label)
           const visits = await page.evaluate(() => (window as unknown as { modes: string[] }).modes)
           assert.equal(
@@ -557,7 +574,7 @@ test('the shell and the page router keep address and content together in real br
             path.split('later').length - 1,
             `${label}: ${visits.join()}`,
           )
-          await back(page, '/server/a')
+          await back(page, '/server/a', distance)
           await shows(page, '/server/a', 'server')
           assert.equal(await page.evaluate(() => 'sameDocument' in window), true, label)
           await page.context().close()
@@ -574,6 +591,8 @@ test('the shell and the page router keep address and content together in real br
         shell?: boolean
         replace?: boolean
         pop?: boolean
+        initial?: boolean
+        returned?: boolean
       }[] = [
         { to: '/local/c' },
         { to: '/local/c', shell: true },
@@ -582,73 +601,131 @@ test('the shell and the page router keep address and content together in real br
         { to: '/local/c', replace: true },
         { to: '/local/c', pop: true },
         { to: '/server/c', by: 'server', path: '/local/later?document=1&to=%2Fserver%2Fc' },
+        // The last anchor is the address the page was opened with, in another entry.
+        ...[{}, { shell: true }, { replace: true }, { pop: true }, { initial: true }].map((how) => ({
+          to: '/local/c',
+          path: later('/local/c') + '#lines',
+          ...how,
+        })),
+        // The reader is on the page's own entry again, with its anchors ahead.
+        ...[{}, { replace: true }, { pop: true }, { initial: true }].map((how) => ({
+          to: '/local/c',
+          returned: true,
+          ...how,
+        })),
+        // Nothing of this document comes before the page.
+        { to: '/local/c', initial: true },
+        {
+          to: '/server/c',
+          by: 'server',
+          path: '/local/later?document=1&to=%2Fserver%2Fc',
+          initial: true,
+        },
       ]
-      await Promise.all(
-        cases.map(
-          async (
-            { to, by = 'client', path = later(to), shell = false, replace = false, pop = false },
-            index,
-          ) => {
-            const page = await browser.open()
-            const label = `case ${index}`
-            await open(page, `${app.origin}/server/a`)
-            await click(page, '/local/b')
-            await shows(page, '/local/b')
-            if (pop) {
-              // An entry another owner of history wrote, reached with Back.
-              await page.evaluate((path) => {
-                history.pushState({}, '', path)
-                history.pushState({}, '', '/server/b')
-              }, path)
-            }
-            await page.evaluate(() => Object.assign(window, { modes: [] }))
-            const gate = Promise.withResolvers<void>()
-            await page.route('**/data/local/later*', async (route) => {
-              await gate.promise
-              await route.continue()
-            })
-            const go = (to: string, options = {}) =>
-              page.evaluate(
-                ([to, options]) =>
-                  void (
-                    globalThis as unknown as { __ketNavigation: BrowserNavigation }
-                  ).__ketNavigation.navigate(to, options),
-                [to, options] as const,
-              )
-            const loading = page.waitForRequest('**/data/local/later*')
-            if (pop) await page.evaluate(() => history.back())
-            else await go(path, { replace })
-            await loading
-            for (const anchor of ['#details', '#lines'])
-              if (shell) await go(anchor)
-              else
-                await page.evaluate((anchor) => {
-                  location.hash = anchor
-                }, anchor)
-            await page.waitForFunction(() => location.hash === '#lines')
-            gate.resolve()
-            await shows(page, to, by)
-            await ready(page)
-            const before = replace ? '/server/a' : '/local/b'
-            await back(page, before)
-            await page.waitForTimeout(300)
-            await shows(page, before)
-            if (!pop) {
-              // Forward leads to the page itself, not to an address that has to redirect again.
-              await back(page, to, 1)
-              await shows(page, to)
+      const run = (group: typeof cases, start: number) =>
+        Promise.all(
+          group.map(
+            async (
+              {
+                to,
+                by = 'client',
+                path = later(to),
+                shell = false,
+                replace = false,
+                pop = false,
+                initial = false,
+                returned = false,
+              },
+              index,
+            ) => {
+              const page = await browser.open()
+              const label = `case ${start + index}`
+              await open(page, `${app.origin}/server/a`)
+              if (initial) await open(page, `${app.origin}/server/b`)
+              else {
+                await click(page, '/local/b')
+                await shows(page, '/local/b')
+              }
+              if (pop) {
+                // An entry another owner of history wrote, reached with Back.
+                await page.evaluate((path) => {
+                  history.pushState({}, '', path)
+                  history.pushState({}, '', '/server/b')
+                }, path)
+              }
+              await page.evaluate(() => Object.assign(window, { modes: [] }))
+              const gate = Promise.withResolvers<void>()
+              await page.route('**/data/local/later*', async (route) => {
+                await gate.promise
+                await route.continue()
+              })
+              const go = (to: string, options = {}) =>
+                page.evaluate(
+                  ([to, options]) =>
+                    void (
+                      globalThis as unknown as { __ketNavigation: BrowserNavigation }
+                    ).__ketNavigation.navigate(to, options),
+                  [to, options] as const,
+                )
+              const loading = page.waitForRequest('**/data/local/later*')
+              if (pop) await page.evaluate(() => history.back())
+              else await go(path, { replace: replace || initial })
+              await loading
+              for (const anchor of ['#details', '#lines'])
+                if (shell) await go(anchor)
+                else
+                  await page.evaluate((anchor) => {
+                    location.hash = anchor
+                  }, anchor)
+              await page.waitForFunction(() => location.hash === '#lines')
+              if (returned) {
+                await page.evaluate(() => history.go(-2))
+                await page.waitForFunction(() => location.hash === '')
+                await page.waitForTimeout(100)
+              }
+              gate.resolve()
+              await shows(page, to, by)
+              await ready(page)
+              await page.waitForTimeout(300)
+              // Forward from here finds none of the anchors, which would ask the page to redirect again.
+              const distance = await forward(page)
+              await shows(page, to, by)
               assert.equal(await page.evaluate(() => location.hash), '', label)
-            }
-            const visits = await page.evaluate(() => (window as unknown as { modes?: string[] }).modes ?? [])
-            assert.ok(
-              visits.filter((visit) => visit.endsWith('/local/later')).length <=
-                path.split('later').length - 1,
-              `${label}: ${visits.join()}`,
-            )
-            await page.context().close()
-          },
-        ),
-      )
+              const { native } = browser
+              if (native && !initial)
+                assert.ok(
+                  !(await page.evaluate(
+                    () =>
+                      (window as unknown as { navigation?: { canGoForward: boolean } }).navigation
+                        ?.canGoForward,
+                  )),
+                  label,
+                )
+              const before = replace || initial ? '/server/a' : '/local/b'
+              await back(page, before, distance)
+              await ready(page)
+              await page.waitForTimeout(300)
+              await shows(page, before)
+              if (!pop && !initial) {
+                // Forward leads to the page itself, not to an address that has to redirect again.
+                await back(page, to, 1)
+                await shows(page, to)
+                assert.equal(await page.evaluate(() => location.hash), '', label)
+              }
+              const visits = await page.evaluate(
+                () => (window as unknown as { modes?: string[] }).modes ?? [],
+              )
+              assert.ok(
+                visits.filter((visit) => visit.endsWith('/local/later')).length <=
+                  path.split('later').length - 1,
+                `${label}: ${visits.join()}`,
+              )
+              await page.context().close()
+            },
+          ),
+        )
+      // A few pages at a time: a browser with all of them open is too slow to tell a wait from a failure.
+      for (let start = 0; start < cases.length; start += 6) await run(cases.slice(start, start + 6), start)
     })
     void t.test('Back to a page that moved keeps the address of the page it opens', async (t) => {
       const app = await shell(t)
