@@ -828,6 +828,28 @@ const openFile = async (target, origin, options) => {
   if (fallback === 'error') requireActive(signal)
   if (!signal?.aborted) hardNavigate(target)
 }
+// A loader led to another page after the reader followed anchors. Each anchor left an entry for the page
+// that moved, and Back to one would only send the reader here again: return to the page's first entry.
+// False when another navigation took over meanwhile.
+const dropAnchors = async (origin) => {
+  const asking = () => origin.pages.some((page) => samePage(page, location.href))
+  // An anchor the browser followed itself has no state of the shell's.
+  const first = () => {
+    const entry = history.state?.__ketPage
+    return entry ? entry.session === origin.first?.session && entry.index === origin.first.index
+      : location.href === origin.entry
+  }
+  if (!asking() || first()) return true
+  while (asking() && !first() && await stepBack());
+  // The entry before a push is a page of this document. Pushing again from there also removes the
+  // anchors ahead, which replacing the first entry would leave for Forward.
+  const before = first() ? origin.mode === 'push' && await stepBack() : !asking()
+  // Firefox misplaces an entry replaced by a document before the traversal's own task has ended.
+  await new Promise((resolve) => setTimeout(resolve))
+  if (active || guardAttempt) return false
+  if (before && pageHistory) trackPage('push', new URL(origin.entry))
+  return true
+}
 // A document replaces the entry of the page that asked for it, so Back does not return to that page.
 const openDocument = (target) => {
   if (!samePage(target.href, location.href)) return location.replace(target.href)
@@ -897,6 +919,8 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
       trackPage(mode, target)
       origin.pages.push(target.href)
       if (origin.entry === from.href) origin.entry = target.href
+      // A page loaded again may stand on one of its anchors.
+      if (!options.origin || options.redirects) origin.first = pageEntry()
       screenUrl = target.href
       releaseLocalPage()
       lifetime = new AbortController()
@@ -993,7 +1017,9 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
     // A page that redirected here has nothing left to load: its loader would only ask for this again.
     if (!lifetime && !applied && !leaving && !options.redirects) resumeLocalPage()
     if (outcome?.download) await openFile(outcome.url, origin, options)
-    else if (outcome?.document) openDocument(outcome.url)
+    else if (outcome && !(samePage(outcome.url.href, location.href) || await dropAnchors(origin))) {
+      if (options.fallback === 'error') throw new DOMException('Navigation aborted', 'AbortError')
+    } else if (outcome?.document) openDocument(outcome.url)
     else if (outcome) {
       // The reader already agreed to leave, and the address of the moved page is not one to go Back to.
       await navigate(outcome.url, 'replace', scroll, {

@@ -19,6 +19,7 @@ const page = (path) => defineRoute({
     ;(window.modes ??= []).push(mode + ' ' + url.pathname)
     if (params.id === 'island') return url.search
     if (params.id === 'later') await fetch('/data' + url.pathname, { signal })
+    if (url.searchParams.has('document')) return openDocument(url.searchParams.get('to'))
     if (params.id === 'moved' || params.id === 'later') return redirect(url.searchParams.get('to'))
     if (params.id === 'fresh') return openDocument()
     if (params.id === 'login') return openDocument('/server/b')
@@ -561,6 +562,92 @@ test('the shell and the page router keep address and content together in real br
           assert.equal(await page.evaluate(() => 'sameDocument' in window), true, label)
           await page.context().close()
         }),
+      )
+    })
+    void t.test('Back passes a page that redirected while the reader followed its anchors', async (t) => {
+      const app = await shell(t)
+      const later = (to: string) => '/local/later?to=' + encodeURIComponent(to)
+      const cases: {
+        to: string
+        by?: string
+        path?: string
+        shell?: boolean
+        replace?: boolean
+        pop?: boolean
+      }[] = [
+        { to: '/local/c' },
+        { to: '/local/c', shell: true },
+        { to: '/server/c', by: 'server' },
+        { to: '/local/c', path: later(later('/local/c')) },
+        { to: '/local/c', replace: true },
+        { to: '/local/c', pop: true },
+        { to: '/server/c', by: 'server', path: '/local/later?document=1&to=%2Fserver%2Fc' },
+      ]
+      await Promise.all(
+        cases.map(
+          async (
+            { to, by = 'client', path = later(to), shell = false, replace = false, pop = false },
+            index,
+          ) => {
+            const page = await browser.open()
+            const label = `case ${index}`
+            await open(page, `${app.origin}/server/a`)
+            await click(page, '/local/b')
+            await shows(page, '/local/b')
+            if (pop) {
+              // An entry another owner of history wrote, reached with Back.
+              await page.evaluate((path) => {
+                history.pushState({}, '', path)
+                history.pushState({}, '', '/server/b')
+              }, path)
+            }
+            await page.evaluate(() => Object.assign(window, { modes: [] }))
+            const gate = Promise.withResolvers<void>()
+            await page.route('**/data/local/later*', async (route) => {
+              await gate.promise
+              await route.continue()
+            })
+            const go = (to: string, options = {}) =>
+              page.evaluate(
+                ([to, options]) =>
+                  void (
+                    globalThis as unknown as { __ketNavigation: BrowserNavigation }
+                  ).__ketNavigation.navigate(to, options),
+                [to, options] as const,
+              )
+            const loading = page.waitForRequest('**/data/local/later*')
+            if (pop) await page.evaluate(() => history.back())
+            else await go(path, { replace })
+            await loading
+            for (const anchor of ['#details', '#lines'])
+              if (shell) await go(anchor)
+              else
+                await page.evaluate((anchor) => {
+                  location.hash = anchor
+                }, anchor)
+            await page.waitForFunction(() => location.hash === '#lines')
+            gate.resolve()
+            await shows(page, to, by)
+            await ready(page)
+            const before = replace ? '/server/a' : '/local/b'
+            await back(page, before)
+            await page.waitForTimeout(300)
+            await shows(page, before)
+            if (!pop) {
+              // Forward leads to the page itself, not to an address that has to redirect again.
+              await back(page, to, 1)
+              await shows(page, to)
+              assert.equal(await page.evaluate(() => location.hash), '', label)
+            }
+            const visits = await page.evaluate(() => (window as unknown as { modes?: string[] }).modes ?? [])
+            assert.ok(
+              visits.filter((visit) => visit.endsWith('/local/later')).length <=
+                path.split('later').length - 1,
+              `${label}: ${visits.join()}`,
+            )
+            await page.context().close()
+          },
+        ),
       )
     })
     void t.test('Back to a page that moved keeps the address of the page it opens', async (t) => {
