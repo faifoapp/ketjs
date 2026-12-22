@@ -149,7 +149,7 @@ adapters and operational tooling, not a requirement for ordinary modules. Ordina
 | `defineListSearch`, `parseListState`, `encodeListState` | Declare allowlisted URL-driven list state. |
 | `compileListFilter`, `validateListState` | Validate and compile nested list filters. |
 | `dateBucket`, `localDateTimeToUtc`, `localDayRange` | Build timezone-aware bucket and UTC range values. |
-| `bucketEq`, `GROUP_INTERVALS`, `isGroupInterval`, `assertGroupInterval` | Match a datetime column's calendar bucket, and the intervals grouping accepts. |
+| `bucketEq`, `GROUP_INTERVALS`, `isGroupInterval`, `assertGroupInterval` | Match a date or datetime column's calendar bucket, and the intervals grouping accepts. |
 | `isTimezone`, `assertTimezone` | Check an IANA timezone name. |
 | `isDateText`, `parseDateTime` | Check a `YYYY-MM-DD` date; read date-time text as a UTC instant, without an offset in a given timezone. |
 | `numericCompare` | Compare numerically with an operator chosen at run time; only `=`, `<>`, `>`, `<`, `>=`, `<=` reach SQL. |

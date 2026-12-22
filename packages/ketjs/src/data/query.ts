@@ -281,6 +281,25 @@ export class Query {
     }
     const decimalOrder = (c: Col, dir: 'asc' | 'desc'): string => decimalOrderSql(colSql(c), dir)
 
+    // A `date` is already a calendar day. AT TIME ZONE would first read it as midnight in
+    // the PostgreSQL session's timezone and could then land on the day before, so only an
+    // instant is moved. `interval` is interpolated: callers pass it through assertGroupInterval.
+    const postgresBucket = (c: Col, interval: GroupInterval, timezone: string): string => {
+      const column = colSql(c)
+      const local =
+        assertCol(c).base === 'date'
+          ? `CAST(${column} AS TIMESTAMP)`
+          : `${column} AT TIME ZONE ${bind(timezone)}`
+      const format = {
+        day: 'YYYY-MM-DD',
+        week: 'YYYY-MM-DD',
+        month: 'YYYY-MM',
+        quarter: 'YYYY-"Q"Q',
+        year: 'YYYY',
+      }[interval]
+      return `TO_CHAR(DATE_TRUNC('${interval}', ${local}), '${format}')`
+    }
+
     const render = (e: Expr): string => {
       if (e.op === 'and' || e.op === 'or') {
         if (!e.parts.length) return e.op === 'and' ? '1 = 1' : '1 = 0'
@@ -294,17 +313,7 @@ export class Query {
         // Interpolated into DATE_TRUNC below, so it must be a member of the closed
         // set and nothing else — the value reaches here straight from JSON.
         const interval = assertGroupInterval(e.interval)
-        if (dialect === 'postgres') {
-          const format =
-            interval === 'quarter'
-              ? 'YYYY-"Q"Q'
-              : interval === 'year'
-                ? 'YYYY'
-                : interval === 'month'
-                  ? 'YYYY-MM'
-                  : 'YYYY-MM-DD'
-          return `TO_CHAR(DATE_TRUNC('${interval}', ${column} AT TIME ZONE ${bind(e.timezone)}), '${format}') = ${bind(e.value)}`
-        }
+        if (dialect === 'postgres') return `${postgresBucket(e.col, interval, e.timezone)} = ${bind(e.value)}`
         return `ket_date_bucket(${column}, ${bind(interval)}, ${bind(e.timezone)}) = ${bind(e.value)}`
       }
       if (e.op === 'like' && mysql) {
@@ -345,12 +354,7 @@ export class Query {
         // it is validated here rather than trusted from the caller.
         const interval = assertGroupInterval(group.interval)
         const timezone = group.timezone ?? 'UTC'
-        if (dialect === 'postgres') {
-          if (interval === 'quarter')
-            return `TO_CHAR(DATE_TRUNC('quarter', ${column} AT TIME ZONE ${bind(timezone)}), 'YYYY-"Q"Q')`
-          const format = interval === 'year' ? 'YYYY' : interval === 'month' ? 'YYYY-MM' : 'YYYY-MM-DD'
-          return `TO_CHAR(DATE_TRUNC('${interval}', ${column} AT TIME ZONE ${bind(timezone)}), '${format}')`
-        }
+        if (dialect === 'postgres') return postgresBucket(group.col, interval, timezone)
         return `ket_date_bucket(${column}, ${bind(interval)}, ${bind(timezone)})`
       })
       const aggregateSql = this.aggregates.map((aggregate) => {

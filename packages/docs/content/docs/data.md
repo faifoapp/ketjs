@@ -138,6 +138,10 @@ Each result has `key`, `count`, and `aggregates`. Supported aggregates are `coun
 scope checks as ordinary reads. Date buckets accept `day`, ISO `week`, `month`, `quarter`, and `year`;
 SQLite and PostgreSQL produce the same stable local-calendar keys.
 
+`timezone` decides which local day a `datetime` falls on. A `date` is already a calendar day, so its
+bucket is always the stored day and `timezone` does not move it. The same holds for `bucketEq`, so
+opening a group lists the rows it counted. Neither depends on the PostgreSQL session's `TimeZone`.
+
 MySQL does not support grouped queries, date buckets or aggregates: `ctx.db.group()` and a bucket
 predicate fail with `E_MYSQL_QUERY` before any SQL is sent. Reduce the selected rows in the function, or
 keep a summary table that the writes maintain.
