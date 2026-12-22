@@ -52,10 +52,13 @@ URL on their next mount.
 
 A [page routing](../docs/content/docs/view-router.md) behavior can use `defineRouter({ outlet, routes })`
 from `@faifoapp/ketjs-view` or call `attachRouter(navigation, options)` inside an existing behavior.
-The shell sends matching URLs to the router and uses its fragment transport when the router declines.
+The shell sends matching URLs, including those of GET forms, to the router and uses its fragment
+transport when the router declines. Several behaviors may each register a router; they are asked in
+declaration order. An address the router declares as a download is left to the browser.
+Back or Forward pressed before the shell has started opens the page the address names.
 With a router attached, Back and Forward cancel pending fragment requests. Returning to the
 page still on screen keeps the mounted view and its draft. If a fragment request interrupted
-the local loader, returning via history or an anchor restarts that loader. The shell commits a
+the local loader, that loader restarts when the reader returns or a guard refuses the departure. The shell commits a
 fragment URL when it replaces the slots, before waiting for browser behaviors. Without a router,
 links that only add or remove an empty `#` continue to use fragment navigation and save the scroll position.
 

@@ -54,13 +54,16 @@ export {
 export type { TemplateResult, EachResult, Renderable, Root } from './render.ts'
 export { mount, mountHydrated } from './mount.ts'
 export type { Mounted } from './mount.ts'
-export { attachRouter, defineRoute, defineRouter } from './router.ts'
+export { attachRouter, defineRoute, defineRouter, openDocument, redirect } from './router.ts'
 export type {
+  DownloadRouteOptions,
   NavigationChange,
+  NavigationMode,
   Route,
   RouteContext,
   RouteLocation,
   RouteOptions,
+  RouteOutcome,
   RouterAdapter,
   RouterHost,
   RouterOptions,

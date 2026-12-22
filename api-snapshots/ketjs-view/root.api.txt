@@ -11,6 +11,13 @@ export type Computed<T> = {
     dispose(): void;
 };
 
+## DownloadRouteOptions (type)
+export type DownloadRouteOptions<Path extends string = string> = {
+    path: Path;
+    accept?(location: RouteLocation<Path>): boolean;
+    download: true;
+};
+
 ## DuplicateKeyError (value)
 export declare class DuplicateKeyError extends Error {
     code: string;
@@ -522,9 +529,12 @@ export type Mounted = {
 export type NavigationChange = {
     readonly from: URL;
     readonly to: URL;
-    readonly mode: 'push' | 'replace' | 'pop';
+    readonly mode: NavigationMode;
     readonly signal: AbortSignal;
 };
+
+## NavigationMode (type)
+export type NavigationMode = 'push' | 'replace' | 'pop';
 
 ## ReadonlySignal (type)
 export type ReadonlySignal<T> = {
@@ -557,6 +567,7 @@ export type Route = {
 ## RouteContext (type)
 export type RouteContext<Path extends string = string> = RouteLocation<Path> & {
     readonly signal: AbortSignal;
+    readonly mode: NavigationMode;
 };
 
 ## RouteLocation (type)
@@ -571,15 +582,22 @@ export type RouteOptions<Path extends string, Data> = {
     path: Path;
     accept?(location: RouteLocation<Path>): boolean;
     title?(location: RouteLocation<Path>): string;
-    load(context: RouteContext<Path>): Data | PromiseLike<Data>;
+    load(context: RouteContext<Path>): Data | RouteOutcome | PromiseLike<Data | RouteOutcome>;
     loading(context: RouteContext<Path>): TemplateResult;
     error(error: unknown, context: RouteContext<Path>): TemplateResult;
     view(data: Data, context: RouteContext<Path>): IslandView | IslandController;
 };
 
+## RouteOutcome (type)
+export type RouteOutcome = {
+    readonly ketRouteOutcome: 'redirect' | 'document';
+    readonly url?: string;
+};
+
 ## RouterAdapter (type)
 export type RouterAdapter = {
     resolve(url: URL): RouterVisit | undefined;
+    download?(url: URL): boolean;
     beforeLeave?(change: NavigationChange): boolean | PromiseLike<boolean>;
 };
 
@@ -600,7 +618,9 @@ export type RouterOptions = {
 export type RouterVisit = {
     readonly outlet: Element;
     readonly title?: string;
-    render(outlet: Element, signal: AbortSignal): Promise<void>;
+    render(outlet: Element, signal: AbortSignal, navigation?: {
+        readonly mode: NavigationMode;
+    }): Promise<void> | Promise<RouteOutcome | undefined>;
 };
 
 ## SVG_NAMESPACE (value)
@@ -853,6 +873,12 @@ export declare function mount(host: Host, container: HostNode, view: () => Templ
 ## mountHydrated (value)
 export declare function mountHydrated(host: Host, container: HostNode, view: () => TemplateResult): Mounted;
 
+## openDocument (value)
+const openDocument: (url?: string | URL) => RouteOutcome;
+
+## redirect (value)
+const redirect: (url: string | URL) => RouteOutcome;
+
 ## renderIsland (value)
 export declare function renderIsland(name: string, factory: IslandFactory, props: IslandProps, options?: RenderIslandOptions): string;
 
@@ -930,6 +956,9 @@ type DefineRoute<Prefix extends string> = {
     <const Path extends string, Data>(options: Omit<RouteOptions<RoutePath<Prefix, Path>, Data>, 'path'> & {
         path: Path;
     }): Route;
+    <const Path extends string>(options: Omit<DownloadRouteOptions<RoutePath<Prefix, Path>>, 'path'> & {
+        path: Path;
+    }): Route;
     <const Path extends string>(options: {
         path: Path;
         children(define: DefineRoute<RoutePath<Prefix, Path>>): readonly Route[];
@@ -937,7 +966,9 @@ type DefineRoute<Prefix extends string> = {
 };
 
 ### packages/ketjs-view/dist/router.d.ts — MatchedPage
-type MatchedPage = Omit<RouterVisit, 'outlet'>;
+type MatchedPage = Omit<RouterVisit, 'outlet'> & {
+    readonly download?: true;
+};
 
 ### packages/ketjs-view/dist/router.d.ts — ParamNames
 type ParamNames<Path extends string> = Path extends `${infer Head}/${infer Tail}` ? ParamNames<Head> | ParamNames<Tail> : Path extends `{${infer Name}}` ? Name : never;

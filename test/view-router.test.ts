@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { BrowserBehavior } from '@faifoapp/ketjs'
-import { attachRouter, defineRoute, defineRouter, html } from '@faifoapp/ketjs-view'
+import { attachRouter, defineRoute, defineRouter, html, openDocument, redirect } from '@faifoapp/ketjs-view'
 import type { RouterAdapter } from '@faifoapp/ketjs-view'
 import { document } from './helpers/dom.ts'
 
@@ -189,4 +189,87 @@ test('a page loads immediately, mounts once, disposes on abort and ignores stale
   await open('denied', denied)
   assert.match(node.innerHTML, /Forbidden/)
   denied.abort()
+})
+
+test('a loader answers with a redirect or a document in place of data and learns how it was reached', async () => {
+  const node = document.createElement('main')
+  const outlet = Object.assign(node, {
+    ownerDocument: document,
+    replaceChildren: () => {
+      for (const child of [...node.childNodes]) child.remove()
+    },
+  }) as unknown as Element
+  const modes: string[] = []
+  const route = defineRoute({
+    path: '/orders/{id}',
+    async load({ params, mode }) {
+      modes.push(mode)
+      if (params.id === 'old') return redirect(new URL('https://example.test/orders/new'))
+      if (params.id === 'denied') return openDocument()
+      if (params.id === 'login') return openDocument('/login')
+      return { total: 3 }
+    },
+    loading: () => html`<p>Loading</p>`,
+    error: () => html`<p>Failed</p>`,
+    // The outcomes are not part of the data a view receives.
+    view: (data) => () => html`<p>${data.total.toFixed(1)}</p>`,
+  })
+  const open = async (id: string, navigation?: { mode: 'push' | 'replace' | 'pop' }) => {
+    outlet.replaceChildren()
+    const lifetime = new AbortController()
+    const match = route.match(new URL('/orders/' + id, 'https://example.test'))!
+    const outcome = await match.render(outlet, lifetime.signal, navigation)
+    const shown = node.innerHTML
+    lifetime.abort()
+    return [outcome, shown]
+  }
+  const loading = '<p>Loading</p>'
+  assert.deepEqual(await open('old', { mode: 'pop' }), [
+    { ketRouteOutcome: 'redirect', url: 'https://example.test/orders/new' },
+    loading,
+  ])
+  assert.deepEqual(await open('denied', { mode: 'replace' }), [{ ketRouteOutcome: 'document' }, loading])
+  assert.deepEqual(await open('login'), [{ ketRouteOutcome: 'document', url: '/login' }, loading])
+  const [outcome, shown] = await open('1')
+  assert.equal(outcome, undefined)
+  assert.match(String(shown), /3\.0/)
+  assert.deepEqual(modes, ['pop', 'replace', 'push', 'push'])
+})
+
+test('a download route is matched in order and never rendered', () => {
+  const lifetime = new AbortController()
+  let adapter: RouterAdapter | undefined
+  attachRouter(
+    {
+      registerRouter(router) {
+        adapter = router
+        return () => {}
+      },
+    },
+    {
+      lifetime: lifetime.signal,
+      outlet: () => ({ isConnected: true }) as Element,
+      routes: [
+        defineRoute({
+          path: '/orders/{id}',
+          accept: ({ query }) => query.get('format') === 'csv',
+          download: true,
+        }),
+        defineRoute({
+          path: '/exports',
+          children: (route) => [route({ path: '/{name}', download: true })],
+        }),
+        order('/orders/{id}'),
+      ],
+    },
+  )
+  const at = (path: string) => {
+    const url = new URL(path, 'https://example.test')
+    return [adapter?.download?.(url), adapter?.resolve(url)?.title]
+  }
+  assert.deepEqual(at('/orders/1?format=csv'), [true, undefined])
+  assert.deepEqual(at('/exports/orders.csv'), [true, undefined])
+  assert.deepEqual(at('/orders/1'), [false, 'Order'])
+  assert.deepEqual(at('/elsewhere'), [false, undefined])
+  lifetime.abort()
 })

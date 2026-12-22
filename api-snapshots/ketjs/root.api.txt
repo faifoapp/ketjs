@@ -4306,13 +4306,23 @@ const RESULT: unique symbol;
 export type NavigationChange = {
     readonly from: URL;
     readonly to: URL;
-    readonly mode: 'push' | 'replace' | 'pop';
+    readonly mode: NavigationMode;
     readonly signal: AbortSignal;
+};
+
+### packages/ketjs-view/dist/router.d.ts — NavigationMode
+export type NavigationMode = 'push' | 'replace' | 'pop';
+
+### packages/ketjs-view/dist/router.d.ts — RouteOutcome
+export type RouteOutcome = {
+    readonly ketRouteOutcome: 'redirect' | 'document';
+    readonly url?: string;
 };
 
 ### packages/ketjs-view/dist/router.d.ts — RouterAdapter
 export type RouterAdapter = {
     resolve(url: URL): RouterVisit | undefined;
+    download?(url: URL): boolean;
     beforeLeave?(change: NavigationChange): boolean | PromiseLike<boolean>;
 };
 
@@ -4325,7 +4335,9 @@ export type RouterHost = {
 export type RouterVisit = {
     readonly outlet: Element;
     readonly title?: string;
-    render(outlet: Element, signal: AbortSignal): Promise<void>;
+    render(outlet: Element, signal: AbortSignal, navigation?: {
+        readonly mode: NavigationMode;
+    }): Promise<void> | Promise<RouteOutcome | undefined>;
 };
 
 ### packages/ketjs-view/dist/signal.d.ts — Cleanup
