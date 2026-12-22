@@ -96,7 +96,7 @@ export async function loadOrder({ url, signal }: RouteContext<'/orders/{id}'>) {
 
 - `redirect(url)` opens a page of the router, or the server's fragment when no route matches. It does not ask `beforeLeave` again. An address on another origin opens as a document. After 20 redirects in a row the visit fails.
 - When the page that `redirect` leads to is refused and the caller passed `fallback: 'error'`, the error goes to the caller once. The loader does not run again and no document is opened.
-- An outcome that leads to a [declared download](#declare-a-download) returns the reader to the page they came from and then starts the file. That page loads again.
+- An outcome that leads to a [declared download](#declare-a-download) returns the reader to the page they came from and then starts the file, also when they followed anchors while the loader ran. That page loads again.
 - `openDocument(url?)` requests a document for the page's own address, or for `url`. The server's answer must not depend on the loader, or the reader reloads forever.
 - `mode` in the route context is `push`, `replace` or `pop`. `pop` covers Back and Forward, and a page loaded again after its loader was interrupted. A page reached through `redirect` sees `replace`. The router always sets it; it is optional in `RouteContext` so that code building its own context keeps compiling.
 - Only the values these two functions return count as outcomes. Loaded data may use any field names. To type page options whose loader returns an outcome, use `PageRouteOptions` instead of `RouteOptions`.

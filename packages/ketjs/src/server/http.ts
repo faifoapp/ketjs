@@ -790,20 +790,32 @@ const resumeLocalPage = () => {
 }
 // A loader led to a file. The browser fetches it and stays, so there is no page to put in place of the
 // one that asked: go back to the page the reader came from, then start the file.
-let undoingPush = null
+let undoing = null
+// One entry back without opening it. False when nothing moved, so a caller never waits forever.
+const stepBack = () => new Promise((resolve) => {
+  const settle = (moved) => {
+    clearTimeout(timer)
+    undoing = null
+    resolve(moved)
+  }
+  const timer = setTimeout(settle, 1000, false)
+  undoing = () => settle(true)
+  history.back()
+})
 const openFile = async (target, origin, options) => {
   const { signal, fallback, redirects = 0 } = options
   const visit = { fallback: 'error', redirects: redirects + 1 }
+  // The reader may have followed anchors while the loader ran, and each one added an entry.
+  const asking = () => origin.pages.some((page) => samePage(page, location.href))
   try {
     if (origin.mode === 'push') {
-      const returned = new Promise((resolve) => { undoingPush = resolve })
-      history.back()
-      await returned
+      while (await stepBack() && asking() && !samePage(origin.url, location.href));
       const state = history.state
       await navigate(location.href, 'pop', state?.__ketScroll, { ...visit, context: state?.__ketContext })
     } else {
       // Its own entry is gone or at an unknown distance, so the page takes this one. An address that
       // only ever led to the file has no such page, and the server answers for it.
+      while (location.href !== origin.entry && asking() && await stepBack());
       const same = samePage(origin.url, location.href)
       await navigate(origin.url, same ? 'pop' : 'replace', origin.scroll, { ...visit, context: origin.context, local: !same })
     }
@@ -871,6 +883,9 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
   const origin = options.origin ?? {
     url: mode === 'pop' ? screenUrl : from.href,
     mode,
+    // The addresses that asked, and the one in the entry this visit started in.
+    pages: [],
+    entry: from.href,
     // A push saves its position in the entry it leaves.
     ...(mode === 'replace' ? { scroll: [window.scrollX, window.scrollY], context: captureContext() } : {}),
   }
@@ -880,6 +895,8 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
     const visit = route?.visit
     if (visit) {
       trackPage(mode, target)
+      origin.pages.push(target.href)
+      if (origin.entry === from.href) origin.entry = target.href
       screenUrl = target.href
       releaseLocalPage()
       lifetime = new AbortController()
@@ -1005,11 +1022,7 @@ const popPage = (pop) => {
   // An owner, anchor or guard may handle this traversal without starting navigate().
   // Cancel the old transport now, but keep a mounted local page's loader alive.
   if (pageHistory) activeFragment?.abort()
-  if (undoingPush) {
-    undoingPush()
-    undoingPush = null
-    return
-  }
+  if (undoing) return undoing()
   const target = new URL(location.href)
   let current = pageHistory?.current
   const entry = pageEntry(pop.state)

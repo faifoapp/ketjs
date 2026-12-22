@@ -18,7 +18,8 @@ const page = (path) => defineRoute({
   load: async ({ url, signal, mode, params }) => {
     ;(window.modes ??= []).push(mode + ' ' + url.pathname)
     if (params.id === 'island') return url.search
-    if (params.id === 'moved') return redirect(url.searchParams.get('to'))
+    if (params.id === 'later') await fetch('/data' + url.pathname, { signal })
+    if (params.id === 'moved' || params.id === 'later') return redirect(url.searchParams.get('to'))
     if (params.id === 'fresh') return openDocument()
     if (params.id === 'login') return openDocument('/server/b')
     if (params.id === 'loop') return redirect(url)
@@ -97,7 +98,9 @@ async function shell(t: { after(fn: () => Promise<void>): void }) {
     })
   }
   const paths = ['local', 'server', 'more'].flatMap((kind) =>
-    ['a', 'b', 'c', 'search', 'moved', 'fresh', 'login', 'loop', 'file'].map((id) => `/${kind}/${id}`),
+    ['a', 'b', 'c', 'search', 'moved', 'fresh', 'login', 'loop', 'file', 'later'].map(
+      (id) => `/${kind}/${id}`,
+    ),
   )
   const server = await createKetServer({
     manifest: compose([]),
@@ -495,6 +498,70 @@ test('the shell and the page router keep address and content together in real br
       await shows(page, '/local/b')
       assert.equal(await page.evaluate(() => 'sameDocument' in window), true)
       await page.context().close()
+    })
+    void t.test('a file is fetched once when the anchor changes while its loader runs', async (t) => {
+      const app = await shell(t)
+      const file = '/local/orders.csv'
+      const later = (to: string) => '/local/later?to=' + encodeURIComponent(to)
+      const cases = [
+        { path: later(file) },
+        { path: later(file), shell: true },
+        { path: later(later(file)) },
+        { path: later(file), replace: true },
+      ]
+      await Promise.all(
+        cases.map(async ({ path, shell = false, replace = false }, index) => {
+          const page = await browser.open()
+          const label = `case ${index}`
+          await open(page, `${app.origin}/server/a`)
+          await click(page, '/local/b')
+          await shows(page, '/local/b')
+          await page.evaluate(() => Object.assign(window, { modes: [], sameDocument: true }))
+          const files: string[] = []
+          page.on('download', (download) => files.push(download.url()))
+          // Hold this page's own loader request, so the cases do not wait for each other.
+          const gate = Promise.withResolvers<void>()
+          await page.route('**/data/local/later', async (route) => {
+            await gate.promise
+            await route.continue()
+          })
+          const go = (to: string, options = {}) =>
+            page.evaluate(
+              ([to, options]) =>
+                void (
+                  globalThis as unknown as { __ketNavigation: BrowserNavigation }
+                ).__ketNavigation.navigate(to, options),
+              [to, options] as const,
+            )
+          const loading = page.waitForRequest('**/data/local/later')
+          await go(path, { replace })
+          await loading
+          for (const anchor of ['#details', '#lines'])
+            if (shell) await go(anchor)
+            else
+              await page.evaluate((anchor) => {
+                location.hash = anchor
+              }, anchor)
+          await page.waitForFunction(() => location.hash === '#lines')
+          const downloaded = page.waitForEvent('download')
+          gate.resolve()
+          await downloaded
+          await shows(page, '/local/b', 'client')
+          await page.waitForTimeout(300)
+          await shows(page, '/local/b', 'client')
+          assert.equal(files.length, 1, label)
+          const visits = await page.evaluate(() => (window as unknown as { modes: string[] }).modes)
+          assert.equal(
+            visits.filter((visit) => visit.endsWith('/local/later')).length,
+            path.split('later').length - 1,
+            `${label}: ${visits.join()}`,
+          )
+          await back(page, '/server/a')
+          await shows(page, '/server/a', 'server')
+          assert.equal(await page.evaluate(() => 'sameDocument' in window), true, label)
+          await page.context().close()
+        }),
+      )
     })
     void t.test('Back to a page that moved keeps the address of the page it opens', async (t) => {
       const app = await shell(t)
