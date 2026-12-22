@@ -9,6 +9,7 @@ const root = resolve(fixtures, '../../packages/ketjs-view/dist')
 const routes = new Map([
   ['/', resolve(fixtures, 'form-browser.html')],
   ['/regressions/', resolve(fixtures, 'form-dom-regressions.html')],
+  ['/mirror/', resolve(fixtures, 'mirror-indexeddb.html')],
   ['/form-trace.mjs', resolve(fixtures, '../../bench/form-comparison/trace.mjs')],
 ])
 const server = createServer(async (req, res) => {

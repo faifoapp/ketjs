@@ -93,6 +93,21 @@ Form sessions and Mirror are [experimental](/docs/api/#compatibility-policy), so
 | --- | --- | --- |
 | [Form sessions](/docs/view-forms/#keep-a-draft-until-the-outcome-is-known) | A submission the server answers with 401, 403 or another definite refusal ends as `refused` instead of `unknown`: the draft unlocks and the next submission is a new intent. `FormAttempt` and `session.status()` gain `refused`; `unknown` may carry the `refusal` of a retry. | Add the `refused` case to exhaustive switches and status copy. Remove transports that turned a 403 into an `invalid` issue only to unlock the form. |
 | [Native controls](/docs/view-forms/#attach-native-controls-or-a-custom-editor) | `attachForm` links an error to the control `options.control` returns, not to the first control with the field's name, and also marks a control outside `form.elements`. | Remove code that set `aria-describedby` or `aria-invalid` on that control. |
+| [Mirror storage](/docs/view-mirror/#persist-selected-answers) | `MirrorStorage` requires `clear(scope, select?)`. A custom adapter without it fails the type check, and at run time `cache.clear()` and a filtered `cache.remove()` return `false`. | Add `clear` to custom adapters. |
+| [Mirror removal](/docs/view-mirror/#remove-an-answer-the-reader-may-no-longer-see) | New `mirror.remove`, `reading.removed()`, `cache.remove`, `cache.clear` and `cache.capture`. `cache.save` still accepts a projection function and also `{ project, since }`. | Test doubles of `MirrorReading` and `MirrorPersistence` need the new members. Replace the workarounds below. |
+| [IndexedDB adapter](/docs/view-mirror/#expiry-and-limits) | Optional `maxAgeMs`, `maxEntries` and `maxBytes`. The database version is unchanged and either release reads the other's rows. | With `maxAgeMs`, answers saved by an earlier release expire at once. |
+
+A chat or inbox that built these policies around Mirror can drop them:
+
+| Workaround | Replacement |
+| --- | --- |
+| Seeding `[]` or `{ items: [] }` with `updatedAt: 0` to hide a denied answer | `mirror.remove(key)`, or `cache.remove(key)` to delete the stored copy too; show `removed()` |
+| A set of restored keys kept to find device copies again | `cache.remove(match)`; it covers staged and displayed copies |
+| A denial counter or generation token compared before a write | `const since = cache.capture()` before the read, then `cache.save(key, { since })` |
+| Waiting for pending writes before deleting a scope at sign-out | `cache.clear()` |
+| Row dates and size accounting beside the projection | `createIndexedDBStorage({ name, maxAgeMs, maxEntries, maxBytes })` |
+
+Encryption, a server-side session check and coordination between tabs remain in the application.
 
 ## Changes in 1.1.0-rc.5
 

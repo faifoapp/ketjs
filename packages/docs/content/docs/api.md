@@ -310,10 +310,12 @@ All exports from this entrypoint are experimental.
 | API | Purpose |
 | --- | --- |
 | `createMirror(options)` | Create a cache with a `scope`, `staleMs`, `gcMs`, `retry`, `refetchOn` and `structuralSharing`. |
-| `mirror.read(options)` | Observe one keyed answer: `data`, `status`, `fetching`, `stale`, `previous`, `error`, `updatedAt`, `refetch`, `settled`, `dispose`. |
+| `mirror.read(options)` | Observe one keyed answer: `data`, `status`, `fetching`, `stale`, `previous`, `removed`, `error`, `updatedAt`, `refetch`, `settled`, `dispose`. |
 | `mirror.pages(options)` | Observe a cursor-paged answer with `more`, `loadingMore` and `loadMore`. |
 | `mirror.write(options)` | Run a write with an idempotency key, optional optimistic patch and tag invalidation; resolves to an outcome. |
 | `mirror.invalidate`, `prefetch`, `seed`, `peek` | Mark entries stale, load a key now, store a held answer, read without observing. |
+| `mirror.remove(match)` | Forget answers by key, tag or predicate and drop their loads, without reloading. |
+| `mirror.persist({ storage })` | Explicit device storage for one scope: `restore`, `save`, `capture`, `invalidate`, `remove`, `clear`, `dispose`. |
 | `mirror.snapshot`, `restore` | Hand cached answers from a server render to the browser within one scope. |
 | `mirror.attach(lifetime)`, `attached`, `dispose` | Start loading, polling, refetch listeners and collection until the lifetime aborts. |
 
