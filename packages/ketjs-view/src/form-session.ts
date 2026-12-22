@@ -307,11 +307,16 @@ const REFUSED_STATUS = new Set([401, 403, 404, 405, 413, 415, 429])
 const HELD_KEY = new Set(['E_IDEMPOTENCY_IN_FLIGHT', 'E_IDEMPOTENCY_CONFLICT'])
 
 const refusalOf = (httpStatus: number, body: unknown): FormRefusal | null => {
-  const held = body && typeof body === 'object' ? (body as { code?: unknown }).code : null
-  const code = typeof held === 'string' ? held : null
+  const held = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
+  const code = typeof held['code'] === 'string' ? held['code'] : null
   if (code !== null && HELD_KEY.has(code)) return null
-  // ketjs answers 400 and 409 with its own code after rolling the action back.
-  const own = code !== null && (httpStatus === 400 || httpStatus === 409)
+  // ketjs answers 400 and 409 after rolling the action back. A gateway may send a code too, so only
+  // the whole body of a KetError counts: it always names module, hint and at, even when they are null.
+  const own =
+    (httpStatus === 400 || httpStatus === 409) &&
+    !!code &&
+    typeof held['message'] === 'string' &&
+    ['module', 'hint', 'at'].every((name) => held[name] === null || typeof held[name] === 'string')
   return own || REFUSED_STATUS.has(httpStatus) ? { status: 'refused', httpStatus, code } : null
 }
 

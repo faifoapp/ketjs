@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { KetError } from '@faifoapp/ketjs'
 import {
   createFormSession,
   defineFormContract,
@@ -399,8 +400,13 @@ const submission = (): FormSubmission<Setup> => ({
 const answering = (response: () => Response | Promise<Response>) =>
   formActionTransport<Setup>('product.save', { fetch: async () => response() })
 const signalled = () => new AbortController().signal
+// The body the function endpoint sends for a KetError.
 const refusing = (status: number, code: string | null = null): FormTransport<Setup> =>
-  answering(() => (code ? Response.json({ code }, { status }) : new Response('<html>', { status })))
+  answering(() =>
+    code
+      ? Response.json(new KetError({ code, message: 'refused' }).toJSON(), { status })
+      : new Response('<html>', { status }),
+  )
 
 test('the function transport reports an answer that proves nothing ran as refused', async () => {
   for (const status of [401, 403, 404, 405, 413, 415, 429])
@@ -418,8 +424,45 @@ test('the function transport reports an answer that proves nothing ran as refuse
   for (const [status, code] of [
     [400, 'E_ATOMIC_KEY_REQUIRED'],
     [409, 'E_CONFLICT'],
+    [409, 'conflict'],
+    [400, 'out_of_stock'],
   ] as const)
     assert.equal((await refusing(status, code)(submission(), signalled())).status, 'refused')
+})
+
+test('a 400 or 409 that ketjs did not write keeps the intent and its mutation ID', async () => {
+  for (const status of [400, 409])
+    for (const body of [
+      { code: '' },
+      { code: 'upstream_pending' },
+      { code: 'E_CONFLICT' },
+      { code: 'upstream_pending', message: 'still running' },
+      new KetError({ code: '', message: 'refused' }).toJSON(),
+      { ...new KetError({ code: 'E_CONFLICT', message: '' }).toJSON(), code: 409 },
+      ['E_CONFLICT'],
+      'E_CONFLICT',
+    ]) {
+      const sent: string[] = []
+      let next = 0
+      const transport = answering(() => Response.json(body, { status }))
+      const session = createFormSession(contract, {
+        recordId: 'p1',
+        revision: 'r0',
+        initial: initial(),
+        mutationId: () => String(++next),
+        transport: (submission, signal) => {
+          sent.push(submission.mutationId)
+          return transport(submission, signal)
+        },
+      })
+      session.set('name', 'Changed')
+      const label = `${status} ${JSON.stringify(body)}`
+      assert.equal((await session.submit()).status, 'unknown', label)
+      assert.equal(session.locked(), true, label)
+      await session.retry()
+      assert.deepEqual(sent, ['1', '1'], label)
+      session.dispose()
+    }
 })
 
 test('the function transport never calls an ambiguous answer refused', async () => {

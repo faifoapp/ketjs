@@ -201,7 +201,11 @@ export type MirrorCapture = { readonly scope: string }
 export type MirrorSaveOptions = {
   /** Return undefined to skip the write. */
   project?: (value: MirrorProjection) => MirrorProjection | undefined
-  /** Taken before the read. A scope change, clear, removal or invalidation since then refuses the save. */
+  /**
+   * Taken before the read. Refuses the save after a scope change, a clear, an invalidation of this key
+   * through a controller, a removal of this key or any removal by tag or predicate, and after a time in
+   * which the Mirror had no open controller.
+   */
   since?: MirrorCapture
 }
 
@@ -211,7 +215,7 @@ export type MirrorPersistence = {
   restore(key: MirrorKey): Promise<boolean>
   /** Copy a confirmed answer. Return undefined from project to skip it. */
   save(key: MirrorKey, options?: MirrorSaveOptions | MirrorSaveOptions['project']): Promise<boolean>
-  /** Mark this moment, before starting a read whose answer will be saved. */
+  /** Mark this moment, before starting a read whose answer will be saved. Void once disposed. */
   capture(): MirrorCapture
   /** Remove the stored answer and invalidate this key in the live Mirror. */
   invalidate(key: MirrorKey): Promise<boolean>
@@ -276,13 +280,13 @@ type Entry = {
   updatedAt: Signal<number | null>
   tags: readonly string[]
   observers: number
+  /** Readers that show this answer as the previous key's. It stays reachable for remove() and clear(). */
+  shown: number
   load: ((signal: AbortSignal) => Promise<unknown>) | null
   parse: ((raw: unknown) => unknown) | null
   pages: PagesState | null
   persisted: boolean
   invalidated: boolean
-  /** The sequence number of the last removal or stored invalidation. */
-  fence: number
   restored: {
     persisted?: boolean
     data: unknown
@@ -405,8 +409,11 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
   let disposed = false
   let revisions = 0
   let sequence = 0
-  // The last removal by tag or predicate. A device read in flight may match it unseen.
+  // The last removal that may concern any key: by tag or predicate, or one nobody could watch.
   let filteredAt = 0
+  // The last removal or stored invalidation by key hash. Kept apart from the entries, because the key
+  // may have none yet, or lose it to GC, while an older answer is still on its way.
+  const fences = new Map<string, number>()
   const captures = new WeakMap<MirrorCapture, { epoch: number; sequence: number }>()
   let devices: Map<string, Device> | undefined
   let stopStorageScope: (() => void) | undefined
@@ -422,6 +429,15 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
     entry.inflight?.controller.abort()
     entry.inflight = null
     clearTimers(entry)
+  }
+
+  const fence = (hash: string) => {
+    // Forgetting old fences refuses every capture they could have refused.
+    if (fences.size >= 1_000) {
+      fences.clear()
+      filteredAt = sequence
+    }
+    fences.set(hash, ++sequence)
   }
 
   // A different scope never sees the previous one's data: drop it all, loads included.
@@ -454,13 +470,13 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
         updatedAt: signal<number | null>(null),
         tags: [],
         observers: 0,
+        shown: 0,
         load: null,
         parse: null,
         pages: null,
         restored: null,
         persisted: false,
         invalidated: false,
-        fence: 0,
         staleMs: defaultStaleMs,
         sharing: defaultSharing,
         inflight: null,
@@ -502,11 +518,11 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
   const scheduleGc = (entry: Entry, remaining = gcMs) => {
     if (entry.gcTimer) clearTimeout(entry.gcTimer)
     entry.gcTimer = null
-    if (!attached.peek() || entry.observers > 0 || !Number.isFinite(remaining)) return
+    if (!attached.peek() || entry.observers > 0 || entry.shown > 0 || !Number.isFinite(remaining)) return
     if (entries.get(entry.hash) !== entry) return
     entry.gcTimer = later(() => {
       entry.gcTimer = null
-      if (entry.observers > 0 || entries.get(entry.hash) !== entry) return
+      if (entry.observers > 0 || entry.shown > 0 || entries.get(entry.hash) !== entry) return
       if (remaining > MAX_TIMER) return scheduleGc(entry, remaining - MAX_TIMER)
       forget(entry)
       entries.delete(entry.hash)
@@ -714,8 +730,17 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
     const current = signal<Entry | null>(null)
     const previousEntry = signal<Entry | null>(null)
     let bound: Entry | null = null
-    let boundScope: string | null = null
+    let boundEpoch = scopeEpoch
     let closed = false
+    const showPrevious = (entry: Entry | null) => {
+      const before = previousEntry.peek()
+      if (before === entry) return
+      if (entry) entry.shown++
+      previousEntry.set(entry)
+      if (!before) return
+      before.shown--
+      scheduleGc(before)
+    }
     const stopBinding = effect(() => {
       const key = keyOf()
       const scope = scopeOf()
@@ -726,18 +751,18 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
           if (bound) release(bound)
           bound = null
           current.set(null)
-          previousEntry.set(null)
+          showPrevious(null)
           return
         }
-        const scopeChanged = boundScope !== null && boundScope !== scope
-        boundScope = scope
-        if (scopeChanged) previousEntry.set(null)
         // Before the key: signing out can turn the key null in the same write that changes the scope.
         enterScope(scope)
+        const scopeChanged = boundEpoch !== scopeEpoch
+        boundEpoch = scopeEpoch
+        if (scopeChanged) showPrevious(null)
         const next = key ? entryFor(key, scope) : null
         if (next !== bound) {
           if (bound) {
-            if (keepPrevious && !scopeChanged && bound.data.peek() !== undefined) previousEntry.set(bound)
+            if (keepPrevious && !scopeChanged && bound.data.peek() !== undefined) showPrevious(bound)
             release(bound)
           }
           bound = next
@@ -800,6 +825,7 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
         for (const signal of derived) signal.dispose()
         if (bound) release(bound)
         bound = null
+        showPrevious(null)
       },
     }
     return { current, reading, bound: () => bound }
@@ -905,12 +931,11 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
     if (disposed) return 0
     enterScope(untracked(scopeOf))
     const hits = untracked(() => matching(match))
-    const fence = ++sequence
-    if (typeof match === 'string' || typeof match === 'function') filteredAt = fence
+    if (typeof match === 'string' || typeof match === 'function') filteredAt = ++sequence
+    else fence(hashKey(match))
     let count = 0
     publish(() => {
       for (const entry of hits) {
-        entry.fence = fence
         if (entry.data.peek() === undefined && !entry.restored && !entry.inflight) continue
         count++
         if (entry.inflight) entry.inflight.removed = true
@@ -991,11 +1016,12 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
       async restore(key) {
         if (!active()) return false
         const entry = entryFor(key, scope)
-        const { revision, fence } = entry
+        const { revision } = entry
+        const fenced = fences.get(entry.hash)
         const startedAt = sequence
         const available = () =>
           active() &&
-          entry.fence === fence &&
+          fences.get(entry.hash) === fenced &&
           filteredAt <= startedAt &&
           device.clearedAt <= startedAt &&
           entries.get(entry.hash) === entry &&
@@ -1028,7 +1054,7 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
       },
       capture() {
         const capture: MirrorCapture = Object.freeze({ scope })
-        captures.set(capture, { epoch, sequence })
+        if (active()) captures.set(capture, { epoch, sequence })
         return capture
       },
       async save(key, saveOptions) {
@@ -1042,7 +1068,7 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
         if (since) {
           const taken = captures.get(since)
           if (!taken || taken.epoch !== epoch) return false
-          if (Math.max(entry.fence, device.clearedAt) > taken.sequence) return false
+          if (Math.max(fences.get(hash) ?? 0, filteredAt, device.clearedAt) > taken.sequence) return false
         }
         const data = entry.data.peek()
         if (data === undefined) return false
@@ -1063,14 +1089,13 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
         if (!active()) return false
         const hash = hashKey(key)
         const removal = mutate(hash, () => storage.remove(scope, JSON.parse(hash)))
+        fence(hash)
         const entry = entries.get(hash)
-        if (entry) {
-          entry.fence = ++sequence
+        if (entry)
           publish(() => {
             if (entry.persisted) forgetData(entry)
             void invalidate((_tags, candidate) => candidate === entry.key)
           })
-        }
         return removal
       },
       async remove(match) {
@@ -1079,11 +1104,13 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
         if (typeof match !== 'string' && typeof match !== 'function') {
           const hash = hashKey(match)
           const removal = mutate(hash, () => storage.remove(scope, JSON.parse(hash)), always)
+          fence(hash)
           if (live) remove(match)
           return removal
         }
         const select = typeof match === 'string' ? (tags: readonly string[]) => tags.includes(match) : match
         const removal = clearStorage(select)
+        filteredAt = ++sequence
         if (live) remove(match)
         return removal
       },
@@ -1105,6 +1132,8 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
         if (--storageUsers === 0) {
           stopStorageScope?.()
           stopStorageScope = undefined
+          // Nobody watches the scope from here on: it may change and change back unseen.
+          filteredAt = ++sequence
         }
       },
     }

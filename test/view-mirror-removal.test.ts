@@ -332,6 +332,143 @@ test('a capture taken before a clear is refused even when the save is already qu
   mirror.dispose()
 })
 
+test('a capture is refused after a removal that found no entry', async () => {
+  for (const action of [
+    'none',
+    'other key',
+    'key',
+    'tag',
+    'predicate',
+    'invalidate',
+    'closed',
+    'live',
+  ] as const) {
+    const { rows, storage } = memory()
+    const mirror = createMirror()
+    const cache = mirror.persist({ storage })
+    // Captured before the first read of this key, so nothing in the Mirror can remember the removal.
+    const since = cache.capture()
+    if (action === 'other key') await cache.remove(thread('b'))
+    if (action === 'key') await cache.remove(thread('a'))
+    if (action === 'tag') await cache.remove('messages')
+    if (action === 'predicate') await cache.remove((_tags, key) => key[1] === 'a')
+    if (action === 'invalidate') await cache.invalidate(thread('a'))
+    if (action === 'live') mirror.remove(thread('a'))
+    if (action === 'closed') {
+      const closed = mirror.persist({ storage })
+      closed.dispose()
+      await closed.remove(thread('a'))
+    }
+    mirror.seed(thread('a'), 'old answer', { tags: ['messages'] })
+    const kept = action === 'none' || action === 'other key'
+    assert.equal(await cache.save(thread('a'), { since }), kept, action)
+    assert.equal(rows.size, kept ? 1 : 0, action)
+    assert.equal(await cache.save(thread('a'), { since: cache.capture() }), true, action)
+    mirror.dispose()
+  }
+})
+
+test('a removal is remembered after its entry was collected, however many keys follow', async () => {
+  const { rows, storage } = memory()
+  const mirror = createMirror({ gcMs: 0 })
+  const lifetime = new AbortController()
+  mirror.attach(lifetime.signal)
+  const cache = mirror.persist({ storage })
+  mirror.seed(thread('a'), 'a')
+  const since = cache.capture()
+  mirror.remove(thread('a'))
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  for (let n = 0; n < 3_000; n++) mirror.remove(thread(`other ${n}`))
+  mirror.seed(thread('a'), 'old answer')
+  assert.equal(await cache.save(thread('a'), { since }), false)
+  assert.equal(rows.size, 0)
+  lifetime.abort()
+  mirror.dispose()
+})
+
+test('a capture does not outlive a gap in which no controller watched the scope', async () => {
+  for (const taken of ['before', 'after'] as const) {
+    const { rows, storage } = memory()
+    const scope = signal('a')
+    const mirror = createMirror({ scope })
+    const first = mirror.persist({ storage })
+    let since = first.capture()
+    first.dispose()
+    if (taken === 'after') since = first.capture()
+    scope.set('b')
+    scope.set('a')
+    const second = mirror.persist({ storage })
+    mirror.seed(thread('a'), 'old answer')
+    assert.equal(await second.save(thread('a'), { since }), false, taken)
+    assert.equal(rows.size, 0, taken)
+    // Handing over without a gap keeps captures valid.
+    const kept = second.capture()
+    const third = mirror.persist({ storage })
+    second.dispose()
+    assert.equal(await third.save(thread('a'), { since: kept }), true, taken)
+    mirror.dispose()
+  }
+})
+
+test('a device copy shown through keepPrevious is removed even after its entry was due for collection', async () => {
+  for (const action of ['remove', 'filter', 'clear', 'invalidate', 'live'] as const) {
+    const { rows, storage } = memory()
+    rows.set(JSON.stringify(['', thread('a')]), { data: 'device', tags: ['messages'] })
+    const mirror = createMirror({ gcMs: 0 })
+    const lifetime = new AbortController()
+    mirror.attach(lifetime.signal)
+    const cache = mirror.persist({ storage })
+    const id = signal('a')
+    const reading = mirror.read({
+      key: () => thread(id()),
+      load: async () => {
+        throw new Error('offline')
+      },
+      parse: text,
+      tags: () => ['messages'],
+      keepPrevious: true,
+    })
+    assert.equal(await cache.restore(thread('a')), true)
+    id.set('b')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    assert.deepEqual([reading.data(), reading.previous(), reading.status()], ['device', true, 'failed'])
+    if (action === 'remove') assert.equal(await cache.remove(thread('a')), true)
+    if (action === 'filter') assert.equal(await cache.remove((_tags, key) => key[1] === 'a'), true)
+    if (action === 'clear') assert.equal(await cache.clear(), true)
+    if (action === 'invalidate') assert.equal(await cache.invalidate(thread('a')), true)
+    if (action === 'live') assert.equal(mirror.remove(thread('a')), 1)
+    assert.deepEqual([reading.data(), reading.previous()], [undefined, false], action)
+    lifetime.abort()
+    mirror.dispose()
+  }
+})
+
+test('an answer shown through keepPrevious is collected once no reader shows it', async () => {
+  const mirror = createMirror({ gcMs: 0, staleMs: Infinity })
+  const lifetime = new AbortController()
+  mirror.attach(lifetime.signal)
+  const id = signal('a')
+  for (const key of ['a', 'b', 'c']) mirror.seed(thread(key), key)
+  const reading = mirror.read({
+    key: () => thread(id()),
+    load: async () => 'live',
+    parse: text,
+    keepPrevious: true,
+  })
+  const collected = () => new Promise((resolve) => setTimeout(resolve, 10))
+  id.set('b')
+  await collected()
+  assert.equal(mirror.peek(thread('a')), 'a')
+  id.set('missing')
+  await collected()
+  assert.deepEqual([mirror.peek(thread('a')), mirror.peek(thread('b'))], [undefined, 'b'])
+  reading.dispose()
+  await collected()
+  assert.equal(mirror.peek(thread('b')), undefined)
+  lifetime.abort()
+  mirror.dispose()
+})
+
 // ---- IndexedDB adapter over the few calls it makes. fixtures/mirror-indexeddb.html runs it for real. ----
 
 function database() {

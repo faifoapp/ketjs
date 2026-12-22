@@ -318,9 +318,19 @@ export function invalidateCatalog() {
 ### Keep an old answer out of storage
 
 An answer can be on the wire while the person switches company or signs out. Take `cache.capture()`
-before the read and pass it as `since`. `save` then returns `false` if, since that moment, the scope
-changed (also when it changed back), `clear()` ran, or this key was removed or invalidated through the
-controller. The check holds across controllers of one Mirror; another Mirror's capture is refused.
+before the read and pass it as `since`. `save` then returns `false` if one of these happened since that
+moment, whether or not the Mirror held the key at the time:
+
+- The scope changed, also when it changed back.
+- `clear()` ran.
+- This key was removed, or invalidated through a controller.
+- Anything was removed by tag or predicate. The late answer may match the filter, so every older capture
+  is refused.
+- The last open controller was disposed. Nothing watches the scope until the next `persist()`.
+
+The check holds across controllers of one Mirror while at least one stays open: create the new controller
+before disposing the old one to keep captures valid. A capture taken from a disposed controller or from
+another Mirror is refused. A refused save loses only the device copy; the live answer stays.
 
 ```ts
 // File: src/client/chat-cache.ts

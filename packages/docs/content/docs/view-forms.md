@@ -118,9 +118,11 @@ lost or unusable response. A replay returns the original receipt before executin
 again. A reused key with a different input is rejected.
 
 `formActionTransport()` reports 401, 403, 404, 405, 413, 415 and 429 as `refused`, whether ketjs or a
-proxy answered. It reports 400 and 409 as `refused` only when the body carries a ketjs error code, and
-never for `E_IDEMPOTENCY_IN_FLIGHT` or `E_IDEMPOTENCY_CONFLICT`. A lost connection, a timeout, a 5xx and
-every other answer stay `unknown`.
+proxy answered. It reports 400 and 409 as `refused` only when the body is a complete ketjs error: a
+non-empty `code`, a `message`, and the `module`, `hint` and `at` members that a `KetError` always
+serializes, `null` included. A `code` alone may come from a gateway and stays `unknown`, so a proxy that
+rewrites error bodies must keep those members. `E_IDEMPOTENCY_IN_FLIGHT` and `E_IDEMPOTENCY_CONFLICT` are
+never `refused`. A lost connection, a timeout, a 5xx and every other answer stay `unknown`.
 
 A refused retry does not settle an earlier attempt whose answer was lost: that attempt may have
 committed. The session then stays `unknown` with the same mutation ID, and both the outcome's `refusal`
