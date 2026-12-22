@@ -61,7 +61,10 @@ of `scope` drops the in-memory answers. In the client, `mirror.persist({ storage
 and pass through the reader's parser. Server responses take precedence. Snapshots omit device
 fallbacks, including projections awaiting their first reader. Supply a `MirrorStorage` or
 import `createIndexedDBStorage({ name })` from `@faifoapp/ketjs-view/mirror-indexeddb`. The application
-owns session checks, encryption, expiry and purge. The root build retains Mirror JavaScript source maps
+owns session checks, encryption and the moment to purge. `mirror.remove(match)` forgets answers in memory;
+the controller's `remove(match)` and `clear()` also delete stored copies, `save(key, { since })` refuses an
+answer read before a scope change or purge, and the IndexedDB adapter takes `maxAgeMs`, `maxEntries` and
+`maxBytes`. The root build retains Mirror JavaScript source maps
 in `.build` and omits them from the package because they reference unpublished source files.
 `createMirror` and its types are also exported from the root `@faifoapp/ketjs-view` entry point.
 Read [Server state with Mirror](../docs/content/docs/view-mirror.md).

@@ -15,7 +15,10 @@
 import { createHash } from 'node:crypto'
 import { lstat, readFile, readdir, stat } from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve } from 'node:path'
+import { KetError } from '../kernel/errors.ts'
 import type { Manifest } from '../types.ts'
+import { releasePath } from './asset-release.ts'
+import type { AssetSnapshot } from './asset-release.ts'
 
 /** How much of the digest goes in the path. Eight hex is 4 billion; a file is not adversarial. */
 const DIGEST = 8
@@ -97,7 +100,39 @@ export async function fingerprintAssets(manifest: Manifest): Promise<Map<string,
     const client = (island as { client?: { src: string } }).client
     if (client) client.src = versioned(client.src)
   }
+  for (const { client } of Object.values(manifest.behaviors)) client.src = versioned(client.src)
   return versions
+}
+
+/**
+ * Resolves `<module>/<file>` to the URL this process publishes it at: inside the
+ * active release, or versioned by the digest taken at boot.
+ *
+ * A file neither covers is an error in both modes. A plain `/_ket/asset/` URL would
+ * load, but it names whatever bytes the answering process has.
+ */
+export function assetUrls(versions: ReadonlyMap<string, string>, release?: AssetSnapshot) {
+  return (path: string): string => {
+    const logical = '/_ket/asset/' + path
+    const unknown = (hint: string) =>
+      new KetError({ code: 'E_UNKNOWN_ASSET', message: `No published browser asset "${path}"`, hint })
+    try {
+      releasePath(logical)
+    } catch {
+      throw unknown('Pass "<module>/<file>" with a file type that ketjs serves.')
+    }
+    if (release) {
+      const url = release.url(logical)
+      if (url) return url
+      throw unknown(
+        `Add "${logical}" to the entries option of buildAssetRelease and build the release again.`,
+      )
+    }
+    const version = versions.get(path)
+    if (!version) throw unknown('Check the module name and that the file is in its assets directory at boot.')
+    const slash = path.indexOf('/')
+    return `/_ket/asset/${path.slice(0, slash)}/${version}/${path.slice(slash + 1)}`
+  }
 }
 
 /** A shared browser chunk written by the client build: `ket-chunk-<content hash>.mjs`. */

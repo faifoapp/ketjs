@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Mirror IndexedDB regressions</title>
+<h1>Mirror IndexedDB regressions</h1>
+<p>Expiry, limits, scoped removal and fenced saves against the browser's own IndexedDB.</p>
+<button id="run" type="button">Run regressions</button>
+<pre id="result" role="status">Ready</pre>
+<script type="module">
+import { createMirror } from '/view/mirror.js'
+import { createIndexedDBStorage } from '/view/mirror-indexeddb.js'
+
+const result = document.querySelector('#result')
+let checks = 0
+const same = (actual, expected, message) => {
+  checks++
+  if (JSON.stringify(actual) !== JSON.stringify(expected))
+    throw new Error(`${message}: ${JSON.stringify(actual)}`)
+}
+const fails = async (promise, message) => {
+  checks++
+  const refused = await promise.then(
+    () => false,
+    () => true,
+  )
+  if (!refused) throw new Error(message)
+}
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const settled = (request) =>
+  new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+const drop = (name) => settled(indexedDB.deleteDatabase(name))
+/** Every stored key, read past the adapter. */
+const stored = async (name) => {
+  const db = await settled(indexedDB.open(name))
+  const keys = await settled(db.transaction('projections').objectStore('projections').getAllKeys())
+  db.close()
+  return keys.map((id) => JSON.parse(id).flat().join('/'))
+}
+const thread = (id) => ['messages', id]
+
+async function scoped(name) {
+  const storage = createIndexedDBStorage({ name })
+  await storage.write('a', thread('1'), { data: 'one', tags: ['messages'], cursors: [null] })
+  await storage.write('a', thread('2'), { data: 'two', tags: ['messages'] })
+  await storage.write('a"', thread('1'), { data: 'neighbour' })
+  same(
+    await storage.read('a', thread('1')),
+    { data: 'one', tags: ['messages'], cursors: [null] },
+    'a read must return the projection as it was saved',
+  )
+  await storage.clear('a', (tags, key) => tags.includes('messages') && key[1] === '1')
+  same(await stored(name), ['a/messages/2', 'a"/messages/1'], 'a filter removed the wrong answers')
+  await storage.clear('a')
+  same(await stored(name), ['a"/messages/1'], 'clear must empty exactly one scope')
+  await fails(
+    storage.clear('a"', () => {
+      throw new Error('filter')
+    }),
+    'a filter that throws must fail the removal',
+  )
+  same(await stored(name), ['a"/messages/1'], 'a failed removal must roll back')
+}
+
+async function limits(name) {
+  const counted = createIndexedDBStorage({ name, maxEntries: 2, maxBytes: 400 })
+  for (const id of ['z', 'y', 'x']) {
+    await counted.write('', thread(id), { data: id })
+    await wait(3)
+  }
+  same(await stored(name), ['/messages/x', '/messages/y'], 'the oldest answer must go first')
+  await counted.write('', thread('w'), { data: 'w'.repeat(350) })
+  same(await stored(name), ['/messages/w'], 'maxBytes must hold over all answers')
+  await fails(counted.write('', thread('w'), { data: 'w'.repeat(500) }), 'an oversized answer was accepted')
+  same(await stored(name), [], 'an oversized answer must not leave its outdated copy')
+}
+
+async function expiry(name) {
+  const lasting = createIndexedDBStorage({ name })
+  const brief = createIndexedDBStorage({ name, maxAgeMs: 60 })
+  await lasting.write('', thread('1'), { data: 'one' })
+  same(await brief.read('', thread('1')), { data: 'one' }, 'a recent answer must be readable')
+  await wait(80)
+  same((await brief.read('', thread('1'))) ?? null, null, 'an expired answer was returned')
+  same(await stored(name), [], 'an expired answer must be deleted')
+}
+
+async function fenced(name) {
+  const mirror = createMirror()
+  const cache = mirror.persist({ storage: createIndexedDBStorage({ name }) })
+  mirror.seed(thread('1'), 'old')
+  const since = cache.capture()
+  const saving = cache.save(thread('1'), { since })
+  same(await cache.clear(), true, 'clear must report success')
+  await saving
+  same(await stored(name), [], 'a write that ran before clear must not survive it')
+  same(await cache.save(thread('1'), { since }), false, 'an answer read before clear was stored')
+  same(await cache.save(thread('1'), { since: cache.capture() }), true, 'a new read must be stored')
+  same(await cache.remove(thread('1')), true, 'remove must report success')
+  same(await stored(name), [], 'remove must delete the stored answer')
+  mirror.dispose()
+}
+
+document.querySelector('#run').addEventListener('click', async () => {
+  checks = 0
+  result.textContent = 'Running'
+  const cases = [scoped, limits, expiry, fenced]
+  try {
+    for (const run of cases) {
+      const name = `mirror-regressions-${run.name}`
+      await drop(name)
+      await run(name)
+      await drop(name)
+    }
+    result.textContent = `Passed: ${cases.length} cases; ${checks} assertions`
+  } catch (error) {
+    result.textContent = `Failed: ${error.message}`
+  }
+})
+</script>
+</html>

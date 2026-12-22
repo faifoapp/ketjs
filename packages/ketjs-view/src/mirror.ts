@@ -74,6 +74,8 @@ export type MirrorReading<T> = {
   stale: ReadonlySignal<boolean>
   /** data() belongs to the previous key (keepPrevious). */
   previous: ReadonlySignal<boolean>
+  /** remove() took this key's answer away, and no newer one has landed. False for a key that never had data. */
+  removed: ReadonlySignal<boolean>
   error: ReadonlySignal<unknown>
   updatedAt: ReadonlySignal<number | null>
   /** Load the current key again, superseding a load in flight. */
@@ -104,7 +106,7 @@ export type MirrorPaging<P> = MirrorReading<readonly P[]> & {
 
 /** @experimental */
 export type MirrorPatch = {
-  /** Replace a cached value; skipped when the key has no entry. */
+  /** Replace a cached value; skipped when the key has no entry or was removed. */
   update<T>(key: MirrorKey, fn: (current: T | undefined) => T): void
 }
 
@@ -184,6 +186,27 @@ export type MirrorStorage = {
   read(scope: string, key: MirrorKey): Promise<MirrorProjection | undefined>
   write(scope: string, key: MirrorKey, value: MirrorProjection): Promise<void>
   remove(scope: string, key: MirrorKey): Promise<void>
+  /** Remove every answer of one scope, or only those `select` accepts. */
+  clear(scope: string, select?: (tags: readonly string[], key: MirrorKey) => boolean): Promise<void>
+}
+
+/**
+ * A point in time taken with capture(). It holds no data and is valid in one Mirror only.
+ *
+ * @experimental
+ */
+export type MirrorCapture = { readonly scope: string }
+
+/** @experimental */
+export type MirrorSaveOptions = {
+  /** Return undefined to skip the write. */
+  project?: (value: MirrorProjection) => MirrorProjection | undefined
+  /**
+   * Taken before the read. Refuses the save after a scope change, a clear, an invalidation of this key
+   * through a controller, a removal of this key or any removal by tag or predicate, and after a time in
+   * which the Mirror had no open controller.
+   */
+  since?: MirrorCapture
 }
 
 /** @experimental */
@@ -191,9 +214,18 @@ export type MirrorPersistence = {
   /** Offer a stale fallback. A bound reader validates it, even during a load. */
   restore(key: MirrorKey): Promise<boolean>
   /** Copy a confirmed answer. Return undefined from project to skip it. */
-  save(key: MirrorKey, project?: (value: MirrorProjection) => MirrorProjection | undefined): Promise<boolean>
+  save(key: MirrorKey, options?: MirrorSaveOptions | MirrorSaveOptions['project']): Promise<boolean>
+  /** Mark this moment, before starting a read whose answer will be saved. Void once disposed. */
+  capture(): MirrorCapture
   /** Remove the stored answer and invalidate this key in the live Mirror. */
   invalidate(key: MirrorKey): Promise<boolean>
+  /** Remove matching answers from storage and, as Mirror.remove() does, from the live Mirror. */
+  remove(match: MirrorKey | MirrorMatch): Promise<boolean>
+  /**
+   * Remove every stored answer of this controller's scope and the fallbacks shown from it. Live server
+   * answers stay. Works after the scope changed or the controller was disposed.
+   */
+  clear(): Promise<boolean>
   dispose(): void
 }
 
@@ -206,6 +238,12 @@ export type Mirror = {
   write<I, R>(options: MirrorWriteOptions<I, R>): MirrorWriting<I, R>
   /** Mark matching entries stale; observed ones reload while attached. */
   invalidate(match: MirrorMatch): Promise<void>
+  /**
+   * Forget the answers of a key, a tag or a predicate, including restored ones, and drop their loads.
+   * Readers get no data and `removed()`; nothing reloads until a reader or invalidate() asks again.
+   * Returns how many entries lost an answer or a load.
+   */
+  remove(match: MirrorKey | MirrorMatch): number
   /** Load a key now, attached or not; for server renders and route preloading. */
   prefetch<K extends MirrorKey, T>(options: MirrorPrefetchOptions<K, T>): Promise<void>
   peek<T>(key: MirrorKey): T | undefined
@@ -238,9 +276,12 @@ type Entry = {
   status: Signal<MirrorStatus>
   fetching: Signal<boolean>
   stale: Signal<boolean>
+  removed: Signal<boolean>
   updatedAt: Signal<number | null>
   tags: readonly string[]
   observers: number
+  /** Readers that fall back on this answer (keepPrevious). It stays reachable for remove() and clear(). */
+  shown: number
   load: ((signal: AbortSignal) => Promise<unknown>) | null
   parse: ((raw: unknown) => unknown) | null
   pages: PagesState | null
@@ -255,7 +296,13 @@ type Entry = {
   staleMs: number
   sharing: boolean
   // `startedAt` marks a load of the whole entry, not of one more page.
-  inflight: { promise: Promise<void>; controller: AbortController; startedAt?: number } | null
+  inflight: {
+    promise: Promise<void>
+    controller: AbortController
+    startedAt?: number
+    /** Dropped by remove(): its answer is void, its own error is still news. */
+    removed?: boolean
+  } | null
   staleTimer: Timer | null
   gcTimer: Timer | null
   /** Changes on every write to data, even one that keeps the same reference. */
@@ -266,6 +313,14 @@ type Entry = {
   patches: Undo[]
   /** The data misses an answer: a patch dropped a load, or could not be undone on its own. */
   unsettled: boolean
+}
+
+/** Storage work of one scope, shared by every controller of the Mirror. */
+type Device = {
+  writes: Map<string, Promise<boolean>>
+  clearing: Promise<boolean> | null
+  /** The sequence number of the last clear(). */
+  clearedAt: number
 }
 
 type Undo = {
@@ -353,7 +408,14 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
   let scopeEpoch = 0
   let disposed = false
   let revisions = 0
-  let pendingStorage: Map<string, Promise<boolean>> | undefined
+  let sequence = 0
+  // The last removal that may concern any key: by tag or predicate, or one nobody could watch.
+  let filteredAt = 0
+  // The last removal or stored invalidation by key hash. Kept apart from the entries, because the key
+  // may have none yet, or lose it to GC, while an older answer is still on its way.
+  const fences = new Map<string, number>()
+  const captures = new WeakMap<MirrorCapture, { epoch: number; sequence: number }>()
+  let devices: Map<string, Device> | undefined
   let stopStorageScope: (() => void) | undefined
   let storageUsers = 0
 
@@ -367,6 +429,15 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
     entry.inflight?.controller.abort()
     entry.inflight = null
     clearTimers(entry)
+  }
+
+  const fence = (hash: string) => {
+    // Forgetting old fences refuses every capture they could have refused.
+    if (fences.size >= 1_000) {
+      fences.clear()
+      filteredAt = sequence
+    }
+    fences.set(hash, ++sequence)
   }
 
   // A different scope never sees the previous one's data: drop it all, loads included.
@@ -395,9 +466,11 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
         status: signal<MirrorStatus>('idle'),
         fetching: signal(false),
         stale: signal(false),
+        removed: signal(false),
         updatedAt: signal<number | null>(null),
         tags: [],
         observers: 0,
+        shown: 0,
         load: null,
         parse: null,
         pages: null,
@@ -445,11 +518,11 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
   const scheduleGc = (entry: Entry, remaining = gcMs) => {
     if (entry.gcTimer) clearTimeout(entry.gcTimer)
     entry.gcTimer = null
-    if (!attached.peek() || entry.observers > 0 || !Number.isFinite(remaining)) return
+    if (!attached.peek() || entry.observers > 0 || entry.shown > 0 || !Number.isFinite(remaining)) return
     if (entries.get(entry.hash) !== entry) return
     entry.gcTimer = later(() => {
       entry.gcTimer = null
-      if (entry.observers > 0 || entries.get(entry.hash) !== entry) return
+      if (entry.observers > 0 || entry.shown > 0 || entries.get(entry.hash) !== entry) return
       if (remaining > MAX_TIMER) return scheduleGc(entry, remaining - MAX_TIMER)
       forget(entry)
       entries.delete(entry.hash)
@@ -482,6 +555,7 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
     entry.invalidated = outdated
     publish(() => {
       entry.data.set(entry.sharing ? share(entry.data.peek(), value) : value)
+      entry.removed.set(false)
       if (!persisted) {
         entry.error.set(null)
         entry.fetching.set(false)
@@ -526,7 +600,12 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
           if (controller.signal.aborted) return
           value = parse ? parse(raw) : raw
         } catch (error) {
-          if (controller.signal.aborted) return
+          if (controller.signal.aborted) {
+            // A load that removed its own key, on a 403 for example, still says why.
+            const aborted = (error as { name?: unknown } | null)?.name === 'AbortError'
+            if (inflight.removed && !aborted && entry.removed.peek() && !entry.inflight) fail(entry, error)
+            return
+          }
           if (shouldRetry(options.retry, error, n)) {
             await pause(retryDelay(options.retry, n), controller.signal)
             if (controller.signal.aborted) return
@@ -541,7 +620,11 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
         return
       }
     }
-    const inflight = { controller, promise: Promise.resolve(), startedAt: Date.now() }
+    const inflight: NonNullable<Entry['inflight']> = {
+      controller,
+      promise: Promise.resolve(),
+      startedAt: Date.now(),
+    }
     inflight.promise = attempt().finally(() => {
       if (entry.inflight === inflight) entry.inflight = null
     })
@@ -647,8 +730,17 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
     const current = signal<Entry | null>(null)
     const previousEntry = signal<Entry | null>(null)
     let bound: Entry | null = null
-    let boundScope: string | null = null
+    let boundEpoch = scopeEpoch
     let closed = false
+    const showPrevious = (entry: Entry | null) => {
+      const before = previousEntry.peek()
+      if (before === entry) return
+      if (entry) entry.shown++
+      previousEntry.set(entry)
+      if (!before) return
+      before.shown--
+      scheduleGc(before)
+    }
     const stopBinding = effect(() => {
       const key = keyOf()
       const scope = scopeOf()
@@ -659,18 +751,18 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
           if (bound) release(bound)
           bound = null
           current.set(null)
-          previousEntry.set(null)
+          showPrevious(null)
           return
         }
-        const scopeChanged = boundScope !== null && boundScope !== scope
-        boundScope = scope
-        if (scopeChanged) previousEntry.set(null)
         // Before the key: signing out can turn the key null in the same write that changes the scope.
         enterScope(scope)
+        const scopeChanged = boundEpoch !== scopeEpoch
+        boundEpoch = scopeEpoch
+        if (scopeChanged) showPrevious(null)
         const next = key ? entryFor(key, scope) : null
         if (next !== bound) {
           if (bound) {
-            if (keepPrevious && !scopeChanged && bound.data.peek() !== undefined) previousEntry.set(bound)
+            if (keepPrevious && !scopeChanged && bound.data.peek() !== undefined) showPrevious(bound)
             release(bound)
           }
           bound = next
@@ -683,6 +775,16 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
         if (next && live && needsLoad(next)) void loadEntry(next, false)
       })
     })
+    // Let the previous answer go once this key has its own, or was removed: nothing falls back on it
+    // then. An optimistic value has no updatedAt yet, and its rollback needs the previous answer.
+    const stopFallback = keepPrevious
+      ? effect(() => {
+          const entry = current()
+          if (!entry) return
+          const answered = entry.updatedAt() !== null && entry.data() !== undefined
+          if (answered || entry.removed()) untracked(() => showPrevious(null))
+        })
+      : null
     const stopPolling =
       pollMs && pollMs > 0
         ? effect(() => {
@@ -698,25 +800,27 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
             return () => clearInterval(timer)
           })
         : null
+    const removed = computed(() => current()?.removed() ?? false)
+    // A removed answer is gone: the previous key's data must not stand in for it.
+    const earlier = () => (keepPrevious && !removed() ? previousEntry()?.data() : undefined)
     const data = computed(() => {
       const value = current()?.data()
-      return value !== undefined || !keepPrevious ? value : previousEntry()?.data()
+      return value !== undefined ? value : earlier()
     })
-    const previous = computed(
-      () => keepPrevious && current()?.data() === undefined && previousEntry()?.data() !== undefined,
-    )
+    const previous = computed(() => current()?.data() === undefined && earlier() !== undefined)
     const status = computed<MirrorStatus>(() => current()?.status() ?? 'idle')
     const fetching = computed(() => current()?.fetching() ?? false)
     const stale = computed(() => current()?.stale() ?? false)
     const error = computed(() => current()?.error() ?? null)
     const updatedAt = computed(() => current()?.updatedAt() ?? null)
-    const derived = [data, previous, status, fetching, stale, error, updatedAt]
+    const derived = [data, previous, removed, status, fetching, stale, error, updatedAt]
     const reading: MirrorReading<unknown> = {
       data,
       status,
       fetching,
       stale,
       previous,
+      removed,
       error,
       updatedAt,
       refetch: () => (bound && !disposed && !closed ? loadEntry(bound, true) : Promise.resolve()),
@@ -727,10 +831,12 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
         if (closed) return
         closed = true
         stopBinding()
+        stopFallback?.()
         stopPolling?.()
         for (const signal of derived) signal.dispose()
         if (bound) release(bound)
         bound = null
+        showPrevious(null)
       },
     }
     return { current, reading, bound: () => bound }
@@ -741,7 +847,7 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
       const hash = hashKey(key)
       enterScope(untracked(scopeOf))
       const entry = entries.get(hash)
-      if (!entry) return
+      if (!entry || entry.removed.peek()) return
       // A load in flight would land on top of the optimistic value; `settle` loads it again.
       if (entry.inflight) entry.unsettled = true
       entry.inflight?.controller.abort()
@@ -788,7 +894,7 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
   const settle = (undo: Undo[], aborted: boolean) => {
     for (const entry of new Set(undo.map((step) => step.entry))) {
       entry.patches = entry.patches.filter((step) => !undo.includes(step))
-      if (aborted) entry.unsettled = true
+      if (aborted && !entry.removed.peek()) entry.unsettled = true
       if (entry.patches.length) continue
       if (entry.unsettled && reloadable(entry)) void loadEntry(entry, aborted)
       else if (!entry.inflight && entry.status.peek() === 'loading') publish(() => entry.status.set('idle'))
@@ -800,9 +906,7 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
     if (disposed) return Promise.resolve()
     enterScope(untracked(scopeOf))
     const loads: Promise<void>[] = []
-    const hits = [...entries.values()].filter((entry) =>
-      typeof match === 'string' ? entry.tags.includes(match) : match(entry.tags, entry.key),
-    )
+    const hits = matching(match)
     publish(() => {
       for (const entry of hits) {
         entry.invalidations++
@@ -813,6 +917,53 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
       }
     })
     return Promise.all(loads).then(() => undefined)
+  }
+
+  const matching = (match: MirrorKey | MirrorMatch): Entry[] => {
+    if (typeof match !== 'string' && typeof match !== 'function') {
+      const entry = entries.get(hashKey(match))
+      return entry ? [entry] : []
+    }
+    return [...entries.values()].filter((entry) =>
+      typeof match === 'string' ? entry.tags.includes(match) : match(entry.tags, entry.key),
+    )
+  }
+
+  const forgetData = (entry: Entry) => {
+    entry.persisted = false
+    entry.revision = ++revisions
+    entry.data.set(undefined)
+    entry.updatedAt.set(null)
+    entry.status.set(entry.fetching.peek() ? 'loading' : 'idle')
+    if (entry.pages) entry.pages.cursors = []
+  }
+
+  const remove = (match: MirrorKey | MirrorMatch): number => {
+    if (disposed) return 0
+    enterScope(untracked(scopeOf))
+    const hits = untracked(() => matching(match))
+    if (typeof match === 'string' || typeof match === 'function') filteredAt = ++sequence
+    else fence(hashKey(match))
+    let count = 0
+    publish(() => {
+      for (const entry of hits) {
+        if (entry.data.peek() === undefined && !entry.restored && !entry.inflight) continue
+        count++
+        if (entry.inflight) entry.inflight.removed = true
+        forget(entry)
+        entry.restored = null
+        entry.patches = []
+        entry.unsettled = false
+        entry.invalidated = true
+        entry.fetching.set(false)
+        forgetData(entry)
+        entry.error.set(null)
+        entry.stale.set(false)
+        entry.removed.set(true)
+        scheduleGc(entry)
+      }
+    })
+    return count
   }
 
   const persist: Mirror['persist'] = ({ storage }) => {
@@ -828,24 +979,46 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
     const epoch = scopeEpoch
     let closed = false
     const active = () => !closed && !disposed && epoch === scopeEpoch && untracked(scopeOf) === scope
-    // Serialize device mutations per scope and key, even across controller replacement.
+    // Serialize device mutations per scope and key, even across controller replacement, and let a
+    // removal by scope or filter wait for those running and hold back the ones after it.
     // A slow device read must never hold up an invalidation or server request.
-    const pending = (pendingStorage ??= new Map())
-    const slot = (hash: string) => JSON.stringify([scope, hash])
-    const mutate = (hash: string, operation: () => Promise<void>): Promise<boolean> => {
-      const id = slot(hash)
-      const result = Promise.resolve(pending.get(id)).then(async () => {
-        if (!active()) return false
+    const held = (devices ??= new Map())
+    const device: Device = held.get(scope) ?? { writes: new Map(), clearing: null, clearedAt: 0 }
+    held.set(scope, device)
+    const { writes } = device
+    const mutate = (
+      hash: string,
+      operation: () => Promise<void>,
+      allowed: () => boolean = active,
+    ): Promise<boolean> => {
+      const result = Promise.all([writes.get(hash), device.clearing]).then(async () => {
+        if (!allowed()) return false
         try {
           await operation()
-          return active()
+          return allowed()
         } catch {
           return false
         }
       })
-      pending.set(id, result)
+      writes.set(hash, result)
       void result.finally(() => {
-        if (pending.get(id) === result) pending.delete(id)
+        if (writes.get(hash) === result) writes.delete(hash)
+      })
+      return result
+    }
+    // Runs after every write asked for before it, and before every one asked for after it.
+    const clearStorage = (select?: Parameters<MirrorStorage['clear']>[1]): Promise<boolean> => {
+      const result = Promise.all([...writes.values(), device.clearing]).then(async () => {
+        try {
+          await storage.clear(scope, select)
+          return true
+        } catch {
+          return false
+        }
+      })
+      device.clearing = result
+      void result.finally(() => {
+        if (device.clearing === result) device.clearing = null
       })
       return result
     }
@@ -854,9 +1027,14 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
       async restore(key) {
         if (!active()) return false
         const entry = entryFor(key, scope)
-        const revision = entry.revision
+        const { revision } = entry
+        const fenced = fences.get(entry.hash)
+        const startedAt = sequence
         const available = () =>
           active() &&
+          fences.get(entry.hash) === fenced &&
+          filteredAt <= startedAt &&
+          device.clearedAt <= startedAt &&
           entries.get(entry.hash) === entry &&
           entry.revision === revision &&
           !entry.invalidated &&
@@ -865,7 +1043,8 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
         if (!available()) return false
         scheduleGc(entry)
         try {
-          const previous = pending.get(slot(entry.hash))
+          await device.clearing
+          const previous = writes.get(entry.hash)
           if (previous && !(await previous)) return false
           if (!available()) return false
           const stored = await storage.read(scope, JSON.parse(entry.hash))
@@ -884,12 +1063,24 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
           return false
         }
       },
-      async save(key, project) {
+      capture() {
+        const capture: MirrorCapture = Object.freeze({ scope })
+        if (active()) captures.set(capture, { epoch, sequence })
+        return capture
+      },
+      async save(key, saveOptions) {
         if (!active()) return false
+        const { project, since } =
+          typeof saveOptions === 'function' ? { project: saveOptions } : (saveOptions ?? {})
         const hash = hashKey(key)
         const entry = entries.get(hash)
         if (!entry || entry.persisted || entry.invalidated || entry.patches.length || entry.unsettled)
           return false
+        if (since) {
+          const taken = captures.get(since)
+          if (!taken || taken.epoch !== epoch) return false
+          if (Math.max(fences.get(hash) ?? 0, filteredAt, device.clearedAt) > taken.sequence) return false
+        }
         const data = entry.data.peek()
         if (data === undefined) return false
         const value = {
@@ -909,21 +1100,42 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
         if (!active()) return false
         const hash = hashKey(key)
         const removal = mutate(hash, () => storage.remove(scope, JSON.parse(hash)))
+        fence(hash)
         const entry = entries.get(hash)
-        if (entry) {
+        if (entry)
           publish(() => {
-            if (entry.persisted) {
-              entry.persisted = false
-              entry.revision = ++revisions
-              entry.data.set(undefined)
-              entry.updatedAt.set(null)
-              entry.status.set(entry.fetching.peek() ? 'loading' : 'idle')
-              if (entry.pages) entry.pages.cursors = []
-            }
+            if (entry.persisted) forgetData(entry)
             void invalidate((_tags, candidate) => candidate === entry.key)
           })
-        }
         return removal
+      },
+      async remove(match) {
+        const always = () => true
+        const live = active()
+        if (typeof match !== 'string' && typeof match !== 'function') {
+          const hash = hashKey(match)
+          const removal = mutate(hash, () => storage.remove(scope, JSON.parse(hash)), always)
+          fence(hash)
+          if (live) remove(match)
+          return removal
+        }
+        const select = typeof match === 'string' ? (tags: readonly string[]) => tags.includes(match) : match
+        const removal = clearStorage(select)
+        filteredAt = ++sequence
+        if (live) remove(match)
+        return removal
+      },
+      async clear() {
+        device.clearedAt = ++sequence
+        const cleared = clearStorage()
+        if (active())
+          publish(() => {
+            for (const entry of entries.values()) {
+              if (entry.restored?.persisted) entry.restored = null
+              if (entry.persisted) forgetData(entry)
+            }
+          })
+        return cleared
       },
       dispose() {
         if (closed) return
@@ -931,6 +1143,8 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
         if (--storageUsers === 0) {
           stopStorageScope?.()
           stopStorageScope = undefined
+          // Nobody watches the scope from here on: it may change and change back unseen.
+          filteredAt = ++sequence
         }
       },
     }
@@ -1172,6 +1386,7 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
     },
 
     invalidate,
+    remove,
 
     async prefetch<K extends MirrorKey, T>(opts: MirrorPrefetchOptions<K, T>): Promise<void> {
       if (disposed) return
