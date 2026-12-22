@@ -84,6 +84,8 @@ For [immutable assets](https://ketjs.dev/docs/modules/#immutable-browser-assets)
 computed import targets in `dynamicImports`. Supply optional S3 or R2 credentials only to the
 build. Configure `serve.assetDelivery` with the public base, directory, version and retained
 versions. Keep HTML, `/_ket/islands.js`, dynamic tokens and APIs on the application origin.
+In server code, name a module file with `ctx.assetUrl('<module>/<file>')`, not a `/_ket/asset/` string,
+and list it in the build's `entries` when the deployment uses `assetDelivery`.
 
 `ket serve` binds to `127.0.0.1` by default. Set `HOST=0.0.0.0` when a deployment needs to listen
 on all IPv4 interfaces. See `cli-config.md` and `deployment.md` for runtime configuration.
@@ -355,7 +357,9 @@ Rules that hold in every case:
   assertion is not validation. Separate loading, a valid empty result and an error.
 - **Persist selected server answers** with `mirror.persist({ storage })` where the installed version
   exposes it. Restore in the client after verifying scope, keep the server read running and save only
-  approved projections. The app owns encryption and purge. See `view-mirror.md` for the optional
+  approved projections. Take `cache.capture()` before the read and pass it to `save` as `since`. When access
+  is lost, call `cache.remove(match)`; at sign-out or a scope change, `cache.clear()`. Do not seed empty data
+  to hide an answer. The app owns encryption. See `view-mirror.md` for the optional
   `mirror-indexeddb` adapter, invalidation and disposal.
 - **Version gate.** Stores and Mirror need ketjs-view 0.8.0 or later. Form sessions need 0.4.0 or later.
   If the consumer runs an older ketjs-view, do **not** build a substitute (a cache, a store-like

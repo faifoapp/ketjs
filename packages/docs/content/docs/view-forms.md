@@ -109,12 +109,28 @@ retains its client key in the accepted result alongside its assigned ID.
 | `committed` | Replace values and baseline with accepted values; advance revision; clear dirty state. |
 | `invalid` | Preserve draft and revision; show all issues, including multiple issues per field. |
 | `conflict` | Preserve draft and revision; let the application load current state and offer reconciliation. |
+| `refused` | The endpoint answered that this submission did not run. Preserve draft and revision, unlock editing, and send the next submission as a new intent. `session.refusal()` holds `httpStatus` and `code` until the next edit, submission or reset. |
 | `unknown` | Preserve the exact mutation ID and submitted values; lock editing until retry resolves the intent. Only the transport and its receipt lead here: an effect that throws while the outcome is published is reported as an uncaught error. |
 
 Concurrent `submit()` calls share one promise. The first implementation locks edits during submission;
 it does not silently merge typing over an in-flight snapshot. `retry()` sends the same intent after a
 lost or unusable response. A replay returns the original receipt before executing the revision guard
 again. A reused key with a different input is rejected.
+
+`formActionTransport()` reports 401, 403, 404, 405, 413, 415 and 429 as `refused`, whether ketjs or a
+proxy answered. It reports 400 and 409 as `refused` only when the body is a complete ketjs error: a
+non-empty `code`, a `message`, and the `module`, `hint` and `at` members that a `KetError` always
+serializes, `null` included. A `code` alone may come from a gateway and stays `unknown`, so a proxy that
+rewrites error bodies must keep those members. `E_IDEMPOTENCY_IN_FLIGHT` and `E_IDEMPOTENCY_CONFLICT` are
+never `refused`. A lost connection, a timeout, a 5xx and every other answer stay `unknown`.
+
+A refused retry does not settle an earlier attempt whose answer was lost: that attempt may have
+committed. The session then stays `unknown` with the same mutation ID, and both the outcome's `refusal`
+and `session.refusal()` say why the retry was turned away. After a 401, let the person sign in again in
+another tab and call `retry()`; the receipt decides.
+
+A custom transport returns `{ status: 'refused', httpStatus, code }` only when it knows that nothing was
+written, and throws when it does not.
 
 `reset()` discards this scope's draft. `reset({ values, revision })` explicitly installs a reviewed
 baseline, such as after conflict resolution. Both refuse while submitting or uncertain.
@@ -133,7 +149,8 @@ remain separately committed operations; Reset does not undo them.
 `attachForm(form, session, options)` owns submit/input/change/reset listeners, pending controls,
 `aria-invalid`, error descriptions, and focus on the first refused control. Supply `formatIssue` using
 the application's translator. Optional `[data-form-error="field"]` elements receive translated text;
-give them IDs so the adapter can link `aria-describedby`. `[data-form-summary]` receives the summary.
+give them IDs so the adapter can link `aria-describedby` to the control the issue resolves to: the one
+`options.control` returns, or else the first control with the field's name. `[data-form-summary]` receives the summary.
 The application supplies status/retry copy using `session.status()` or `onOutcome`.
 
 The default reader preserves repeated controls, unchecked boolean checkboxes and empty selections.
@@ -144,7 +161,8 @@ checkbox of a `bool` field shows the boolean whatever its `value` is. Submit but
 the draft during submission rather than being overwritten by the current session value.
 Disabled controls are not interpreted as clear operations. Set `read` and `write` for a custom editor
 whose state is not represented by the form's named controls, and `control` to resolve nested issues to
-focusable controls. Existing descriptions and disabled states are restored on detach.
+focusable controls. That control may be outside `form.elements`, such as a combobox `div`: it receives
+`aria-invalid`, the description and focus, while its disabled state remains the application's. Existing descriptions and disabled states are restored on detach.
 
 Attach effects only in `mount({ root, lifetime })`; pass `lifetime` as `options.signal` and dispose
 the session through the controller's `dispose()` or the aborting lifetime. Return an island controller with `view` and `mount`, not a cleanup function
@@ -186,7 +204,9 @@ type ContactProps = {
   recordId: string
   revision: string
   initial: { email: string }
-  labels: Record<'email' | 'save' | 'reset' | 'retry' | 'unknown' | 'validation', string>
+  labels: Record<
+    'email' | 'save' | 'reset' | 'retry' | 'unknown' | 'signIn' | 'refused' | 'validation', string
+  >
   messages: Record<string, string>
 }
 
@@ -218,7 +238,13 @@ export const contactEditor: IslandFactory<ContactProps> = (props) => {
           {props.labels.retry}
         </button>
         <output role="status">
-          {session.status() === 'unknown' ? props.labels.unknown : ''}
+          {session.refusal()?.httpStatus === 401
+            ? props.labels.signIn
+            : session.status() === 'unknown'
+              ? props.labels.unknown
+              : session.status() === 'refused'
+                ? props.labels.refused
+                : ''}
         </output>
       </section>
     ),

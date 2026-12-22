@@ -1621,7 +1621,8 @@ export async function createHttpServer(
         break
       }
       if (mounts.some((m) => url.pathname.startsWith(m.prefix))) {
-        res.writeHead(404, { 'content-type': 'text/plain' })
+        // During a rollout another process may have this file. A stored 404 would outlive that.
+        res.writeHead(404, { 'content-type': 'text/plain', 'cache-control': 'no-store' })
         return res.end('not found')
       }
 

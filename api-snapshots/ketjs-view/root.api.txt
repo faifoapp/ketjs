@@ -37,8 +37,11 @@ export type EachResult = {
 };
 
 ## FormAttempt (type, experimental)
-export type FormAttempt<T extends FormValues = FormValues, R = unknown> = FormOutcome<T, R> | {
+export type FormAttempt<T extends FormValues = FormValues, R = unknown> = FormOutcome<T, R> | FormRefusal
+/** `refusal` is the answer to a retry: it says nothing about the attempt whose answer was lost. */
+ | {
     status: 'unknown';
+    refusal?: FormRefusal;
 };
 
 ## FormContract (type, experimental)
@@ -122,6 +125,13 @@ export type FormPath = readonly (string | number | {
     key: string;
 })[];
 
+## FormRefusal (type, experimental)
+export type FormRefusal = {
+    status: 'refused';
+    httpStatus: number;
+    code: string | null;
+};
+
 ## FormSchema (type)
 export type FormSchema<TValues extends FormValues = FormValues> = {
     fields: Record<Extract<keyof TValues, string>, FormFieldRule>;
@@ -142,7 +152,7 @@ export type FormSubmission<T extends FormValues = FormValues> = {
 };
 
 ## FormTransport (type, experimental)
-export type FormTransport<T extends FormValues, R = unknown> = (submission: Readonly<FormSubmission<T>>, signal: AbortSignal) => Promise<FormOutcome<T, R>>;
+export type FormTransport<T extends FormValues, R = unknown> = (submission: Readonly<FormSubmission<T>>, signal: AbortSignal) => Promise<FormOutcome<T, R> | FormRefusal>;
 
 ## FormValidationProblem (type)
 export type FormValidationProblem = {
@@ -347,6 +357,7 @@ export type Mirror = {
     pages<K extends MirrorKey, C, P>(options: MirrorPagesOptions<K, C, P>): MirrorPaging<P>;
     write<I, R>(options: MirrorWriteOptions<I, R>): MirrorWriting<I, R>;
     invalidate(match: MirrorMatch): Promise<void>;
+    remove(match: MirrorKey | MirrorMatch): number;
     prefetch<K extends MirrorKey, T>(options: MirrorPrefetchOptions<K, T>): Promise<void>;
     peek<T>(key: MirrorKey): T | undefined;
     seed<T>(key: MirrorKey, value: T, options?: {
@@ -358,6 +369,11 @@ export type Mirror = {
     attach(lifetime: AbortSignal): void;
     readonly attached: ReadonlySignal<boolean>;
     dispose(): void;
+};
+
+## MirrorCapture (type, experimental)
+export type MirrorCapture = {
+    readonly scope: string;
 };
 
 ## MirrorKey (type, experimental)
@@ -406,8 +422,11 @@ export type MirrorPatch = {
 ## MirrorPersistence (type, experimental)
 export type MirrorPersistence = {
     restore(key: MirrorKey): Promise<boolean>;
-    save(key: MirrorKey, project?: (value: MirrorProjection) => MirrorProjection | undefined): Promise<boolean>;
+    save(key: MirrorKey, options?: MirrorSaveOptions | MirrorSaveOptions['project']): Promise<boolean>;
+    capture(): MirrorCapture;
     invalidate(key: MirrorKey): Promise<boolean>;
+    remove(match: MirrorKey | MirrorMatch): Promise<boolean>;
+    clear(): Promise<boolean>;
     dispose(): void;
 };
 
@@ -442,6 +461,7 @@ export type MirrorReading<T> = {
     fetching: ReadonlySignal<boolean>;
     stale: ReadonlySignal<boolean>;
     previous: ReadonlySignal<boolean>;
+    removed: ReadonlySignal<boolean>;
     error: ReadonlySignal<unknown>;
     updatedAt: ReadonlySignal<number | null>;
     refetch(): Promise<void>;
@@ -454,6 +474,12 @@ export type MirrorRetry = {
     attempts: number;
     delayMs?: (attempt: number) => number;
     when?: (error: unknown) => boolean;
+};
+
+## MirrorSaveOptions (type, experimental)
+export type MirrorSaveOptions = {
+    project?: (value: MirrorProjection) => MirrorProjection | undefined;
+    since?: MirrorCapture;
 };
 
 ## MirrorSnapshot (type, experimental)
@@ -480,6 +506,7 @@ export type MirrorStorage = {
     read(scope: string, key: MirrorKey): Promise<MirrorProjection | undefined>;
     write(scope: string, key: MirrorKey, value: MirrorProjection): Promise<void>;
     remove(scope: string, key: MirrorKey): Promise<void>;
+    clear(scope: string, select?: (tags: readonly string[], key: MirrorKey) => boolean): Promise<void>;
 };
 
 ## MirrorWriteContext (type, experimental)
@@ -758,7 +785,8 @@ export declare function createFormSession<T extends FormValues, R = unknown>(con
     contract: FormContract<T>;
     values: ReadonlySignal<Readonly<T>>;
     revision: ReadonlySignal<string | null>;
-    status: ReadonlySignal<"committed" | "conflict" | "idle" | "invalid" | "submitting" | "unknown">;
+    status: ReadonlySignal<"committed" | "conflict" | "idle" | "invalid" | "refused" | "submitting" | "unknown">;
+    refusal: ReadonlySignal<FormRefusal | null>;
     submitted: ReadonlySignal<boolean>;
     touched: ReadonlySignal<readonly string[]>;
     issues: ReadonlySignal<ValidationIssue[]>;

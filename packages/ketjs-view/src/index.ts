@@ -12,6 +12,7 @@ export type {
   FormSubmission,
   FormOutcome,
   FormAttempt,
+  FormRefusal,
   FormTransport,
   FormSession,
 } from './form-session.ts'
@@ -126,6 +127,8 @@ export type {
   MirrorProjection,
   MirrorStorage,
   MirrorPersistence,
+  MirrorCapture,
+  MirrorSaveOptions,
   MirrorStatus,
   MirrorRetry,
   MirrorOptions,

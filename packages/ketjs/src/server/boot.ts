@@ -13,7 +13,7 @@
 
 import { loadAssetRelease } from './asset-release.ts'
 import type { AssetDelivery } from './asset-release.ts'
-import { chunkFiles, withoutVersion } from './assets.ts'
+import { assetUrls, chunkFiles, withoutVersion } from './assets.ts'
 import { translator } from '../kernel/i18n.ts'
 import { Diagnostics, KetError } from '../kernel/errors.ts'
 import { checkServiceRpc, serviceRpcLimits } from '../kernel/service-rpc.ts'
@@ -207,6 +207,12 @@ export type ServeContext = {
   navigation: NavigationSpec | null
   /** The document every screen sits in. Markup, not a string — see respond.ts. */
   document: (o: { lang: string; title?: string; head?: Html; body: Html }) => Html
+  /**
+   * The cacheable URL of one module asset, named `<module>/<file>`: inside the active
+   * `assetDelivery` release, or versioned by content without one. Throws
+   * `E_UNKNOWN_ASSET` for a file that is not published.
+   */
+  assetUrl: (path: string) => string
   /** Composed modules' stylesheets for this tenant, in dependency order. */
   styles: (req: IncomingMessage) => Promise<Html>
   /**
@@ -534,7 +540,14 @@ async function openDeployment(
   // `o.log` above is the boot-progress printer this function has always taken;
   // `logSink` is the deployment's operational sink. Different things, and the
   // older name is public API, so the new one is the one that gets qualified.
-  const { config, modules, manifest, log: logSink, logger } = await bootRuntimeFromSpec(spec, o, composed)
+  const {
+    config,
+    modules,
+    manifest,
+    log: logSink,
+    logger,
+    assetVersions,
+  } = await bootRuntimeFromSpec(spec, o, composed)
   opened.push(async () => {
     await logSink.flush?.()
     await logSink.close?.()
@@ -1002,6 +1015,7 @@ async function openDeployment(
     scopeOf,
     localeOf,
     translate,
+    assetUrl: assetUrls(assetVersions, assetSnapshot),
     styles,
     sessionsOf,
     storageOf: async (url, req) => storageFor(tenants.keyOf(url, req)),

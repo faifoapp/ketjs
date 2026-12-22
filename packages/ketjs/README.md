@@ -193,7 +193,8 @@ Use `buildAssetRelease` after the production client build and set `serve.assetDe
 the resulting version, directory and public base. The deployment can retain earlier versions
 for open tabs and rollback. See the [asset contract](../docs/content/docs/modules.md#immutable-browser-assets)
 for the manifest, supported dependency graph and optional build-time S3 or R2 upload. The default
-asset paths stay unchanged when this option is absent.
+asset paths stay under `/_ket/asset/` when this option is absent, versioned by content. In server code,
+`ctx.assetUrl('<module>/<file>')` returns the cacheable URL of a file in either mode.
 
 ## Service RPC (Experiment)
 

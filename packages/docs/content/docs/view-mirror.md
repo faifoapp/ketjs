@@ -89,6 +89,7 @@ export const orders = mirror.read({
 | `fetching()` | A load for the current key is in flight, including a background refetch. |
 | `stale()` | The answer is older than `staleMs` or was invalidated. |
 | `previous()` | `data()` belongs to the previous key (`keepPrevious`). |
+| `removed()` | `remove()` took this key's answer away and no newer one has landed. A key that never had data reports `false`. |
 | `error()`, `updatedAt()` | The last failure and the time of the last answer. |
 | `refetch()`, `settled()`, `dispose()` | Load again, wait for the load in flight, stop observing. |
 
@@ -201,6 +202,40 @@ A refetch reloads as many pages as are loaded, following `next()` again from the
 | `snapshot()`, `restore(snapshot)` | Hand cached answers from a server render to the browser. |
 | `dispose()` | Abort every load and write and drop every entry. |
 
+### Remove an answer the reader may no longer see
+
+`invalidate` keeps showing the last answer while a new one loads. When the answer itself must go, for
+example after access to a conversation was withdrawn, use `mirror.remove(match)`. Pass a key, a tag or a
+predicate over `(tags, key)`. It returns the number of entries that lost an answer or a load.
+
+```ts
+// File: src/client/thread-read.ts
+import { mirror } from './mirror.ts'
+
+export const thread = (id: () => string) =>
+  mirror.read({
+    key: () => ['messages', id()] as const,
+    load: async (key, { signal }) => {
+      const response = await fetch(`/api/messages/${encodeURIComponent(key[1])}`, { signal })
+      if (response.status === 403 || response.status === 404) mirror.remove(key)
+      if (!response.ok) throw new Error(`messages ${response.status}`)
+      return response.json()
+    },
+    parse: (raw) => raw as { items: { id: string; text: string }[] },
+    tags: () => ['messages'],
+  })
+```
+
+- `data()` becomes `undefined`, `status()` `idle` and `removed()` `true`. `keepPrevious` does not fill in
+  the previous key's data. Server answers, seeds, snapshots and staged or displayed device copies are
+  all removed.
+- A load in flight is aborted and its answer never lands. If that load itself throws something other
+  than an abort, as above, its error is shown with `removed()`.
+- Nothing reloads because of the removal. `refetch()`, `invalidate()`, polling, a focus or reconnect
+  refetch and a newly bound reader ask again, and the next answer clears `removed()`.
+- An optimistic patch pending on the entry cannot bring it back, and later patches skip it.
+- Only memory changes. To delete the stored copy too, use the persistence controller's `remove`.
+
 ## Hand off a server render
 
 On the server, create a mirror per request, never at module level. Prefetch what the page shows and
@@ -268,20 +303,109 @@ export function invalidateCatalog() {
 - `cache.invalidate(key)` drops any device fallback, invalidates the live entry and requests removal
   from storage. It waits for storage, while attached readers refresh independently. Ordinary
   `mirror.invalidate(tag)` affects memory only. Each Mirror queues device mutations by scope and key.
-- All three operations resolve to a boolean. A miss, superseded restore, invalid bound projection,
+- `cache.remove(match)` deletes stored answers by key, tag or predicate, and does what `mirror.remove`
+  does in memory. A tag or predicate also reaches stored answers this Mirror never opened.
+- `cache.clear()` deletes every stored answer of the controller's scope and the device fallbacks shown from
+  it. Live server answers and loads continue. It waits for writes already asked for, and later ones wait
+  for it. `remove` and `clear` still reach storage after the scope changed or the controller was
+  disposed, so a sign-out can purge the scope it left.
+- Every operation except `capture` and `dispose` resolves to a boolean. A miss, superseded restore, invalid bound projection,
   blocked database, unavailable storage or quota failure returns `false`. Keep the server path running.
   Dispose the controller with `cache.dispose()` when leaving the session and create a new one for
   each scope. A scope change or disposal discards late reads. An adapter write already running can
-  still finish. Disposal does not purge storage.
+  still finish. Disposal does not purge storage; call `clear()`.
 
-A custom `MirrorStorage` provides async `read(scope, key)`, `write(scope, key, projection)` and
-`remove(scope, key)`. Keys are canonical JSON arrays. A read returns `undefined` for a miss or a
+### Keep an old answer out of storage
+
+An answer can be on the wire while the person switches company or signs out. Take `cache.capture()`
+before the read and pass it as `since`. `save` then returns `false` if one of these happened since that
+moment, whether or not the Mirror held the key at the time:
+
+- The scope changed, also when it changed back.
+- `clear()` ran.
+- This key was removed, or invalidated through a controller.
+- Anything was removed by tag or predicate. The late answer may match the filter, so every older capture
+  is refused.
+- The last open controller was disposed. Nothing watches the scope until the next `persist()`.
+
+The check holds across controllers of one Mirror while at least one stays open: create the new controller
+before disposing the old one to keep captures valid. A capture taken from a disposed controller or from
+another Mirror is refused. A refused save loses only the device copy; the live answer stays.
+
+```ts
+// File: src/client/chat-cache.ts
+import { createIndexedDBStorage } from '@faifoapp/ketjs-view/mirror-indexeddb'
+import { mirror } from './mirror.ts'
+
+type Page = { items: { id: string; text: string; signedUrl?: string }[] }
+
+const cache = mirror.persist({
+  storage: createIndexedDBStorage({
+    name: 'chat-transcripts-v1',
+    maxAgeMs: 24 * 60 * 60 * 1000,
+    maxEntries: 23,
+    maxBytes: 8 * 1024 * 1024,
+  }),
+})
+
+export async function loadThread(id: string, request: () => Promise<Page>) {
+  const key = ['messages', id] as const
+  const since = cache.capture()
+  const page = await request()
+  // A sign-out or an access change during the request also outdates the live answer.
+  if (!(await stillAllowed())) return
+  mirror.seed(key, page, { tags: ['messages'] })
+  await cache.save(key, {
+    since,
+    project: ({ data }) => ({
+      data: { items: (data as Page).items.map(({ id, text }) => ({ id, text })) },
+      tags: ['messages'],
+    }),
+  })
+}
+
+export const accessLost = (id: string) => cache.remove(['messages', id])
+export const channelLost = (ids: ReadonlySet<string>) =>
+  cache.remove((_tags, key) => key[0] === 'messages' && ids.has(String(key[1])))
+
+export async function signedOut() {
+  const cleared = await cache.clear()
+  cache.dispose()
+  return cleared
+}
+
+/** The application's own session check. */
+declare function stillAllowed(): Promise<boolean>
+```
+
+`capture` fences storage only. `mirror.seed` trusts its caller, so check the session or scope before
+seeding, or load through `mirror.read`, which drops answers of an earlier scope by itself. A scope that
+changes on the server without this page knowing is invisible here: call `clear()` when the page learns of it.
+
+### Expiry and limits
+
+`createIndexedDBStorage` keeps answers until they are removed. Three optional limits apply to the whole
+database, over all scopes:
+
+| Option | Behavior |
+| --- | --- |
+| `maxAgeMs` | An answer older than this is a miss. The read that finds it deletes it, and every write deletes all expired answers. Rows saved by 1.2.0-rc.0 or earlier carry no date and count as expired. |
+| `maxEntries` | A write deletes the answers saved longest ago until this many remain. |
+| `maxBytes` | The same by size, estimated as the UTF-8 length of key and JSON. An answer larger than the limit is refused, and the copy it would have replaced is deleted. |
+
+Expired answers stay on disk until the next read of their key or the next write. Limits must be
+positive numbers. With `maxEntries` or `maxBytes`, answers must be JSON-serializable.
+
+A custom `MirrorStorage` provides async `read(scope, key)`, `write(scope, key, projection)`,
+`remove(scope, key)` and `clear(scope, select?)`. `clear` removes every answer of the scope, or those for
+which `select(tags, key)` is true. Keys are canonical JSON arrays. A read returns `undefined` for a miss or a
 `MirrorProjection` with `data` and optional `tags` and `cursors`. The built-in adapter uses a dedicated
 IndexedDB database and stores the projection as supplied. Another tab with the same origin, database,
 scope and key can restore it after a write completes. There is no live broadcast.
 
-The application owns authentication, namespaces, expiry, storage limits, encryption, logout purge
-and coordination across tabs, including fencing late writes. Use a custom adapter for these policies.
+The application owns authentication, namespaces, encryption, the moment to purge, and coordination
+across tabs: another tab's `capture` does not see this tab's `clear`. Use a custom adapter for policies
+beyond the limits above.
 Never use a stored answer to grant permissions or authorize an edit.
 
 ## Defaults
