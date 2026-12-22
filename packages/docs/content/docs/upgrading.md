@@ -93,7 +93,9 @@ server and client bundles together.
 **Experimental contracts that change.** Form sessions and Mirror are
 [experimental](/docs/api/#compatibility-policy), and code written against 1.2.0-rc.0 may need an edit:
 
-- `session.status()` and `FormAttempt` gain `refused`, so an exhaustive switch no longer compiles.
+- `session.status()` and `FormAttempt` gain `refused`, so an exhaustive switch no longer compiles. Neither does
+  code that reads `outcome.issues` after ruling out only `committed` and `unknown`: a refusal carries `httpStatus`
+  and `code`, not issues. Handle `refused` before reading them.
 - `MirrorStorage` requires `clear`, so a custom storage adapter no longer compiles.
 - `MirrorReading` and `MirrorPersistence` gain members, so hand-written test doubles need them.
 
