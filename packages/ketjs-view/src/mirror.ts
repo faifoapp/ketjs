@@ -280,7 +280,7 @@ type Entry = {
   updatedAt: Signal<number | null>
   tags: readonly string[]
   observers: number
-  /** Readers that show this answer as the previous key's. It stays reachable for remove() and clear(). */
+  /** Readers that fall back on this answer (keepPrevious). It stays reachable for remove() and clear(). */
   shown: number
   load: ((signal: AbortSignal) => Promise<unknown>) | null
   parse: ((raw: unknown) => unknown) | null
@@ -775,6 +775,16 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
         if (next && live && needsLoad(next)) void loadEntry(next, false)
       })
     })
+    // Let the previous answer go once this key has its own, or was removed: nothing falls back on it
+    // then. An optimistic value has no updatedAt yet, and its rollback needs the previous answer.
+    const stopFallback = keepPrevious
+      ? effect(() => {
+          const entry = current()
+          if (!entry) return
+          const answered = entry.updatedAt() !== null && entry.data() !== undefined
+          if (answered || entry.removed()) untracked(() => showPrevious(null))
+        })
+      : null
     const stopPolling =
       pollMs && pollMs > 0
         ? effect(() => {
@@ -821,6 +831,7 @@ export function createMirror(options: MirrorOptions = {}): Mirror {
         if (closed) return
         closed = true
         stopBinding()
+        stopFallback?.()
         stopPolling?.()
         for (const signal of derived) signal.dispose()
         if (bound) release(bound)

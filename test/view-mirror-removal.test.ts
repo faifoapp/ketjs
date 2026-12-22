@@ -443,28 +443,72 @@ test('a device copy shown through keepPrevious is removed even after its entry w
   }
 })
 
-test('an answer shown through keepPrevious is collected once no reader shows it', async () => {
+test('keepPrevious holds an answer only while a reader falls back on it', async () => {
+  for (const end of ['answer', 'cached', 'removed', 'dispose'] as const) {
+    const mirror = createMirror({ gcMs: 0, staleMs: Infinity })
+    const lifetime = new AbortController()
+    mirror.attach(lifetime.signal)
+    const collected = () => new Promise((resolve) => setTimeout(resolve, 10))
+    const answer = Promise.withResolvers<string>()
+    const id = signal('a')
+    let loads = 0
+    const reading = mirror.read({
+      key: () => thread(id()),
+      load: async (key) => (key[1] === 'a' ? `a${++loads}` : answer.promise),
+      parse: text,
+      keepPrevious: true,
+    })
+    await collected()
+    if (end === 'cached') mirror.seed(thread('b'), 'b')
+    id.set('b')
+    if (end !== 'cached') {
+      await collected()
+      assert.deepEqual(
+        [reading.data(), reading.previous(), mirror.peek(thread('a'))],
+        ['a1', true, 'a1'],
+        end,
+      )
+    }
+    if (end === 'answer') answer.resolve('b')
+    if (end === 'removed') mirror.remove(thread('b'))
+    if (end === 'dispose') reading.dispose()
+    await collected()
+    assert.equal(mirror.peek(thread('a')), undefined, end)
+    if (end !== 'dispose') {
+      id.set('a')
+      await collected()
+      assert.equal(reading.data(), 'a2', end)
+    }
+    lifetime.abort()
+    mirror.dispose()
+  }
+})
+
+test('a rolled back optimistic answer falls back on the previous key again', async () => {
   const mirror = createMirror({ gcMs: 0, staleMs: Infinity })
   const lifetime = new AbortController()
   mirror.attach(lifetime.signal)
+  mirror.seed(thread('a'), 'a')
   const id = signal('a')
-  for (const key of ['a', 'b', 'c']) mirror.seed(thread(key), key)
   const reading = mirror.read({
     key: () => thread(id()),
-    load: async () => 'live',
+    load: () => new Promise<string>(() => {}),
     parse: text,
     keepPrevious: true,
   })
-  const collected = () => new Promise((resolve) => setTimeout(resolve, 10))
   id.set('b')
-  await collected()
-  assert.equal(mirror.peek(thread('a')), 'a')
-  id.set('missing')
-  await collected()
-  assert.deepEqual([mirror.peek(thread('a')), mirror.peek(thread('b'))], [undefined, 'b'])
-  reading.dispose()
-  await collected()
-  assert.equal(mirror.peek(thread('b')), undefined)
+  const answer = Promise.withResolvers<void>()
+  const outcome = mirror
+    .write<void, void>({
+      run: () => answer.promise,
+      optimistic: (cache) => cache.update(thread('b'), () => 'patched'),
+    })
+    .run()
+  assert.deepEqual([reading.data(), reading.previous()], ['patched', false])
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  answer.reject(new Error('refused'))
+  await outcome
+  assert.deepEqual([reading.data(), reading.previous()], ['a', true])
   lifetime.abort()
   mirror.dispose()
 })
