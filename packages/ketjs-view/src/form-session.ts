@@ -33,16 +33,30 @@ export type FormOutcome<T extends FormValues = FormValues, R = unknown> =
   | { status: 'invalid'; issues: readonly ValidationIssue[] }
   | { status: 'conflict'; issues: readonly ValidationIssue[] }
 
+/**
+ * The endpoint answered that this submission did not run, for example 401 or 403.
+ *
+ * @experimental
+ */
+export type FormRefusal = {
+  status: 'refused'
+  httpStatus: number
+  /** The error code of a ketjs answer; null when another layer answered. */
+  code: string | null
+}
+
 /** @experimental */
 export type FormAttempt<T extends FormValues = FormValues, R = unknown> =
   | FormOutcome<T, R>
-  | { status: 'unknown' }
+  | FormRefusal
+  /** `refusal` is the answer to a retry: it says nothing about the attempt whose answer was lost. */
+  | { status: 'unknown'; refusal?: FormRefusal }
 
 /** @experimental */
 export type FormTransport<T extends FormValues, R = unknown> = (
   submission: Readonly<FormSubmission<T>>,
   signal: AbortSignal,
-) => Promise<FormOutcome<T, R>>
+) => Promise<FormOutcome<T, R> | FormRefusal>
 
 // A session owns JSON values, never Files, DOM nodes, or mutable application objects.
 const copy = <T>(value: T): T => {
@@ -85,7 +99,10 @@ export function createFormSession<T extends FormValues, R = unknown>(
   const values = signal<Readonly<T>>(copy(options.initial))
   const baseline = signal<Readonly<T>>(copy(options.initial))
   const revision = signal(options.revision)
-  const status = signal<'idle' | 'submitting' | 'invalid' | 'conflict' | 'unknown' | 'committed'>('idle')
+  const status = signal<'idle' | 'submitting' | 'invalid' | 'conflict' | 'refused' | 'unknown' | 'committed'>(
+    'idle',
+  )
+  const refusal = signal<FormRefusal | null>(null)
   const submitted = signal(false)
   const touched = signal<readonly string[]>([])
   const serverIssues = signal<readonly ValidationIssue[]>([])
@@ -107,6 +124,8 @@ export function createFormSession<T extends FormValues, R = unknown>(
   const locked = computed(() => status() === 'submitting' || status() === 'unknown')
   let pending: Promise<FormAttempt<T, R>> | null = null
   let attempt: Readonly<FormSubmission<T>> | null = null
+  // An earlier send of `attempt` has no answer, so it may have committed.
+  let uncertain = false
   let request: AbortController | null = null
   let disposed = false
   const canEdit = () => !disposed && !locked()
@@ -121,6 +140,7 @@ export function createFormSession<T extends FormValues, R = unknown>(
       serverIssues.set([])
       touched.set([])
       submitted.set(false)
+      refusal.set(null)
       status.set('idle')
       attempt = null
     })
@@ -149,6 +169,7 @@ export function createFormSession<T extends FormValues, R = unknown>(
     const signal = request.signal
     publish(() => {
       status.set('submitting')
+      refusal.set(null)
       serverIssues.set([])
     })
     // Defer the transport until pending has been assigned, including synchronous transports.
@@ -189,11 +210,24 @@ export function createFormSession<T extends FormValues, R = unknown>(
             serverIssues.set(issues)
             status.set(outcome.status)
           }
+        } else if (outcome.status === 'refused') {
+          const refused = copy(outcome)
+          const next = uncertain ? 'unknown' : 'refused'
+          settle = () => {
+            refusal.set(refused)
+            status.set(next)
+          }
         } else throw new Error('unknown form outcome')
-        attempt = null
-        result = outcome
+        // Only the receipt can resolve a lost answer. A refusal happens before the receipt is read.
+        if (outcome.status === 'refused' && uncertain) result = { status: 'unknown', refusal: outcome }
+        else {
+          attempt = null
+          uncertain = false
+          result = outcome
+        }
       } catch {
         // The write may have committed. Keep this exact intent and prohibit edits until resolved.
+        uncertain = true
         settle = () => void (disposed || status.set('unknown'))
         result = { status: 'unknown' }
       }
@@ -209,6 +243,8 @@ export function createFormSession<T extends FormValues, R = unknown>(
     values: readonlySignal(values),
     revision: readonlySignal(revision),
     status: readonlySignal(status),
+    /** Why the last submission was refused, until the next edit, submission or reset. */
+    refusal: readonlySignal(refusal),
     submitted: readonlySignal(submitted),
     touched: readonlySignal(touched),
     issues: readonlySignal(issues),
@@ -225,6 +261,7 @@ export function createFormSession<T extends FormValues, R = unknown>(
             (issue) => issue.field !== null && issue.field !== field && !issue.field.startsWith(`${field}.`),
           ),
         )
+        refusal.set(null)
         status.set('idle')
       })
       return true
@@ -263,6 +300,21 @@ export type FormSession<T extends FormValues = FormValues, R = unknown> = Return
   typeof createFormSession<T, R>
 >
 
+// Answers given before a command starts. A gateway may also send 408, 409, 422 or 5xx after it
+// forwarded the request, so those say nothing about the write.
+const REFUSED_STATUS = new Set([401, 403, 404, 405, 413, 415, 429])
+// These name another submission with the same key, and that one may have committed.
+const HELD_KEY = new Set(['E_IDEMPOTENCY_IN_FLIGHT', 'E_IDEMPOTENCY_CONFLICT'])
+
+const refusalOf = (httpStatus: number, body: unknown): FormRefusal | null => {
+  const held = body && typeof body === 'object' ? (body as { code?: unknown }).code : null
+  const code = typeof held === 'string' ? held : null
+  if (code !== null && HELD_KEY.has(code)) return null
+  // ketjs answers 400 and 409 with its own code after rolling the action back.
+  const own = code !== null && (httpStatus === 400 || httpStatus === 409)
+  return own || REFUSED_STATUS.has(httpStatus) ? { status: 'refused', httpStatus, code } : null
+}
+
 /**
  * The existing function transport owns authentication, permissions and tenant scope.
  *
@@ -284,16 +336,19 @@ export const formActionTransport =
       headers: { 'content-type': 'application/json', 'idempotency-key': mutationId },
       body: JSON.stringify(input),
     })
-    const body = (await response.json()) as {
+    // A proxy may refuse with HTML. The status is the answer then.
+    const body = (await response.json().catch(() => null)) as {
       ok?: boolean
       value?: FormOutcome<T, R>
       issues?: ValidationIssue[]
       error?: { issues?: ValidationIssue[] }
-    }
-    if (response.ok && body.ok === true && body.value) return body.value
-    const issues = body.error?.issues ?? body.issues
+    } | null
+    if (response.ok && body?.ok === true && body.value) return body.value
+    const issues = body?.error?.issues ?? body?.issues
     if (response.status === 422 && Array.isArray(issues)) return { status: 'invalid', issues }
-    // Authentication, unavailable endpoints and malformed responses must not reset the draft.
+    const refusal = refusalOf(response.status, body)
+    if (refusal) return refusal
+    // Unavailable endpoints and malformed responses leave the outcome unknown.
     throw new Error(`form transport refused (${response.status})`)
   }
 

@@ -12,6 +12,7 @@ export type {
   FormSubmission,
   FormOutcome,
   FormAttempt,
+  FormRefusal,
   FormTransport,
   FormSession,
 } from './form-session.ts'

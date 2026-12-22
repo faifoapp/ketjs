@@ -16,7 +16,7 @@ application needs. KetSuite and its design system have their own release process
 
 ketjs `{{VERSION}}` requires Node.js 24.24.0 or later on 24.x, or 26.15.0 or later.
 Update development, CI and production images before upgrading. Work through
-[Changes in 1.1.0-rc.5](#changes-in-1-1-0-rc-5), [Changes in 1.1.0-rc.4](#changes-in-1-1-0-rc-4) and, when you come from 0.9.0, [Changes in 1.0](#changes-in-1-0).
+[Changes in 1.2.0-rc.0](#changes-in-1-2-0-rc-0), [Changes in 1.1.0-rc.5](#changes-in-1-1-0-rc-5), [Changes in 1.1.0-rc.4](#changes-in-1-1-0-rc-4) and, when you come from 0.9.0, [Changes in 1.0](#changes-in-1-0).
 See [Changes in 0.9.0](#changes-in-0-9-0) for the previous line.
 
 The 1.2 line adds opt-in [page routing](/docs/view-router/) for hydrated KetJS shells. Register the
@@ -84,6 +84,15 @@ them, so deploy the server and client bundles of a view upgrade together. Read t
 compatibility checks before upgrading an existing datastore.
 
 <span id="current-release-changes"></span>
+
+## Changes in 1.2.0-rc.0
+
+Form sessions and Mirror are [experimental](/docs/api/#compatibility-policy), so their types change in this line.
+
+| Area | What changes | What to do |
+| --- | --- | --- |
+| [Form sessions](/docs/view-forms/#keep-a-draft-until-the-outcome-is-known) | A submission the server answers with 401, 403 or another definite refusal ends as `refused` instead of `unknown`: the draft unlocks and the next submission is a new intent. `FormAttempt` and `session.status()` gain `refused`; `unknown` may carry the `refusal` of a retry. | Add the `refused` case to exhaustive switches and status copy. Remove transports that turned a 403 into an `invalid` issue only to unlock the form. |
+| [Native controls](/docs/view-forms/#attach-native-controls-or-a-custom-editor) | `attachForm` links an error to the control `options.control` returns, not to the first control with the field's name, and also marks a control outside `form.elements`. | Remove code that set `aria-describedby` or `aria-invalid` on that control. |
 
 ## Changes in 1.1.0-rc.5
 

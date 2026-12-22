@@ -9,7 +9,7 @@ import {
   validateForm,
   validationIssue,
 } from '@faifoapp/ketjs-view'
-import type { FormOutcome, FormSubmission } from '@faifoapp/ketjs-view'
+import type { FormOutcome, FormSubmission, FormTransport } from '@faifoapp/ketjs-view'
 
 type Setup = {
   name: string
@@ -386,5 +386,116 @@ test('a malformed refusal is an uncertain result, not a corrupted issue signal',
   assert.equal((await session.submit()).status, 'unknown')
   assert.deepEqual(session.issues(), [])
   assert.equal(session.locked(), true)
+  session.dispose()
+})
+
+const submission = (): FormSubmission<Setup> => ({
+  contractId: contract.id,
+  recordId: 'p1',
+  mutationId: 'intent-1',
+  expectedRevision: 'r0',
+  values: initial(),
+})
+const answering = (response: () => Response | Promise<Response>) =>
+  formActionTransport<Setup>('product.save', { fetch: async () => response() })
+const signalled = () => new AbortController().signal
+const refusing = (status: number, code: string | null = null): FormTransport<Setup> =>
+  answering(() => (code ? Response.json({ code }, { status }) : new Response('<html>', { status })))
+
+test('the function transport reports an answer that proves nothing ran as refused', async () => {
+  for (const status of [401, 403, 404, 405, 413, 415, 429])
+    assert.deepEqual(await refusing(status)(submission(), signalled()), {
+      status: 'refused',
+      httpStatus: status,
+      code: null,
+    })
+  assert.deepEqual(await refusing(403, 'E_FN_NOT_PERMITTED')(submission(), signalled()), {
+    status: 'refused',
+    httpStatus: 403,
+    code: 'E_FN_NOT_PERMITTED',
+  })
+  // ketjs rolls the transaction back before it answers with one of its own codes.
+  for (const [status, code] of [
+    [400, 'E_ATOMIC_KEY_REQUIRED'],
+    [409, 'E_CONFLICT'],
+  ] as const)
+    assert.equal((await refusing(status, code)(submission(), signalled())).status, 'refused')
+})
+
+test('the function transport never calls an ambiguous answer refused', async () => {
+  for (const [status, code] of [
+    [400, null],
+    [400, 'E_IDEMPOTENCY_IN_FLIGHT'],
+    [400, 'E_IDEMPOTENCY_CONFLICT'],
+    [408, null],
+    [409, null],
+    [422, null],
+    [500, 'E_INTERNAL'],
+    [502, null],
+    [503, null],
+    [504, null],
+  ] as const)
+    await assert.rejects(refusing(status, code)(submission(), signalled()), `${status} ${code}`)
+  await assert.rejects(answering(() => Promise.reject(new TypeError('offline')))(submission(), signalled()))
+  await assert.rejects(answering(() => new Response('<html>sign in'))(submission(), signalled()))
+})
+
+test('a refusal keeps the draft, unlocks it and submits again as a new intent', async () => {
+  for (const status of [401, 403]) {
+    const calls: Readonly<FormSubmission<Setup>>[] = []
+    const session = createFormSession(contract, {
+      initial: initial(),
+      recordId: 'p1',
+      revision: 'r0',
+      transport: async (input, signal) => {
+        calls.push(input)
+        if (calls.length === 1) return refusing(status)(input, signal)
+        return { status: 'committed', accepted: input.values, revision: 'r1', value: {} }
+      },
+    })
+    session.set('name', 'Coffee')
+    const refusal = { status: 'refused', httpStatus: status, code: null }
+    assert.deepEqual(await session.submit(), refusal)
+    assert.equal(session.status(), 'refused')
+    assert.deepEqual(session.refusal(), refusal)
+    assert.equal(session.locked(), false)
+    assert.equal(session.dirty(), true)
+    assert.equal(session.values().name, 'Coffee')
+    assert.equal(session.revision(), 'r0')
+    assert.equal(session.set('name', 'Green tea'), true)
+    assert.equal(session.refusal(), null)
+    assert.equal((await session.submit()).status, 'committed')
+    assert.equal(calls[1]!.values.name, 'Green tea')
+    assert.notEqual(calls[1]!.mutationId, calls[0]!.mutationId)
+    session.dispose()
+  }
+})
+
+test('a refused retry cannot prove what the lost attempt did, so the intent stays', async () => {
+  const calls: Readonly<FormSubmission<Setup>>[] = []
+  const session = createFormSession(contract, {
+    initial: initial(),
+    recordId: 'p1',
+    revision: 'r0',
+    transport: async (input, signal) => {
+      calls.push(input)
+      if (calls.length === 1) throw new TypeError('offline')
+      if (calls.length === 2) return refusing(401)(input, signal)
+      return { status: 'committed', accepted: input.values, revision: 'r1', value: {} }
+    },
+  })
+  session.set('name', 'Coffee')
+  assert.deepEqual(await session.submit(), { status: 'unknown' })
+  assert.equal(session.refusal(), null)
+  const refusal = { status: 'refused', httpStatus: 401, code: null }
+  assert.deepEqual(await session.retry(), { status: 'unknown', refusal })
+  assert.equal(session.status(), 'unknown')
+  assert.deepEqual(session.refusal(), refusal)
+  assert.equal(session.locked(), true)
+  assert.equal(session.set('name', 'other'), false)
+  assert.equal((await session.retry()).status, 'committed')
+  assert.equal(calls[1], calls[0])
+  assert.equal(calls[2], calls[0])
+  assert.equal(session.refusal(), null)
   session.dispose()
 })
