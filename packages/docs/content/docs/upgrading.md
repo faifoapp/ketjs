@@ -16,7 +16,7 @@ application needs. KetSuite and its design system have their own release process
 
 ketjs `{{VERSION}}` requires Node.js 24.24.0 or later on 24.x, or 26.15.0 or later.
 Update development, CI and production images before upgrading. Work through
-[Changes in 1.1.0-rc.5](#changes-in-1-1-0-rc-5), [Changes in 1.1.0-rc.4](#changes-in-1-1-0-rc-4) and, when you come from 0.9.0, [Changes in 1.0](#changes-in-1-0).
+[Changes in 1.2.0-rc.1](#changes-in-1-2-0-rc-1), [Changes in 1.1.0-rc.5](#changes-in-1-1-0-rc-5), [Changes in 1.1.0-rc.4](#changes-in-1-1-0-rc-4) and, when you come from 0.9.0, [Changes in 1.0](#changes-in-1-0).
 See [Changes in 0.9.0](#changes-in-0-9-0) for the previous line.
 
 The 1.2 line adds opt-in [page routing](/docs/view-router/) for hydrated KetJS shells. Register the
@@ -84,6 +84,53 @@ them, so deploy the server and client bundles of a view upgrade together. Read t
 compatibility checks before upgrading an existing datastore.
 
 <span id="current-release-changes"></span>
+
+## Changes in 1.2.0-rc.1
+
+Read this when you upgrade from 1.2.0-rc.0. Application data schemas are unchanged. Deploy matching
+server and client bundles together.
+
+**Experimental contracts that change.** Form sessions and Mirror are
+[experimental](/docs/api/#compatibility-policy), and code written against 1.2.0-rc.0 may need an edit:
+
+- `session.status()` and `FormAttempt` gain `refused`, so an exhaustive switch no longer compiles. Neither does
+  code that reads `outcome.issues` after ruling out only `committed` and `unknown`: a refusal carries `httpStatus`
+  and `code`, not issues. Handle `refused` before reading them.
+- `MirrorStorage` requires `clear`, so a custom storage adapter no longer compiles.
+- `MirrorReading` and `MirrorPersistence` gain members, so hand-written test doubles need them.
+
+**Stable contracts.** Page routing and assets only add names, and routes typed against 1.2.0-rc.0 still
+compile. The rows below also list the behavior that changes without a type error.
+
+| Area | What changes | What to do |
+| --- | --- | --- |
+| [Form sessions](/docs/view-forms/#keep-a-draft-until-the-outcome-is-known) | A submission the server answers with 401, 403 or another definite refusal ends as `refused` instead of `unknown`: the draft unlocks and the next submission is a new intent. `FormAttempt` and `session.status()` gain `refused`; `unknown` may carry the `refusal` of a retry. | Add the `refused` case to exhaustive switches and status copy. Remove transports that turned a 403 into an `invalid` issue only to unlock the form. |
+| [Native controls](/docs/view-forms/#attach-native-controls-or-a-custom-editor) | `attachForm` links an error to the control `options.control` returns, not to the first control with the field's name, and also marks a control outside `form.elements`. | Remove code that set `aria-describedby` or `aria-invalid` on that control. |
+| [Mirror storage](/docs/view-mirror/#persist-selected-answers) | `MirrorStorage` requires `clear(scope, select?)`. A custom adapter without it fails the type check, and at run time `cache.clear()` and a filtered `cache.remove()` return `false`. | Add `clear` to custom adapters. |
+| [Mirror removal](/docs/view-mirror/#remove-an-answer-the-reader-may-no-longer-see) | New `mirror.remove`, `reading.removed()`, `cache.remove`, `cache.clear` and `cache.capture`. `cache.save` still accepts a projection function and also `{ project, since }`. | Test doubles of `MirrorReading` and `MirrorPersistence` need the new members. Replace the workarounds below. |
+| [IndexedDB adapter](/docs/view-mirror/#expiry-and-limits) | Optional `maxAgeMs`, `maxEntries` and `maxBytes`. The database version is unchanged and either release reads the other's rows. | With `maxAgeMs`, answers saved by an earlier release expire at once. |
+| [Behavior URLs](/docs/rendering/#how-assets-are-sent) | Without `assetDelivery`, a behavior's URL carries its content version like an island's, so the default `buildId` changes when a behavior file changes. | Remove a `serve.buildId` set only for behavior changes. If two hand-written behaviors share state through a relative import, each now gets its own copy: build them with `clients` in `ket.dev.json`, or import the shared file by one absolute URL. |
+| [Asset URLs](/docs/modules/#name-one-asset-from-server-code) | New `ctx.assetUrl('<module>/<file>')`. Plain `/_ket/asset/` paths still work without a cache lifetime. | Replace hard-coded `/_ket/asset/` strings in server code. Before enabling `assetDelivery`, list those files in `entries`. Test doubles of `ServeContext` need the new member. |
+| [GET forms](/docs/view-router/) | With a router attached, a GET form whose address matches a client route opens that route instead of a fragment. Fields may be named `method`, `action` or `target`. | Remove a `submit` listener that sent the form to `navigation.navigate()`. Add `data-ket-reload` to keep a native GET. |
+| [Route loaders](/docs/view-router/#send-the-reader-elsewhere-from-a-loader) | `load` can return `redirect(url)` or `openDocument(url?)`, and its context carries `mode`. | Optional: replace the workarounds in [the routing guide](/docs/view-router/#replace-an-application-side-wrapper). |
+| [Downloads](/docs/view-router/#declare-a-download) | New `defineRoute({ path, download: true })` leaves a file to the browser. | Declare exports so they are requested once. |
+| [Several routers](/docs/view-router/#compose-routes-from-several-bundles) | Each bundle can register its own router; every `beforeLeave` is asked. | Remove a registry that gathered the routes of all bundles. |
+| Back and Forward | A Back pressed while the document starts, while a guard is consulted or after a loader redirected opens the page the address names. Anchors followed while that loader ran leave no entry that redirects again. | Nothing. Remove workarounds that reloaded the page. |
+| [Date buckets](/docs/data/#group-and-aggregate) | On PostgreSQL, `groupBy` with an `interval` and `bucketEq` use the stored day of a `date` column. Earlier releases could put it in the previous day, month, quarter or year when the session's `TimeZone` was ahead of the requested timezone. `datetime` columns and SQLite are unchanged. | Recompute stored totals or snapshots grouped by a `date` column if the two timezones differed. Remove workarounds that shifted the date. |
+| Published packages | JavaScript source maps are no longer in the framework packages. They pointed to TypeScript files the packages never contained. | Nothing. A bundler that warned about the missing sources stops doing so. |
+| Missing assets | A 404 under an asset mount carries `Cache-Control: no-store`. | Nothing. Check that a CDN rule does not override it. |
+
+A chat or inbox that built these policies around Mirror can drop them:
+
+| Workaround | Replacement |
+| --- | --- |
+| Seeding `[]` or `{ items: [] }` with `updatedAt: 0` to hide a denied answer | `mirror.remove(key)`, or `cache.remove(key)` to delete the stored copy too; show `removed()` |
+| A set of restored keys kept to find device copies again | `cache.remove(match)`; it covers staged and displayed copies |
+| A denial counter or generation token compared before a write | `const since = cache.capture()` before the read, then `cache.save(key, { since })` |
+| Waiting for pending writes before deleting a scope at sign-out | `cache.clear()` |
+| Row dates and size accounting beside the projection | `createIndexedDBStorage({ name, maxAgeMs, maxEntries, maxBytes })` |
+
+Encryption, a server-side session check and coordination between tabs remain in the application.
 
 ## Changes in 1.1.0-rc.5
 

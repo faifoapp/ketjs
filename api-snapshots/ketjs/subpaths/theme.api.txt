@@ -494,6 +494,7 @@ export type ServeContext = {
         head?: Html;
         body: Html;
     }) => Html;
+    assetUrl: (path: string) => string;
     styles: (req: IncomingMessage) => Promise<Html>;
     joint: (url: URL, req: IncomingMessage, key: string, props?: Record<string, unknown>) => Promise<Markup>;
     jointShows: (url: URL, req: IncomingMessage, key: string) => Promise<boolean>;

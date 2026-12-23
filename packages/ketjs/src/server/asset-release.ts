@@ -57,6 +57,8 @@ export type AssetSnapshot = {
   prefix: string
   view: string
   files: ReadonlyMap<string, { bytes: Buffer; contentType: string }>
+  /** The active release's URL for a logical `/_ket/` path, or undefined when it holds no such file. */
+  url(logical: string): string | undefined
 }
 
 function publicBase(base: string): { base: string; prefix: string } {
@@ -100,14 +102,18 @@ export async function loadAssetRelease(manifest: Manifest, options: AssetDeliver
     if (release.version !== version || describeRelease(checked).version !== version)
       throw new Error(`Invalid asset manifest for ${version}`)
   }
-  const url = (logical: string) => {
+  const find = (logical: string) => {
     const key = options.version + '/' + releasePath(logical)
-    if (!files.has(key)) throw new Error(`Missing browser asset: ${logical}`)
-    return base + '/' + key
+    return files.has(key) ? base + '/' + key : undefined
+  }
+  const url = (logical: string) => {
+    const found = find(logical)
+    if (!found) throw new Error(`Missing browser asset: ${logical}`)
+    return found
   }
   for (const root of assetRoots(manifest)) url(root)
   for (const style of manifest.styles) style.href = url(style.href)
   for (const { client } of Object.values(manifest.islands)) if (client) client.src = url(client.src)
   for (const { client } of Object.values(manifest.behaviors)) client.src = url(client.src)
-  return { prefix, view: url(viewEntry), files }
+  return { prefix, view: url(viewEntry), files, url: find }
 }

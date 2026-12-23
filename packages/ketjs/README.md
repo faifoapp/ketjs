@@ -52,10 +52,13 @@ URL on their next mount.
 
 A [page routing](../docs/content/docs/view-router.md) behavior can use `defineRouter({ outlet, routes })`
 from `@faifoapp/ketjs-view` or call `attachRouter(navigation, options)` inside an existing behavior.
-The shell sends matching URLs to the router and uses its fragment transport when the router declines.
+The shell sends matching URLs, including those of GET forms, to the router and uses its fragment
+transport when the router declines. Several behaviors may each register a router; they are asked in
+declaration order. An address the router declares as a download is left to the browser.
+Back or Forward pressed before the shell has started opens the page the address names.
 With a router attached, Back and Forward cancel pending fragment requests. Returning to the
 page still on screen keeps the mounted view and its draft. If a fragment request interrupted
-the local loader, returning via history or an anchor restarts that loader. The shell commits a
+the local loader, that loader restarts when the reader returns or a guard refuses the departure. The shell commits a
 fragment URL when it replaces the slots, before waiting for browser behaviors. Without a router,
 links that only add or remove an empty `#` continue to use fragment navigation and save the scroll position.
 
@@ -190,7 +193,8 @@ Use `buildAssetRelease` after the production client build and set `serve.assetDe
 the resulting version, directory and public base. The deployment can retain earlier versions
 for open tabs and rollback. See the [asset contract](../docs/content/docs/modules.md#immutable-browser-assets)
 for the manifest, supported dependency graph and optional build-time S3 or R2 upload. The default
-asset paths stay unchanged when this option is absent.
+asset paths stay under `/_ket/asset/` when this option is absent, versioned by content. In server code,
+`ctx.assetUrl('<module>/<file>')` returns the cacheable URL of a file in either mode.
 
 ## Service RPC (Experiment)
 

@@ -42,7 +42,9 @@ Use `defineRoute()` to register a page or group related paths with `children`. E
 `defineRouter({ outlet: 'backend.content', routes })` as the browser behavior for a named slot.
 Use `attachRouter()` for a custom outlet inside an existing behavior. Matched navigation
 loads data and mounts the page locally. Keep server GET routes for initial loads and document exits.
-The application supplies loaders, loading and error views, permission checks, draft policy and cache
+A loader can return `redirect(url)` or `openDocument(url?)` in place of data, and `mode` in its context
+tells `push`, `replace` and `pop` apart. Declare a file with `defineRoute({ path, download: true })`.
+Render island hosts inside a client page empty. The application supplies loaders, loading and error views, permission checks, draft policy and cache
 scope. See [Page routing](../docs/content/docs/view-router.md).
 
 ## Server state
@@ -61,8 +63,10 @@ of `scope` drops the in-memory answers. In the client, `mirror.persist({ storage
 and pass through the reader's parser. Server responses take precedence. Snapshots omit device
 fallbacks, including projections awaiting their first reader. Supply a `MirrorStorage` or
 import `createIndexedDBStorage({ name })` from `@faifoapp/ketjs-view/mirror-indexeddb`. The application
-owns session checks, encryption, expiry and purge. The root build retains Mirror JavaScript source maps
-in `.build` and omits them from the package because they reference unpublished source files.
+owns session checks, encryption and the moment to purge. `mirror.remove(match)` forgets answers in memory;
+the controller's `remove(match)` and `clear()` also delete stored copies, `save(key, { since })` refuses an
+answer read before a scope change or purge, and the IndexedDB adapter takes `maxAgeMs`, `maxEntries` and
+`maxBytes`.
 `createMirror` and its types are also exported from the root `@faifoapp/ketjs-view` entry point.
 Read [Server state with Mirror](../docs/content/docs/view-mirror.md).
 

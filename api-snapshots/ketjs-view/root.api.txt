@@ -11,6 +11,13 @@ export type Computed<T> = {
     dispose(): void;
 };
 
+## DownloadRouteOptions (type)
+export type DownloadRouteOptions<Path extends string = string> = {
+    path: Path;
+    accept?(location: RouteLocation<Path>): boolean;
+    download: true;
+};
+
 ## DuplicateKeyError (value)
 export declare class DuplicateKeyError extends Error {
     code: string;
@@ -30,8 +37,11 @@ export type EachResult = {
 };
 
 ## FormAttempt (type, experimental)
-export type FormAttempt<T extends FormValues = FormValues, R = unknown> = FormOutcome<T, R> | {
+export type FormAttempt<T extends FormValues = FormValues, R = unknown> = FormOutcome<T, R> | FormRefusal
+/** `refusal` is the answer to a retry: it says nothing about the attempt whose answer was lost. */
+ | {
     status: 'unknown';
+    refusal?: FormRefusal;
 };
 
 ## FormContract (type, experimental)
@@ -115,6 +125,13 @@ export type FormPath = readonly (string | number | {
     key: string;
 })[];
 
+## FormRefusal (type, experimental)
+export type FormRefusal = {
+    status: 'refused';
+    httpStatus: number;
+    code: string | null;
+};
+
 ## FormSchema (type)
 export type FormSchema<TValues extends FormValues = FormValues> = {
     fields: Record<Extract<keyof TValues, string>, FormFieldRule>;
@@ -135,7 +152,7 @@ export type FormSubmission<T extends FormValues = FormValues> = {
 };
 
 ## FormTransport (type, experimental)
-export type FormTransport<T extends FormValues, R = unknown> = (submission: Readonly<FormSubmission<T>>, signal: AbortSignal) => Promise<FormOutcome<T, R>>;
+export type FormTransport<T extends FormValues, R = unknown> = (submission: Readonly<FormSubmission<T>>, signal: AbortSignal) => Promise<FormOutcome<T, R> | FormRefusal>;
 
 ## FormValidationProblem (type)
 export type FormValidationProblem = {
@@ -340,6 +357,7 @@ export type Mirror = {
     pages<K extends MirrorKey, C, P>(options: MirrorPagesOptions<K, C, P>): MirrorPaging<P>;
     write<I, R>(options: MirrorWriteOptions<I, R>): MirrorWriting<I, R>;
     invalidate(match: MirrorMatch): Promise<void>;
+    remove(match: MirrorKey | MirrorMatch): number;
     prefetch<K extends MirrorKey, T>(options: MirrorPrefetchOptions<K, T>): Promise<void>;
     peek<T>(key: MirrorKey): T | undefined;
     seed<T>(key: MirrorKey, value: T, options?: {
@@ -351,6 +369,11 @@ export type Mirror = {
     attach(lifetime: AbortSignal): void;
     readonly attached: ReadonlySignal<boolean>;
     dispose(): void;
+};
+
+## MirrorCapture (type, experimental)
+export type MirrorCapture = {
+    readonly scope: string;
 };
 
 ## MirrorKey (type, experimental)
@@ -399,8 +422,11 @@ export type MirrorPatch = {
 ## MirrorPersistence (type, experimental)
 export type MirrorPersistence = {
     restore(key: MirrorKey): Promise<boolean>;
-    save(key: MirrorKey, project?: (value: MirrorProjection) => MirrorProjection | undefined): Promise<boolean>;
+    save(key: MirrorKey, options?: MirrorSaveOptions | MirrorSaveOptions['project']): Promise<boolean>;
+    capture(): MirrorCapture;
     invalidate(key: MirrorKey): Promise<boolean>;
+    remove(match: MirrorKey | MirrorMatch): Promise<boolean>;
+    clear(): Promise<boolean>;
     dispose(): void;
 };
 
@@ -435,6 +461,7 @@ export type MirrorReading<T> = {
     fetching: ReadonlySignal<boolean>;
     stale: ReadonlySignal<boolean>;
     previous: ReadonlySignal<boolean>;
+    removed: ReadonlySignal<boolean>;
     error: ReadonlySignal<unknown>;
     updatedAt: ReadonlySignal<number | null>;
     refetch(): Promise<void>;
@@ -447,6 +474,12 @@ export type MirrorRetry = {
     attempts: number;
     delayMs?: (attempt: number) => number;
     when?: (error: unknown) => boolean;
+};
+
+## MirrorSaveOptions (type, experimental)
+export type MirrorSaveOptions = {
+    project?: (value: MirrorProjection) => MirrorProjection | undefined;
+    since?: MirrorCapture;
 };
 
 ## MirrorSnapshot (type, experimental)
@@ -473,6 +506,7 @@ export type MirrorStorage = {
     read(scope: string, key: MirrorKey): Promise<MirrorProjection | undefined>;
     write(scope: string, key: MirrorKey, value: MirrorProjection): Promise<void>;
     remove(scope: string, key: MirrorKey): Promise<void>;
+    clear(scope: string, select?: (tags: readonly string[], key: MirrorKey) => boolean): Promise<void>;
 };
 
 ## MirrorWriteContext (type, experimental)
@@ -522,8 +556,16 @@ export type Mounted = {
 export type NavigationChange = {
     readonly from: URL;
     readonly to: URL;
-    readonly mode: 'push' | 'replace' | 'pop';
+    readonly mode: NavigationMode;
     readonly signal: AbortSignal;
+};
+
+## NavigationMode (type)
+export type NavigationMode = 'push' | 'replace' | 'pop';
+
+## PageRouteOptions (type)
+export type PageRouteOptions<Path extends string, Data> = Omit<RouteOptions<Path, Data>, 'load'> & {
+    load(context: VisitContext<Path>): Data | RouteOutcome | PromiseLike<Data | RouteOutcome>;
 };
 
 ## ReadonlySignal (type)
@@ -557,6 +599,7 @@ export type Route = {
 ## RouteContext (type)
 export type RouteContext<Path extends string = string> = RouteLocation<Path> & {
     readonly signal: AbortSignal;
+    readonly mode?: NavigationMode;
 };
 
 ## RouteLocation (type)
@@ -577,9 +620,17 @@ export type RouteOptions<Path extends string, Data> = {
     view(data: Data, context: RouteContext<Path>): IslandView | IslandController;
 };
 
+## RouteOutcome (type)
+export type RouteOutcome = {
+    readonly [routeOutcome]: true;
+    readonly kind: 'redirect' | 'document';
+    readonly url?: string;
+};
+
 ## RouterAdapter (type)
 export type RouterAdapter = {
     resolve(url: URL): RouterVisit | undefined;
+    download?(url: URL): boolean;
     beforeLeave?(change: NavigationChange): boolean | PromiseLike<boolean>;
 };
 
@@ -600,7 +651,7 @@ export type RouterOptions = {
 export type RouterVisit = {
     readonly outlet: Element;
     readonly title?: string;
-    render(outlet: Element, signal: AbortSignal): Promise<void>;
+    render(outlet: Element, signal: AbortSignal, navigation?: VisitNavigation): Promise<void>;
 };
 
 ## SVG_NAMESPACE (value)
@@ -702,6 +753,12 @@ export type ValidationIssueInput = Omit<ValidationIssue, 'params'> & {
 ## ValidationVerdict (type)
 export type ValidationVerdict = true | ValidationIssueInput | readonly ValidationIssueInput[];
 
+## VisitNavigation (type)
+export type VisitNavigation = {
+    readonly mode: NavigationMode;
+    answer(outcome: RouteOutcome): void;
+};
+
 ## attachForm (value, experimental)
 export declare function attachForm<T extends FormValues, R>(form: HTMLFormElement, session: FormSession<T, R>, options: {
     signal?: AbortSignal;
@@ -738,7 +795,8 @@ export declare function createFormSession<T extends FormValues, R = unknown>(con
     contract: FormContract<T>;
     values: ReadonlySignal<Readonly<T>>;
     revision: ReadonlySignal<string | null>;
-    status: ReadonlySignal<"committed" | "conflict" | "idle" | "invalid" | "submitting" | "unknown">;
+    status: ReadonlySignal<"committed" | "conflict" | "idle" | "invalid" | "refused" | "submitting" | "unknown">;
+    refusal: ReadonlySignal<FormRefusal | null>;
     submitted: ReadonlySignal<boolean>;
     touched: ReadonlySignal<readonly string[]>;
     issues: ReadonlySignal<ValidationIssue[]>;
@@ -853,6 +911,12 @@ export declare function mount(host: Host, container: HostNode, view: () => Templ
 ## mountHydrated (value)
 export declare function mountHydrated(host: Host, container: HostNode, view: () => TemplateResult): Mounted;
 
+## openDocument (value)
+const openDocument: (url?: string | URL) => RouteOutcome;
+
+## redirect (value)
+const redirect: (url: string | URL) => RouteOutcome;
+
 ## renderIsland (value)
 export declare function renderIsland(name: string, factory: IslandFactory, props: IslandProps, options?: RenderIslandOptions): string;
 
@@ -927,7 +991,10 @@ const RESULT: unique symbol;
 
 ### packages/ketjs-view/dist/router.d.ts — DefineRoute
 type DefineRoute<Prefix extends string> = {
-    <const Path extends string, Data>(options: Omit<RouteOptions<RoutePath<Prefix, Path>, Data>, 'path'> & {
+    <const Path extends string, Data>(options: Omit<PageRouteOptions<RoutePath<Prefix, Path>, Data>, 'path'> & {
+        path: Path;
+    }): Route;
+    <const Path extends string>(options: Omit<DownloadRouteOptions<RoutePath<Prefix, Path>>, 'path'> & {
         path: Path;
     }): Route;
     <const Path extends string>(options: {
@@ -937,13 +1004,23 @@ type DefineRoute<Prefix extends string> = {
 };
 
 ### packages/ketjs-view/dist/router.d.ts — MatchedPage
-type MatchedPage = Omit<RouterVisit, 'outlet'>;
+type MatchedPage = Omit<RouterVisit, 'outlet'> & {
+    readonly download?: true;
+};
 
 ### packages/ketjs-view/dist/router.d.ts — ParamNames
 type ParamNames<Path extends string> = Path extends `${infer Head}/${infer Tail}` ? ParamNames<Head> | ParamNames<Tail> : Path extends `{${infer Name}}` ? Name : never;
 
 ### packages/ketjs-view/dist/router.d.ts — RoutePath
 type RoutePath<Prefix extends string, Path extends string> = Prefix extends '' | '/' ? Path : Path extends '/' ? Prefix : `${Prefix}${Path}`;
+
+### packages/ketjs-view/dist/router.d.ts — VisitContext
+type VisitContext<Path extends string> = RouteContext<Path> & {
+    readonly mode: NavigationMode;
+};
+
+### packages/ketjs-view/dist/router.d.ts — routeOutcome
+const routeOutcome: unique symbol;
 
 ### packages/ketjs-view/dist/signal.d.ts — Cleanup
 type Cleanup = () => void;

@@ -24,6 +24,9 @@ function memory(): MirrorStorage {
     async remove(scope, key) {
       rows.delete(JSON.stringify([scope, key]))
     },
+    async clear() {
+      rows.clear()
+    },
   }
 }
 
@@ -186,8 +189,8 @@ test('malformed storage, blocked IndexedDB and quota failures leave the server p
     },
   }
   for (const storage of [
-    { read: failure, write: failure, remove: failure },
-    { read: async () => ({ data: 42 }), write: failure, remove: failure },
+    { read: failure, write: failure, remove: failure, clear: failure },
+    { read: async () => ({ data: 42 }), write: failure, remove: failure, clear: failure },
     createIndexedDBStorage({ name: 'blocked', indexedDB: blocked }),
     createIndexedDBStorage({ name: 'unavailable' }),
   ]) {
@@ -198,6 +201,7 @@ test('malformed storage, blocked IndexedDB and quota failures leave the server p
     await reading.refetch()
     assert.equal(await cache.save(key), false)
     assert.equal(await cache.invalidate(key), false)
+    assert.equal(await cache.clear(), false)
     assert.equal(reading.data(), 'live')
     assert.equal(reading.error(), null)
     mirror.dispose()

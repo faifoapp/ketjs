@@ -149,7 +149,7 @@ adapters and operational tooling, not a requirement for ordinary modules. Ordina
 | `defineListSearch`, `parseListState`, `encodeListState` | Declare allowlisted URL-driven list state. |
 | `compileListFilter`, `validateListState` | Validate and compile nested list filters. |
 | `dateBucket`, `localDateTimeToUtc`, `localDayRange` | Build timezone-aware bucket and UTC range values. |
-| `bucketEq`, `GROUP_INTERVALS`, `isGroupInterval`, `assertGroupInterval` | Match a datetime column's calendar bucket, and the intervals grouping accepts. |
+| `bucketEq`, `GROUP_INTERVALS`, `isGroupInterval`, `assertGroupInterval` | Match a date or datetime column's calendar bucket, and the intervals grouping accepts. |
 | `isTimezone`, `assertTimezone` | Check an IANA timezone name. |
 | `isDateText`, `parseDateTime` | Check a `YYYY-MM-DD` date; read date-time text as a UTC instant, without an offset in a given timezone. |
 | `numericCompare` | Compare numerically with an operator chosen at run time; only `=`, `<>`, `>`, `<`, `>=`, `<=` reach SQL. |
@@ -300,7 +300,7 @@ The view entrypoint also exports `EachResult`, `IslandDefinition`, `IslandFactor
 `RenderIslandOptions`, and their related prop/instance types.
 
 The experimental form session helpers and their types (`FormContract`, `FormSession`, `FormSubmission`,
-`FormOutcome`, `FormAttempt`, and `FormTransport`) are available from both `@faifoapp/ketjs-view` and
+`FormOutcome`, `FormRefusal`, `FormAttempt`, and `FormTransport`) are available from both `@faifoapp/ketjs-view` and
 `@faifoapp/ketjs`. The framework also re-exports selected rendering and form validation APIs.
 
 ## `@faifoapp/ketjs-view/mirror`
@@ -310,10 +310,12 @@ All exports from this entrypoint are experimental.
 | API | Purpose |
 | --- | --- |
 | `createMirror(options)` | Create a cache with a `scope`, `staleMs`, `gcMs`, `retry`, `refetchOn` and `structuralSharing`. |
-| `mirror.read(options)` | Observe one keyed answer: `data`, `status`, `fetching`, `stale`, `previous`, `error`, `updatedAt`, `refetch`, `settled`, `dispose`. |
+| `mirror.read(options)` | Observe one keyed answer: `data`, `status`, `fetching`, `stale`, `previous`, `removed`, `error`, `updatedAt`, `refetch`, `settled`, `dispose`. |
 | `mirror.pages(options)` | Observe a cursor-paged answer with `more`, `loadingMore` and `loadMore`. |
 | `mirror.write(options)` | Run a write with an idempotency key, optional optimistic patch and tag invalidation; resolves to an outcome. |
 | `mirror.invalidate`, `prefetch`, `seed`, `peek` | Mark entries stale, load a key now, store a held answer, read without observing. |
+| `mirror.remove(match)` | Forget answers by key, tag or predicate and drop their loads, without reloading. |
+| `mirror.persist({ storage })` | Explicit device storage for one scope: `restore`, `save`, `capture`, `invalidate`, `remove`, `clear`, `dispose`. |
 | `mirror.snapshot`, `restore` | Hand cached answers from a server render to the browser within one scope. |
 | `mirror.attach(lifetime)`, `attached`, `dispose` | Start loading, polling, refetch listeners and collection until the lifetime aborts. |
 

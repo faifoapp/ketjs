@@ -46,7 +46,7 @@ export async function bootRuntimeFromSpec(
   spec: DeploymentSpec,
   options: RuntimeOptions,
   composed?: Manifest,
-): Promise<BootedRuntime> {
+): Promise<BootedRuntime & { assetVersions: ReadonlyMap<string, string> }> {
   const config = readConfig(options.env ?? process.env, {
     sqliteFile: `.ket/${spec.name}.db`,
     ...spec.serve?.defaults,
@@ -67,7 +67,9 @@ export async function bootRuntimeFromSpec(
     })
   // Asset URLs carry their file's digest from here on, so a browser and
   // anything in front of it may keep them until the bytes change.
-  if (!spec.serve?.assetDelivery) await fingerprintAssets(manifest)
+  const assetVersions = spec.serve?.assetDelivery
+    ? new Map<string, string>()
+    : await fingerprintAssets(manifest)
 
   // Redaction and isolation are applied here rather than left to whoever opened the
   // driver, so a deployment's own sink is held to the same rules as the built-in
@@ -101,5 +103,5 @@ export async function bootRuntimeFromSpec(
       ...(warning.hint ? { hint: warning.hint } : {}),
     })
 
-  return { spec, config, modules, manifest, log, logger }
+  return { spec, config, modules, manifest, log, logger, assetVersions }
 }

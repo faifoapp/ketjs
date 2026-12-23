@@ -60,6 +60,7 @@ export type {
   FormSubmission,
   FormOutcome,
   FormAttempt,
+  FormRefusal,
   FormTransport,
   FormSession,
   FormPath,

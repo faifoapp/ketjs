@@ -176,6 +176,41 @@ navigation. HTML, the bootstrap itself, `/_ket/tokens.css`, site overrides and a
 keep their existing request and access policies. Keep these endpoints on the application origin.
 Change an explicitly configured `serve.buildId` with every release to trigger stale-tab reloads.
 
+### Name one asset from server code
+
+Styles, islands and behaviors get their URLs from the manifest. For any other file, such as a logo or a
+script a page starts itself, call `ctx.assetUrl('<module>/<file>')` in a route instead of writing a
+`/_ket/asset/` path:
+
+```ts
+// File: src/modules/store/routes.ts
+import { page } from '@faifoapp/ketjs'
+import type { Route, ServeContext } from '@faifoapp/ketjs'
+import { html } from '@faifoapp/ketjs-view'
+
+export const orders =
+  (ctx: ServeContext): Route =>
+  async (_url, req) =>
+    page({
+      body: ctx.document({
+        lang: 'en',
+        head: await ctx.styles(req),
+        body: html`<img src=${ctx.assetUrl('store/logo.svg')} alt="Store" />`,
+      }),
+    })
+```
+
+| Delivery | Result |
+| --- | --- |
+| Without `assetDelivery` | `/_ket/asset/store/v<hash>/logo.svg`, versioned by the content read at boot. |
+| With `assetDelivery` | `<base>/<version>/asset/store/logo.svg` in the active release. |
+
+Both URLs may be cached as immutable. The function throws `E_UNKNOWN_ASSET` when the module or file does
+not exist, when ketjs does not serve the file type, and when the active release does not contain the file.
+A release holds what its entries reach, so add such files to `entries`, for example
+`entries: ['/_ket/asset/store/logo.svg']`. Island views and browser code have no `ctx`: pass the URL as a
+prop. Name a file, not a directory, since each file has its own version.
+
 ### Publish to S3 or R2
 
 Pass the optional `s3` setting to `buildAssetRelease` in the build process. It uses the existing
