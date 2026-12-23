@@ -1,6 +1,6 @@
 {
   "name": "@faifoapp/ketjs-postgres",
-  "version": "1.2.0-rc.0",
+  "version": "1.2.0-rc.1",
   "description": "PostgreSQL adapter for KetJS",
   "type": "module",
   "license": "MIT",
@@ -35,7 +35,7 @@
     }
   },
   "dependencies": {
-    "@faifoapp/ketjs": "1.2.0-rc.0"
+    "@faifoapp/ketjs": "1.2.0-rc.1"
   },
   "peerDependencies": {
     "postgres": "^3.4.9"

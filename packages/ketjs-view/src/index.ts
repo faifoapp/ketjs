@@ -12,6 +12,7 @@ export type {
   FormSubmission,
   FormOutcome,
   FormAttempt,
+  FormRefusal,
   FormTransport,
   FormSession,
 } from './form-session.ts'
@@ -54,17 +55,22 @@ export {
 export type { TemplateResult, EachResult, Renderable, Root } from './render.ts'
 export { mount, mountHydrated } from './mount.ts'
 export type { Mounted } from './mount.ts'
-export { attachRouter, defineRoute, defineRouter } from './router.ts'
+export { attachRouter, defineRoute, defineRouter, openDocument, redirect } from './router.ts'
 export type {
+  DownloadRouteOptions,
   NavigationChange,
+  NavigationMode,
+  PageRouteOptions,
   Route,
   RouteContext,
   RouteLocation,
   RouteOptions,
+  RouteOutcome,
   RouterAdapter,
   RouterHost,
   RouterOptions,
   RouterVisit,
+  VisitNavigation,
 } from './router.ts'
 export { SVG_NAMESPACE, countingHost, domHost, escapeHtml } from './host.ts'
 export { isUrlAttribute, safeUrl } from './url.ts'
@@ -123,6 +129,8 @@ export type {
   MirrorProjection,
   MirrorStorage,
   MirrorPersistence,
+  MirrorCapture,
+  MirrorSaveOptions,
   MirrorStatus,
   MirrorRetry,
   MirrorOptions,

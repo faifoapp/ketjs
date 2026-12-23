@@ -176,16 +176,14 @@ try {
         const dist = join(stageDist, name)
         if (!existsSync(emitted)) throw new Error(`TypeScript emitted no package artifact for ${name}`)
         cpSync(emitted, dist, { recursive: true })
-        // Mirror's maps point outside the package to unpublished TypeScript.
+        // The maps point outside the package to unpublished TypeScript, and carry no sources.
         // Keep them in .build, without shipping dangling sourceMappingURL directives.
-        if (name === 'ketjs-view') {
-          for (const file of readdirSync(dist)) {
-            if (!/^mirror(?:-.*)?\.js$/.test(file)) continue
-            const target = join(dist, file)
-            const source = readFileSync(target, 'utf8')
-            writeFileSync(target, source.replace(/\/\/# sourceMappingURL=.*$/, ''))
-            rmSync(target + '.map', { force: true })
-          }
+        for (const file of readdirSync(dist, { recursive: true, encoding: 'utf8' })) {
+          if (!file.endsWith('.js')) continue
+          const target = join(dist, file)
+          const source = readFileSync(target, 'utf8')
+          writeFileSync(target, source.replace(/\/\/# sourceMappingURL=.*$/, ''))
+          rmSync(target + '.map', { force: true })
         }
         const declarations = join(stageTypes, name, 'src')
         if (!existsSync(declarations)) throw new Error(`TypeScript emitted no declarations for ${name}`)

@@ -364,7 +364,10 @@ the result in a bounded in-memory cache. Images, `woff`/`woff2` fonts, video, PD
 (`/_ket/asset/<module>/v<hash>/…`) matches the file's uncompressed content hash are cached with
 `public, max-age=31536000, immutable`. Other asset URLs use `no-cache` and revalidate against the
 `ETag`. This includes stale versions and relative CSS references that inherit a stylesheet's hash
-instead of the referenced file's own hash.
+instead of the referenced file's own hash. Stylesheets, islands and behaviors are linked by their
+versioned URL; use [`ctx.assetUrl`](/docs/modules/#name-one-asset-from-server-code) for other files.
+A missing asset or chunk returns `404` with `Cache-Control: no-store`, so a cache does not keep the
+answer of a process that lacks the file during a rollout.
 
 Low-level callers may render an island into a standard `div`:
 

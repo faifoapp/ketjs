@@ -181,6 +181,7 @@ Route factories receive live runtime services:
 | `translate(locale)` | Translator for the composed message catalogue. |
 | `logger` | The deployment's operational log, for a route that answers a failure generically and must still record it. Event names follow the [event catalogue](/ketjs/logging/#the-event-catalogue). |
 | `document(...)`, `styles(request)` | Safe document shell and composed module styles. |
+| `assetUrl(path)` | Cacheable URL of one module file, named `<module>/<file>`, in the active release or versioned by content. Throws `E_UNKNOWN_ASSET`. See [asset URLs](/docs/modules/#name-one-asset-from-server-code). |
 | `joint(...)`, `jointShows(...)` | Installed extension-point output. |
 | `menu(url, request)` | Navigation filtered by install state and function permissions. |
 | `navigation` | The deployment's `navigation` declaration, or `null`. |
@@ -303,8 +304,9 @@ Every routed response and the generated browser runtime carry the same `X-Ket-Bu
 fragment from a different deployment build is never reconciled into the current document: the browser
 performs a normal navigation to obtain a matching HTML/runtime pair. Low-level servers set
 `createKetServer({ buildId })`; deployment specs set `serve.buildId`. Production should use an immutable
-release or image identifier. The default is a deterministic manifest fingerprint, so changing browser
-code without changing a module version requires an explicit `buildId`.
+release or image identifier. The default is a deterministic manifest fingerprint. In a deployment it
+includes the content version of every island and behavior entry, and of the shared chunks they import.
+A change only in a stylesheet, or in a file an entry imports by a relative path, does not change it.
 
 Module-owned POST enhancement uses the injected `BrowserNavigation` service. Send the normal fragment
 negotiation headers and pass the response to `navigation.apply(response, { signal })`; it applies the

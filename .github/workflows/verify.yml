@@ -104,8 +104,12 @@ jobs:
           cache: npm
       - run: npm ci
       - uses: ./.github/actions/build
+      - name: install the browsers of the page routing suite
+        run: npx playwright-core install --with-deps chromium firefox webkit
       - name: run the framework suite against a real Postgres
         env:
+          # A named engine that does not start fails the suite instead of skipping it.
+          KETJS_BROWSERS: chromium,firefox,webkit
           DATABASE_URL: postgres://dev:devpassword@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/ketjs_ci
         run: npm run test:built
 

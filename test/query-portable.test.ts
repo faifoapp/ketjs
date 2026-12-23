@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import {
   asc,
+  bucketEq,
   callFn,
   compose,
   defineModule,
@@ -20,6 +21,7 @@ import {
   table,
   type Adapter,
   type Ctx,
+  type GroupInterval,
 } from '@faifoapp/ketjs'
 import { postgresAdapter } from '@faifoapp/ketjs-postgres'
 import { adminUrl, live } from './postgres-live.ts'
@@ -252,6 +254,115 @@ test('query: PostgreSQL answers the portable contract', live, async (t) => {
   )
   assert.deepEqual([huge?.key, huge?.aggregates.sum], [['9007199254740992'], '27021597764222976'])
 })
+
+/**
+ * Buckets next to every boundary the intervals have. `at` is written so that a zone ahead of UTC
+ * and a zone behind it both move some rows to another day, month, quarter and year.
+ */
+const BUCKET_ROWS = [
+  { id: 'a', on: '2025-12-31', at: '2025-12-31T18:30:00.000Z' },
+  { id: 'b', on: '2026-01-01', at: '2026-01-01T03:30:00.000Z' },
+  { id: 'c', on: '2026-09-30', at: '2026-09-30T18:30:00.000Z' },
+  { id: 'd', on: '2026-10-01', at: '2026-10-01T03:30:00.000Z' },
+  { id: 'e', on: '2026-10-31', at: '2026-10-31T18:30:00.000Z' },
+  { id: 'f', on: '2026-11-01', at: '2026-11-01T03:30:00.000Z' },
+]
+
+/** The keys of a calendar date, or of the local date an instant falls on, for rows a to f. */
+const keysOf = (days: string[]): Record<GroupInterval, string[]> => ({
+  day: days,
+  week: days.map((day) => {
+    const monday = new Date(`${day}T00:00:00Z`)
+    monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7))
+    return monday.toISOString().slice(0, 10)
+  }),
+  month: days.map((day) => day.slice(0, 7)),
+  quarter: days.map((day) => `${day.slice(0, 4)}-Q${Math.ceil(Number(day.slice(5, 7)) / 3)}`),
+  year: days.map((day) => day.slice(0, 4)),
+})
+
+const STORED_DAYS = BUCKET_ROWS.map((row) => row.on)
+const INSTANT_DAYS = {
+  UTC: STORED_DAYS,
+  'Asia/Ho_Chi_Minh': ['2026-01-01', '2026-01-01', '2026-10-01', '2026-10-01', '2026-11-01', '2026-11-01'],
+  'America/New_York': ['2025-12-31', '2025-12-31', '2026-09-30', '2026-09-30', '2026-10-31', '2026-10-31'],
+}
+
+const seedBuckets = async (adapter: Adapter): Promise<Ctx> => {
+  await migrateOne(adapter, manifest)
+  const ctx = await context(adapter)
+  for (const row of BUCKET_ROWS)
+    await ctx.db.insert('sale.Line', { ...row, qty: 1, weight: 1, price: '1', paid: true, tags: [] })
+  return ctx
+}
+
+/** Every group must hold exactly the rows `keys` names, and opening it must list those rows. */
+const assertBuckets = async (ctx: Ctx, field: 'on' | 'at', daysIn: (timezone: string) => string[]) => {
+  const T = ctx.table('sale.Line')
+  const col = T[field]!
+  for (const timezone of Object.keys(INSTANT_DAYS))
+    for (const [interval, keys] of Object.entries(keysOf(daysIn(timezone))) as [GroupInterval, string[]][]) {
+      const expected = [...new Set(keys)].sort().map((key) => ({
+        key,
+        rows: BUCKET_ROWS.filter((_, index) => keys[index] === key).map((row) => row.id),
+      }))
+      const groups = await ctx.db.group(
+        from(T).groupBy({ col, interval, timezone }).orderGroupsBy({ by: 'key', dir: 'asc' }),
+      )
+      const where = `${field} by ${interval} in ${timezone}`
+      assert.deepEqual(
+        groups.map((group) => [group.key[0], group.count]),
+        expected.map(({ key, rows }) => [key, rows.length]),
+        where,
+      )
+      for (const { key, rows } of expected)
+        assert.deepEqual(
+          (
+            await ctx.db.all(
+              from(T)
+                .where(bucketEq(col, interval, timezone, key))
+                .orderBy(asc(T.id!)),
+            )
+          ).map((row) => row.id),
+          rows,
+          `${where}: open ${key}`,
+        )
+    }
+}
+
+const storedDays = () => STORED_DAYS
+const instantDays = (timezone: string) => INSTANT_DAYS[timezone as keyof typeof INSTANT_DAYS]
+
+test('query: SQLite buckets a date as stored and a datetime in the requested timezone', async (t) => {
+  const adapter = sqliteAdapter()
+  await adapter.open()
+  t.after(() => adapter.close())
+  const ctx = await seedBuckets(adapter)
+  await assertBuckets(ctx, 'on', storedDays)
+  await assertBuckets(ctx, 'at', instantDays)
+})
+
+for (const session of Object.keys(INSTANT_DAYS))
+  test(`query: PostgreSQL buckets the same in a ${session} session`, live, async (t) => {
+    const admin = postgresAdapter(adminUrl.toString(), { max: 1 })
+    await admin.open()
+    const name = `ket_bucket_${randomUUID().replaceAll('-', '')}`
+    await admin.exec(`CREATE DATABASE ${name}`)
+    await admin.exec(`ALTER DATABASE ${name} SET timezone TO '${session}'`)
+    const url = new URL(adminUrl)
+    url.pathname = `/${name}`
+    const adapter = postgresAdapter(url.toString(), { max: 2 })
+    t.after(async () => {
+      await adapter.close().catch(() => {})
+      await admin.exec(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`)
+      await admin.close()
+    })
+    await adapter.open()
+    assert.equal((await adapter.all(`SELECT current_setting('TimeZone') AS zone`))[0]?.zone, session)
+    const ctx = await seedBuckets(adapter)
+    await t.test('a date keeps its stored day', () => assertBuckets(ctx, 'on', storedDays))
+    await t.test('a datetime moves to the requested timezone', () => assertBuckets(ctx, 'at', instantDays))
+  })
 
 test('query: MySQL binds a datetime predicate as the instant it names', () => {
   const T = table(manifest, 'sale.Line')

@@ -508,6 +508,8 @@ const bootstrap = async (source: string) => {
     'ISLAND_SELECTOR',
     'document',
     'window',
+    'location',
+    'history',
     'requestAnimationFrame',
     'requestIdleCallback',
     '__import',
@@ -521,6 +523,8 @@ const bootstrap = async (source: string) => {
     'ISLAND',
     document,
     window,
+    new URL('http://example.test/'),
+    { state: null },
     (callback: () => void) => {
       paint = callback
     },

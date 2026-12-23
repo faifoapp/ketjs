@@ -38,15 +38,21 @@ class Textarea extends Control {}
 class Button extends Control {}
 class Form extends Control {
   elements: Control[]
-  constructor(elements: Control[]) {
+  errors: { id: string; dataset: { formError: string }; textContent: string }[]
+  constructor(elements: Control[], errors: string[] = []) {
     super()
     this.elements = elements
+    this.errors = errors.map((field) => ({
+      id: `${field}-error`,
+      dataset: { formError: field },
+      textContent: '',
+    }))
   }
   querySelector() {
     return null
   }
   querySelectorAll() {
-    return []
+    return this.errors
   }
 }
 class Data {
@@ -162,4 +168,88 @@ test('attachForm: submitting again after a save sends what the form shows', asyn
     ],
   )
   form.detach()
+})
+
+const linked = (control: Control) => [
+  control.getAttribute('aria-describedby'),
+  control.getAttribute('aria-invalid'),
+]
+
+test('attachForm: an error describes the control options.control names', () => {
+  const nested = defineFormContract<FormValues>('nested.v1', {
+    fields: {
+      name: { required: true },
+      rows: { type: 'array', items: { type: 'object', fields: { weight: { required: true } } } },
+    },
+  })
+  const session = createFormSession(nested, {
+    recordId: 'r1',
+    revision: '1',
+    initial: { name: '', rows: [{ weight: '' }] },
+    transport: async () => ({ status: 'refused', httpStatus: 403, code: null }),
+  })
+  // `name` is a hidden mirror of a combobox outside form.elements; the row control has no name.
+  const hidden = new Input({ name: 'name', type: 'hidden' })
+  const combobox = new Control()
+  combobox.setAttribute('aria-describedby', 'hint')
+  const weight = new Input()
+  const form = new Form([hidden, weight], ['name', 'rows.0.weight'])
+  const detach = attachForm(form as unknown as HTMLFormElement, session, {
+    formatIssue: (issue) => issue.code,
+    control: (issue) => (issue.field === 'name' ? combobox : weight) as unknown as HTMLElement,
+  })
+  assert.deepEqual([combobox, weight, hidden].map(linked), [
+    ['hint', null],
+    [null, null],
+    [null, null],
+  ])
+  void session.submit()
+  assert.deepEqual([combobox, weight, hidden].map(linked), [
+    ['hint name-error', 'true'],
+    ['rows.0.weight-error', 'true'],
+    [null, null],
+  ])
+  session.set('rows', [{ weight: '2' }])
+  assert.deepEqual([combobox, weight].map(linked), [
+    ['hint name-error', 'true'],
+    [null, null],
+  ])
+  session.set('name', 'Tea')
+  assert.deepEqual(linked(combobox), ['hint', null])
+  session.set('name', '')
+  assert.deepEqual(linked(combobox), ['hint name-error', 'true'])
+  detach()
+  assert.deepEqual([combobox, weight, hidden].map(linked), [
+    ['hint', null],
+    [null, null],
+    [null, null],
+  ])
+  assert.equal(combobox.disabled, false)
+  session.dispose()
+})
+
+test('attachForm: a refused submission gives the controls back with the draft', async () => {
+  const outcomes: string[] = []
+  const session = createFormSession(contract, {
+    recordId: 'r1',
+    revision: '1',
+    initial,
+    transport: async () => ({ status: 'refused', httpStatus: 401, code: null }),
+  })
+  const size = new Input({ name: 'size', value: '2' })
+  const form = new Form([size])
+  const detach = attachForm(form as unknown as HTMLFormElement, session, {
+    formatIssue: (issue) => issue.code,
+    onOutcome: (outcome) => outcomes.push(outcome.status),
+  })
+  size.value = '7'
+  form.dispatchEvent(Object.assign(new Event('submit'), { submitter: null }))
+  assert.equal(size.disabled, true)
+  await session.submit()
+  await Promise.resolve()
+  assert.equal(size.disabled, false)
+  assert.equal(size.value, '7')
+  assert.deepEqual(outcomes, ['refused'])
+  detach()
+  session.dispose()
 })

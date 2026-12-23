@@ -52,6 +52,19 @@ export function attachForm<T extends FormValues, R>(
     { disabled?: boolean; invalid: string | null; described: string | null }
   >()
   const busy = form.getAttribute('aria-busy')
+  const remember = (element: Element, disabled?: boolean) => {
+    const held = original.get(element)
+    if (held) return held
+    const state = {
+      disabled,
+      invalid: element.getAttribute('aria-invalid'),
+      described: element.getAttribute('aria-describedby'),
+    }
+    original.set(element, state)
+    return state
+  }
+  // Controls that options.control names outside form.elements, such as a custom combobox.
+  const custom = new Set<Element>()
   let disposed = false
   const controls = () =>
     Array.from(form.elements).filter(
@@ -112,11 +125,22 @@ export function attachForm<T extends FormValues, R>(
     // Snapshot current controls once per pass, including dynamically replaced/associated controls.
     const elements = controls()
     const index = indexControls(elements)
+    const native = new Set<Element>(elements)
     const byControl = new Set<HTMLElement>()
     const byField = new Map<string, ValidationIssue[]>()
+    const controlOf = new Map<ValidationIssue, HTMLElement>()
+    const exposed = new Set<Element>()
     for (const issue of issues) {
       const control = resolve(issue, index)
-      if (control) byControl.add(control)
+      if (control) {
+        byControl.add(control)
+        controlOf.set(issue, control)
+        if (!native.has(control)) {
+          remember(control)
+          custom.add(control)
+          if (submitted || (issue.field !== null && touched.has(issue.field))) exposed.add(control)
+        }
+      }
       if (issue.field !== null) {
         const held = byField.get(issue.field) ?? []
         held.push(issue)
@@ -127,16 +151,11 @@ export function attachForm<T extends FormValues, R>(
     const submitting = session.status() === 'submitting'
     attribute(form, 'aria-busy', submitting ? 'true' : 'false')
     for (const element of elements) {
-      if (!original.has(element))
-        original.set(element, {
-          disabled: element.disabled,
-          invalid: element.getAttribute('aria-invalid'),
-          described: element.getAttribute('aria-describedby'),
-        })
+      const before = remember(element, element.disabled)
       const submit =
         (element instanceof HTMLButtonElement || element instanceof HTMLInputElement) &&
         element.type === 'submit'
-      const disabled = (submit ? submitting : locked) || original.get(element)!.disabled === true
+      const disabled = (submit ? submitting : locked) || before.disabled === true
       if (element.disabled !== disabled) element.disabled = disabled
       if (!options.write && Object.hasOwn(session.contract.schema.fields, element.name)) {
         const value = values[element.name]
@@ -175,27 +194,31 @@ export function attachForm<T extends FormValues, R>(
         }
       }
       const invalid = (submitted || touched.has(element.name)) && byControl.has(element)
-      attribute(element, 'aria-invalid', invalid ? 'true' : original.get(element)!.invalid)
+      attribute(element, 'aria-invalid', invalid ? 'true' : before.invalid)
     }
-    const descriptions = new Map<Control, Set<string>>()
+    for (const element of custom)
+      if (!native.has(element))
+        attribute(element, 'aria-invalid', exposed.has(element) ? 'true' : original.get(element)!.invalid)
+    const descriptions = new Map<Element, Set<string>>()
     for (const target of form.querySelectorAll<HTMLElement>('[data-form-error]')) {
       const field = target.dataset.formError ?? ''
       const held = submitted || touched.has(field) ? (byField.get(field) ?? []) : []
       const text = held.map(options.formatIssue).join(' ')
       if (target.textContent !== text) target.textContent = text
-      if (target.id) {
-        const control = index.get(field)
-        if (control) {
-          const described =
-            descriptions.get(control) ??
-            new Set((original.get(control)?.described ?? '').split(/\s+/).filter(Boolean))
-          if (held.length) described.add(target.id)
-          descriptions.set(control, described)
-        }
+      if (!target.id) continue
+      for (const issue of held) {
+        const control = controlOf.get(issue)
+        if (!control) continue
+        const added = descriptions.get(control) ?? new Set()
+        added.add(target.id)
+        descriptions.set(control, added)
       }
     }
-    for (const [control, described] of descriptions)
-      attribute(control, 'aria-describedby', described.size ? [...described].join(' ') : null)
+    for (const [element, { described }] of original) {
+      const added = descriptions.get(element)
+      const ids = added && new Set([...(described ?? '').split(/\s+/).filter(Boolean), ...added])
+      attribute(element, 'aria-describedby', ids ? [...ids].join(' ') : described)
+    }
     const summary = form.querySelector<HTMLElement>('[data-form-summary]')
     if (summary) {
       const text = submitted ? issues.map(options.formatIssue).join(' ') : ''
@@ -251,8 +274,8 @@ export function attachForm<T extends FormValues, R>(
     lifetime.abort()
     stop()
     for (const [element, state] of original) {
-      if ('disabled' in element && (element as Control).disabled !== (state.disabled ?? false))
-        (element as Control).disabled = state.disabled ?? false
+      if (state.disabled !== undefined && (element as Control).disabled !== state.disabled)
+        (element as Control).disabled = state.disabled
       for (const [name, value] of [
         ['aria-invalid', state.invalid],
         ['aria-describedby', state.described],

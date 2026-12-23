@@ -328,6 +328,19 @@ const browserBootstrap = (
 const definitions = ${JSON.stringify(clients)}
 const behaviorDefinitions = ${JSON.stringify(behaviors)}
 const buildId = ${JSON.stringify(buildId)}
+// The reader can press Back before the shell takes over: while this script downloads, or while
+// it waits for an island. Remember which address the document was made for and whether history
+// moved, so the shell can open the page the address names by then (see below popPage).
+// Only a document the browser loaded again (a reload, a return) starts among entries it can move to
+// without loading another one. In a first load, a script of the page rewrote its own address.
+const served = performance.getEntriesByType('navigation')[0]
+const servedUrl = served?.name || location.href
+const servedIndex = window.navigation?.activation?.entry?.index
+const entryIndex = window.navigation?.currentEntry?.index
+let movedEarly = Boolean(history.state?.__ketScroll) || entryIndex < servedIndex ||
+  (['reload', 'back_forward'].includes(served?.type) && (servedIndex === undefined || entryIndex !== servedIndex))
+const noteEarlyMove = () => { movedEarly = true }
+window.addEventListener('popstate', noteEarlyMove)
 document.documentElement.dataset.ketBuild = buildId
 const knownIslands = new Set([...Object.keys(definitions), ...${JSON.stringify(islandNames)}])
 const registry = Object.create(null)
@@ -408,11 +421,22 @@ const slotSelector = (name) => '[data-ket-slot="' + name + '"]'
 const mountedBehaviors = new Map()
 const loadingBehaviors = new Map()
 let navigation
-let router = null
+// Every bundle of a deployment may register a router. They are asked in the order their behaviors
+// are declared, whichever of them downloads first.
+const routers = []
+let registeringOrder = Infinity
+const routeFor = (url) => {
+  for (const { adapter } of routers) {
+    if (adapter.download?.(url)) return { download: true }
+    const visit = adapter.resolve(url)
+    if (visit) return { visit, adapter }
+  }
+}
 let localPage = null
 // A fragment request can interrupt a local render before it replaces the outlet.
 // Its aborted loader cannot finish if history or an anchor returns to this page.
-const canKeepPage = () => !localPage?.lifetime.signal.aborted
+// Neither can one that sent the reader on: it only keeps its loading view up until they arrive.
+const canKeepPage = () => !localPage?.lifetime.signal.aborted && !localPage?.moved
 const releaseLocalPage = () => {
   const page = localPage
   localPage = null
@@ -459,14 +483,20 @@ const syncBehaviors = async () => {
       reportBehaviorError(name, error)
     }
   }
-  await Promise.all(Object.entries(behaviorDefinitions).map(async ([name, definition]) => {
+  await Promise.all(Object.entries(behaviorDefinitions).map(async ([name, definition], order) => {
     try {
       if (mountedBehaviors.has(name) || !behaviorMatches(name, definition)) return
       const factory = await loadBehavior(name, definition)
       if (!behaviorMatches(name, definition) || mountedBehaviors.has(name)) return
       const lifetime = new AbortController()
       try {
-        const dispose = factory({ document, navigation, lifetime: lifetime.signal })
+        registeringOrder = order
+        let dispose
+        try {
+          dispose = factory({ document, navigation, lifetime: lifetime.signal })
+        } finally {
+          registeringOrder = Infinity
+        }
         if (dispose !== undefined && typeof dispose !== 'function')
           throw new TypeError('browser behavior "' + name + '" must return a cleanup function or undefined')
         mountedBehaviors.set(name, { lifetime, dispose })
@@ -536,6 +566,9 @@ const applyResponse = async (response, signal, onApplied) => {
 
 let active = null
 let activeFragment = null
+// The address of the content on screen, and the Back or Forward still fetching its replacement.
+let screenUrl = location.href
+let unsettledPop = null
 // Fetch response URLs omit fragments. Keep an anchor only for the destination
 // actually requested; a redirect must never inherit a record's return anchor.
 const navigationUrl = (response, target) => {
@@ -601,6 +634,7 @@ const focusAfterNavigation = (url, changed, scroll, context = null) => {
 }
 
 let pageHistory = null
+let stopObserving = null
 let guardedPop = null
 let guardAttempt = null
 // URL.hash reads as an empty string both with and without a trailing '#'.
@@ -616,7 +650,22 @@ const historyIndex = (entry) => window.navigation?.currentEntry?.index ?? entry?
 const rememberPage = (anchorFrom = null) => {
   const entry = pageEntry()
   pageHistory.anchorFrom = anchorFrom
-  pageHistory.current = { ...entry, url: location.href, state: history.state, historyIndex: historyIndex(entry) }
+  pageHistory.current = {
+    ...entry,
+    url: location.href,
+    state: history.state,
+    historyIndex: historyIndex(entry),
+    key: window.navigation?.currentEntry?.key,
+  }
+}
+// history.go is relative to wherever the reader is when it runs, so a second Back pressed in the
+// meantime shifts it. The Navigation API names the entry instead.
+const traverse = (key, delta) => {
+  if (key && window.navigation?.traverseTo) {
+    const { committed, finished } = window.navigation.traverseTo(key)
+    committed.catch(() => {})
+    finished.catch(() => {})
+  } else history.go(delta)
 }
 // A legacy page may write history without navigating through the shell. Observe those writes,
 // but keep the departure entry intact on traversal until popPage decides who owns it.
@@ -689,8 +738,14 @@ const allowPageLeave = async (from, to, mode, options = {}) => {
   guardAttempt = controller
   let allowed = false
   try {
-    allowed = await router.beforeLeave({ from, to: new URL(to), mode, signal: attempt })
+    allowed = true
+    for (const { adapter } of [...routers]) {
+      if (!adapter.beforeLeave) continue
+      allowed = await adapter.beforeLeave({ from: new URL(from), to: new URL(to), mode, signal: attempt })
+      if (!allowed || attempt.aborted) break
+    }
   } catch (error) {
+    allowed = false
     if (!attempt.aborted) event('ket:navigation-error', { url: to.href, mode, error })
   } finally {
     if (guardAttempt === controller) guardAttempt = null
@@ -698,31 +753,140 @@ const allowPageLeave = async (from, to, mode, options = {}) => {
   if (options.fallback === 'error') requireActive(attempt)
   return allowed && !attempt.aborted
 }
+const guarded = () => routers.some(({ adapter }) => adapter.beforeLeave)
 const registerRouter = (adapter) => {
   if (!navigationEnabled) throw new Error('a page router requires a KetJS navigation shell')
-  if (router) throw new Error('the KetJS navigation shell already has a page router')
-  router = adapter
-  const session = history.state?.__ketPage?.session
-  pageHistory = { session: Number.isFinite(session) ? session : Math.random(), current: null, positions: new Map() }
-  trackPage('adopt', location.href)
-  const stopObserving = observePageHistory()
+  const registration = { adapter, order: registeringOrder }
+  routers.push(registration)
+  routers.sort((one, other) => (one.order === other.order ? 0 : one.order - other.order))
+  if (!pageHistory) {
+    const session = history.state?.__ketPage?.session
+    pageHistory = { session: Number.isFinite(session) ? session : Math.random(), current: null, positions: new Map() }
+    trackPage('adopt', location.href)
+    // A Back from before the router is still fetching: the reader leaves the page on screen,
+    // at an unknown distance, and not the one the address already names.
+    if (unsettledPop) pageHistory.current = { url: screenUrl, state: {} }
+    stopObserving = observePageHistory()
+  }
   return () => {
-    if (router !== adapter) return
+    const index = routers.indexOf(registration)
+    if (index < 0) return
+    routers.splice(index, 1)
+    if (localPage?.adapter === adapter) releaseLocalPage()
+    if (adapter.beforeLeave || !routers.length) guardAttempt?.abort()
+    if (routers.length) return
     stopObserving()
-    router = null
     pageHistory = null
     guardedPop = null
-    guardAttempt?.abort()
-    releaseLocalPage()
   }
+}
+
+// Leaving stops the loader of a page that is still loading. When the reader stays after all, no one
+// else would finish that page: load it again for the address it is shown under.
+const resumeLocalPage = () => {
+  if (active || guardedPop || canKeepPage()) return
+  const state = history.state
+  void navigate(location.href, 'pop', state?.__ketScroll, { context: state?.__ketContext, origin: localPage?.origin })
+}
+// A loader led to a file. The browser fetches it and stays, so there is no page to put in place of the
+// one that asked: go back to the page the reader came from, then start the file.
+let undoing = null
+// One entry back without opening it. False when nothing moved, so a caller never waits forever.
+const stepBack = () => new Promise((resolve) => {
+  const settle = (moved) => {
+    clearTimeout(timer)
+    undoing = null
+    resolve(moved)
+  }
+  const timer = setTimeout(settle, 1000, false)
+  undoing = () => settle(true)
+  history.back()
+})
+const openFile = async (target, origin, options) => {
+  const { signal, fallback, redirects = 0 } = options
+  const visit = { fallback: 'error', redirects: redirects + 1 }
+  // The reader may have followed anchors while the loader ran, and each one added an entry.
+  const asking = () => origin.pages.some((page) => samePage(page, location.href))
+  try {
+    if (origin.mode === 'push') {
+      while (await stepBack() && asking() && !samePage(origin.url, location.href));
+      const state = history.state
+      await navigate(location.href, 'pop', state?.__ketScroll, { ...visit, context: state?.__ketContext })
+    } else {
+      // Its own entry is gone or at an unknown distance, so the page takes this one. An address that
+      // only ever led to the file has no such page, and the server answers for it.
+      if (!await dropAnchors(origin, origin.url)) throw new DOMException('Navigation aborted', 'AbortError')
+      const same = samePage(origin.url, location.href)
+      await navigate(origin.url, same ? 'pop' : 'replace', origin.scroll, { ...visit, context: origin.context, local: !same })
+    }
+  } catch (error) {
+    if (fallback === 'error') throw error
+    // Another navigation took over, or the page could not be shown again.
+    if (error?.name !== 'AbortError') location.reload()
+    return
+  }
+  if (fallback === 'error') requireActive(signal)
+  if (!signal?.aborted) hardNavigate(target)
+}
+// A loader led away after the reader followed anchors. Each anchor left an entry for the page that moved,
+// and opening one would only send the reader on again: return to the page's first entry, with no anchor
+// ahead of it. False when another navigation took over meanwhile.
+const dropAnchors = async (origin, ahead) => {
+  const asking = () => origin.pages.some((page) => samePage(page, location.href))
+  // Never by address: the reader may have followed an anchor back to the one the page was opened with.
+  const first = () => {
+    const entry = history.state?.__ketPage
+    return origin.first.key ? window.navigation.currentEntry.key === origin.first.key
+      : entry?.session === origin.first.session && entry.index === origin.first.index
+  }
+  // Going back from the first entry of this document would unload it. Without the Navigation API that
+  // is the entry the shell's own sequence starts with.
+  const behind = () => {
+    const api = window.navigation
+    if (api?.currentEntry) return Boolean(api.entries()[api.currentEntry.index - 1]?.sameDocument)
+    const entry = history.state?.__ketPage
+    return entry?.index !== 0 || entry.session !== origin.first.session
+  }
+  // Firefox misplaces an entry replaced by a document before the traversal's own task has ended.
+  const settled = async () => {
+    await new Promise((resolve) => setTimeout(resolve))
+    return !active && !guardAttempt
+  }
+  // An entry left ahead by an earlier redirect names a page that moved in its turn: name the new one.
+  if (!asking() || (first() && !origin.anchored && !origin.ahead)) return true
+  origin.anchored = false
+  while (asking() && !first() && behind() && await stepBack());
+  // Only a push removes the entries ahead, so push the page again from the entry before it.
+  const before = !asking() || (behind() && await stepBack())
+  if (!await settled()) return false
+  if (before) {
+    trackPage('push', new URL(origin.entry))
+    return true
+  }
+  // Nothing of this document is before the page. One entry that asks for nothing takes the anchors' place.
+  origin.ahead = true
+  history.pushState(null, '', new URL(ahead).origin === location.origin ? ahead : origin.url)
+  await stepBack()
+  return settled()
+}
+// A document replaces the entry of the page that asked for it, so Back does not return to that page.
+const openDocument = (target) => {
+  if (!samePage(target.href, location.href)) return location.replace(target.href)
+  if (target.href !== location.href) history.replaceState(history.state, '', target.href)
+  location.reload()
 }
 
 const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
   const target = new URL(asked, location.href)
   requireActive(options.signal)
+  if (mode !== 'pop' && options.local !== false && target.origin === location.origin && routeFor(target)?.download) {
+    hardNavigate(target)
+    return
+  }
   const from = new URL(location.href)
-  const anchorOnly = anchorChange(from.href, target.href)
-  if (mode !== 'pop' && anchorOnly && canKeepPage() && options.local !== false && router?.resolve(target)) {
+  // A form or a redirect asks for the page itself, even where only the anchor differs.
+  const anchorOnly = !options.fresh && anchorChange(from.href, target.href)
+  if (mode !== 'pop' && anchorOnly && canKeepPage() && options.local !== false && routeFor(target)?.visit) {
     navigateAnchor(target, mode)
     return
   }
@@ -730,8 +894,14 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
     guardedPop = null
     guardAttempt?.abort()
   }
-  if (mode !== 'pop' && router?.beforeLeave && !anchorOnly) {
-    if (!await allowPageLeave(from, target, mode, options)) return
+  if (mode !== 'pop' && guarded() && !anchorOnly && !options.redirects) {
+    let allowed = false
+    try {
+      allowed = await allowPageLeave(from, target, mode, options)
+    } finally {
+      if (!allowed) resumeLocalPage()
+    }
+    if (!allowed) return
   }
   requireActive(options.signal)
   const context = options.preserveContext ? captureContext() : options.context
@@ -747,22 +917,52 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
   event('ket:navigation-start', { url: target.href, mode })
   let fallback = target.href
   let lifetime
+  let applied = false
+  let leaving = false
+  let outcome
+  // Where the reader is before this visit, also when it continues one that redirected.
+  const origin = options.origin ?? {
+    url: mode === 'pop' ? screenUrl : from.href,
+    mode,
+    // The addresses that asked, and the one in the entry this visit started in.
+    pages: [],
+    entry: from.href,
+    // A push saves its position in the entry it leaves.
+    ...(mode === 'replace' ? { scroll: [window.scrollX, window.scrollY], context: captureContext() } : {}),
+  }
   try {
     requireActive(controller.signal)
-    const visit = options.local !== false && target.origin === location.origin && router?.resolve(target)
+    const route = options.local !== false && target.origin === location.origin ? routeFor(target) : undefined
+    const visit = route?.visit
     if (visit) {
       trackPage(mode, target)
+      origin.pages.push(target.href)
+      if (origin.entry === from.href) origin.entry = target.href
+      // A page loaded again may stand on one of its anchors.
+      if (!options.origin || options.redirects) origin.first = pageHistory.current
+      screenUrl = target.href
       releaseLocalPage()
       lifetime = new AbortController()
-      localPage = { outlet: visit.outlet, lifetime }
+      localPage = { outlet: visit.outlet, lifetime, adapter: route.adapter, origin }
       const stopLoading = () => lifetime.abort()
       controller.signal.addEventListener('abort', stopLoading, { once: true })
       try {
         islands.dispose(visit.outlet)
         visit.outlet.replaceChildren()
         if (visit.title !== undefined) document.title = visit.title
-        await visit.render(visit.outlet, lifetime.signal)
+        let result
+        await visit.render(visit.outlet, lifetime.signal, { mode, answer: (value) => { result = value } })
         requireActive(lifetime.signal)
+        if (result) {
+          const url = new URL(result.url ?? location.href, location.href)
+          if (url.protocol !== 'http:' && url.protocol !== 'https:')
+            throw new TypeError('a page loader can only open an http or https address')
+          if ((options.redirects ?? 0) >= 20) throw new Error('page loaders redirected too many times')
+          const local = url.origin === location.origin
+          outcome = { url, document: result.kind === 'document' || !local, download: local && routeFor(url)?.download }
+          localPage.moved = true
+          return
+        }
         await loadPlaced(visit.outlet, true)
         requireActive(lifetime.signal)
         islands.mount(visit.outlet)
@@ -777,6 +977,7 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
       return
     }
     activeFragment = controller
+    if (mode === 'pop') unsettledPop = controller
     let response
     try { response = await fetch(target, {
       credentials: 'same-origin',
@@ -792,12 +993,24 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
     const finalUrl = navigationUrl(response, target)
     fallback = finalUrl.href
     if (!response.ok) throw Object.assign(new Error('server refused the navigation request'), { status: response.status, retryable: response.status >= 500 })
+    let committed = false
+    const commit = () => {
+      committed = true
+      // Back can reach an address the server has since moved. Name the page it answered with.
+      if (mode === 'pop' && response.redirected && !samePage(finalUrl.href, location.href))
+        history.replaceState(history.state, '', finalUrl.href)
+      trackPage(mode, finalUrl)
+    }
     // Commit the router's history entry together with the slots. A traversal or
     // anchor during behavior loading must start from the newly visible page.
-    const commit = pageHistory ? () => trackPage(mode, finalUrl) : undefined
-    const changed = await applyResponse(response, controller.signal, commit)
+    const changed = await applyResponse(response, controller.signal, () => {
+      applied = true
+      screenUrl = finalUrl.href
+      if (unsettledPop === controller) unsettledPop = null
+      if (pageHistory) commit()
+    })
     requireActive(controller.signal)
-    if (!commit) trackPage(mode, finalUrl)
+    if (!committed) commit()
     focusAfterNavigation(finalUrl, changed, scroll, context)
     event('ket:navigation-complete', { url: finalUrl.href, mode })
   } catch (caught) {
@@ -808,15 +1021,34 @@ const navigate = async (asked, mode = 'push', scroll = null, options = {}) => {
     if (lifetime) releaseLocalPage()
     event('ket:navigation-error', { url: fallback, mode, error: caught })
     if (options.fallback === 'error') throw caught
+    leaving = true
     if (lifetime) location.reload()
     else hardNavigate(fallback)
   } finally {
     options.signal?.removeEventListener('abort', abort)
     if (activeFragment === controller) activeFragment = null
+    if (unsettledPop === controller) unsettledPop = null
     if (active === controller) {
       active = null
       document.documentElement.removeAttribute('data-ket-navigating')
       document.documentElement.removeAttribute('aria-busy')
+    }
+    // A page that redirected here has nothing left to load: its loader would only ask for this again.
+    if (!lifetime && !applied && !leaving && !options.redirects) resumeLocalPage()
+    if (outcome?.download) await openFile(outcome.url, origin, options)
+    else if (outcome && !(samePage(outcome.url.href, location.href) || await dropAnchors(origin, outcome.url.href))) {
+      if (options.fallback === 'error') throw new DOMException('Navigation aborted', 'AbortError')
+    } else if (outcome?.document) openDocument(outcome.url)
+    else if (outcome) {
+      // The reader already agreed to leave, and the address of the moved page is not one to go Back to.
+      await navigate(outcome.url, 'replace', scroll, {
+        signal: options.signal,
+        fallback: options.fallback,
+        context,
+        origin,
+        fresh: true,
+        redirects: (options.redirects ?? 0) + 1,
+      })
     }
   }
 }
@@ -835,6 +1067,7 @@ const popPage = (pop) => {
   // An owner, anchor or guard may handle this traversal without starting navigate().
   // Cancel the old transport now, but keep a mounted local page's loader alive.
   if (pageHistory) activeFragment?.abort()
+  if (undoing) return undoing()
   const target = new URL(location.href)
   let current = pageHistory?.current
   const entry = pageEntry(pop.state)
@@ -844,14 +1077,43 @@ const popPage = (pop) => {
   const position = pageHistory?.positions.get(entry?.index) ?? pop.state
   if (guardedPop) {
     const pending = guardedPop
+    if (pending.restoring && Number.isFinite(index) && index !== pending.from.historyIndex) {
+      if (!pending.from.key && index === pending.landing) {
+        // Our own relative move, shifted by the reader's: go on to the page that is still mounted.
+        pending.step = pending.from.historyIndex - index
+        pending.landing = pending.from.historyIndex
+      } else {
+        // The reader moved again before the page was restored. Ask about where they are now.
+        Object.assign(pending, { target, to: index })
+        if (!pending.from.key) {
+          // Our move is still to come and lands this far off, unless the browser dropped it for the
+          // reader's, as WebKit does. Then nothing more arrives, so ask again.
+          pending.landing = index + pending.step
+          clearTimeout(pending.retry)
+          pending.retry = setTimeout(() => {
+            if (guardedPop !== pending || !pending.restoring || historyIndex(pageEntry()) !== index) return
+            pending.step = pending.from.historyIndex - index
+            pending.landing = pending.from.historyIndex
+            history.go(pending.step)
+          }, 100)
+          return
+        }
+      }
+      traverse(pending.from.key, pending.step)
+      return
+    }
     if (pending.restoring && index === pending.from.historyIndex) {
       pending.restoring = false
       void allowPageLeave(new URL(pending.from.url), pending.target, 'pop').then((allowed) => {
         if (guardedPop !== pending) return
         if (allowed) {
           pending.approved = true
-          history.go(pending.delta)
-        } else guardedPop = null
+          // Relative on purpose: a Back pressed since the page was restored moves one entry further.
+          history.go(pending.to - pending.from.historyIndex)
+        } else {
+          guardedPop = null
+          resumeLocalPage()
+        }
       })
       return
     }
@@ -872,15 +1134,25 @@ const popPage = (pop) => {
     pageHistory.positions.set(current.index, { __ketScroll: [window.scrollX, window.scrollY], __ketContext: captureContext() })
   const returning = current && samePage(current.url, target.href)
   if (returning && canKeepPage()) {
+    // Back on its first entry, the page still has the anchors ahead.
+    if (localPage) localPage.origin.anchored = true
     if (current.url === target.href && current.historyIndex === index) rememberPage()
     else navigateAnchor(target, 'pop', position)
     return
   }
-  if (current && !returning && router.beforeLeave) {
+  if (current && !returning && guarded()) {
     const delta = index - current.historyIndex
     if (delta) {
-      guardedPop = { from: current, to: index, delta, target, restoring: true, approved: false }
-      history.go(-delta)
+      guardedPop = {
+        from: current,
+        to: index,
+        target,
+        restoring: true,
+        step: -delta,
+        landing: current.historyIndex,
+        approved: false,
+      }
+      traverse(current.key, -delta)
       return
     }
     // Without a trustworthy traversal distance, never guess the direction of history.go().
@@ -894,9 +1166,11 @@ const popPage = (pop) => {
       } else if (current.index === undefined) {
         history.pushState(current.state, '', current.url)
         rememberPage()
+        resumeLocalPage()
       } else {
         history.pushState({ ...current.state, __ketPage: null }, '', current.url)
         trackPage('adopt', current.url)
+        resumeLocalPage()
       }
     })
     return
@@ -914,10 +1188,12 @@ document.addEventListener('click', (click) => {
   if (anchor.target && anchor.target !== '_self') return
   const target = new URL(anchor.href, location.href)
   if (target.origin !== location.origin) return
-  const anchorOnly = router ? anchorChange(location.href, target.href)
+  // The browser fetches a file once and keeps the page; the shell would fetch it to find that out.
+  if (routeFor(target)?.download) return
+  const anchorOnly = routers.length ? anchorChange(location.href, target.href)
     : target.pathname === location.pathname && target.search === location.search && target.hash !== location.hash
   if (anchorOnly && canKeepPage()) {
-    if (router?.resolve(target)) {
+    if (routeFor(target)?.visit) {
       click.preventDefault()
       navigateAnchor(target, 'push')
     }
@@ -931,19 +1207,28 @@ document.addEventListener('submit', (submit) => {
   if (!navigationEnabled) return
   if (submit.defaultPrevented) return
   const form = submit.target
-  if (!(form instanceof HTMLFormElement) || optedOut(form) || String(form.method || 'get').toLowerCase() !== 'get') return
-  const target = new URL(form.action || location.href, location.href)
-  if (target.origin !== location.origin || (form.target && form.target !== '_self')) return
+  const { submitter } = submit
+  if (!(form instanceof HTMLFormElement) || optedOut(form) || (submitter && optedOut(submitter))) return
+  // Attributes, not properties: a field named "method", "action" or "target" hides the form's own.
+  const setting = (name) => submitter?.getAttribute('form' + name) ?? form.getAttribute(name) ?? ''
+  if (['post', 'dialog'].includes(setting('method').toLowerCase())) return
+  const target = new URL(setting('action') || location.href, document.baseURI)
+  if (target.origin !== location.origin || !['', '_self'].includes(setting('target').toLowerCase())) return
   target.search = ''
-  for (const [name, value] of new FormData(form, submit.submitter))
+  for (const [name, value] of new FormData(form, submitter))
     target.searchParams.append(name, typeof value === 'string' ? value : value.name)
+  if (routeFor(target)?.download) return
   submit.preventDefault()
-  void navigate(target, 'push', null, { local: false, preserveContext: target.pathname === location.pathname && Boolean(form.closest('[data-ket-preserve-context]')) })
+  void navigate(target, 'push', null, { fresh: true, preserveContext: target.pathname === location.pathname && Boolean(form.closest('[data-ket-preserve-context]')) })
 })
 
+const missedPop = movedEarly && !samePage(servedUrl, location.href)
 if (navigationEnabled) {
   history.scrollRestoration = 'manual'
-  if (!history.state?.__ketScroll) history.replaceState({ ...(history.state ?? {}), __ketScroll: [window.scrollX, window.scrollY] }, '', location.href)
+  // The scroll position belongs to the page on screen, which a missed Back has already left.
+  if (missedPop) screenUrl = servedUrl
+  else if (!history.state?.__ketScroll) history.replaceState({ ...(history.state ?? {}), __ketScroll: [window.scrollX, window.scrollY] }, '', location.href)
+  window.removeEventListener('popstate', noteEarlyMove)
   window.addEventListener('popstate', popPage)
 }
 navigation = {
@@ -957,6 +1242,7 @@ navigation = {
   },
   reload: (target = location.href) => hardNavigate(target),
 }
+if (navigationEnabled && missedPop) popPage({ state: history.state })
 await syncBehaviors()
 
 // Idle islands load once the page above has painted and the browser is idle, or at the
@@ -1445,7 +1731,8 @@ export async function createHttpServer(
         break
       }
       if (mounts.some((m) => url.pathname.startsWith(m.prefix))) {
-        res.writeHead(404, { 'content-type': 'text/plain' })
+        // During a rollout another process may have this file. A stored 404 would outlive that.
+        res.writeHead(404, { 'content-type': 'text/plain', 'cache-control': 'no-store' })
         return res.end('not found')
       }
 
