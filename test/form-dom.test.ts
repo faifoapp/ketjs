@@ -253,3 +253,65 @@ test('attachForm: a refused submission gives the controls back with the draft', 
   detach()
   session.dispose()
 })
+
+/** A required `name` field with a native control and its error element, refused locally on submit. */
+const described = (before: string | null) => {
+  const session = createFormSession(
+    defineFormContract<FormValues>('described.v1', { fields: { name: { required: true } } }),
+    {
+      recordId: 'r1',
+      revision: '1',
+      initial: { name: '' },
+      transport: async () => ({ status: 'refused', httpStatus: 403, code: null }),
+    },
+  )
+  const control = new Input({ name: 'name' })
+  if (before !== null) control.setAttribute('aria-describedby', before)
+  const form = new Form([control], ['name'])
+  const attach = () =>
+    attachForm(form as unknown as HTMLFormElement, session, { formatIssue: (issue) => issue.code })
+  return { session, control, attach, ids: () => control.getAttribute('aria-describedby') }
+}
+
+test('attachForm: leaves a description the view renders after attaching', async () => {
+  const { session, control, attach, ids } = described(null)
+  const detach = attach()
+  control.setAttribute('aria-describedby', 'name-hint')
+  // A pass with no error to add must not rewrite what the view rendered.
+  session.touch('other')
+  assert.equal(ids(), 'name-hint')
+  await session.submit()
+  assert.equal(ids(), 'name-hint name-error')
+  control.setAttribute('aria-describedby', 'name-help name-error')
+  session.set('name', 'Tea')
+  // The view wrote `name-error` itself this time, so it is no longer the adapter's to remove.
+  assert.equal(ids(), 'name-help name-error')
+  detach()
+  assert.equal(ids(), 'name-help name-error')
+  session.dispose()
+})
+
+test('attachForm: removes only the ids it added, when the error clears and on detach', async () => {
+  const { session, control, attach, ids } = described('name-hint')
+  const detach = attach()
+  await session.submit()
+  assert.equal(ids(), 'name-hint name-error')
+  // Another script appends its own id and keeps the adapter's in place.
+  control.setAttribute('aria-describedby', 'name-hint name-error tip')
+  session.set('name', 'Tea')
+  assert.equal(ids(), 'name-hint tip')
+  session.set('name', '')
+  assert.equal(ids(), 'name-hint tip name-error')
+  detach()
+  assert.equal(ids(), 'name-hint tip')
+  session.dispose()
+})
+
+test('attachForm: detaching keeps a description rendered after attaching', () => {
+  const { session, control, attach, ids } = described(null)
+  const detach = attach()
+  control.setAttribute('aria-describedby', 'name-error')
+  detach()
+  assert.equal(ids(), 'name-error')
+  session.dispose()
+})

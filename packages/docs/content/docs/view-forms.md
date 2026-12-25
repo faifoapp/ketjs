@@ -162,7 +162,11 @@ the draft during submission rather than being overwritten by the current session
 Disabled controls are not interpreted as clear operations. Set `read` and `write` for a custom editor
 whose state is not represented by the form's named controls, and `control` to resolve nested issues to
 focusable controls. That control may be outside `form.elements`, such as a combobox `div`: it receives
-`aria-invalid`, the description and focus, while its disabled state remains the application's. Existing descriptions and disabled states are restored on detach.
+`aria-invalid`, the description and focus, while its disabled state remains the application's.
+
+`aria-describedby` stays shared with the view: `attachForm` appends and removes only the error IDs it
+added, so a hint the view renders before or after attaching remains. An error ID the view renders
+itself stays the view's to remove. Detaching removes the added IDs and restores disabled states.
 
 Attach effects only in `mount({ root, lifetime })`; pass `lifetime` as `options.signal` and dispose
 the session through the controller's `dispose()` or the aborting lifetime. Return an island controller with `view` and `mount`, not a cleanup function
