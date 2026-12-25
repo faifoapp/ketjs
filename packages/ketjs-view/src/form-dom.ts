@@ -29,6 +29,29 @@ const encodes = (text: string, held: unknown): boolean =>
     ? (BOOLEANS.get(held) as string[]).includes(text)
     : held != null && String(held) === text
 
+const idList = (value: string | null) => (value ?? '').split(/\s+/).filter(Boolean)
+
+/** `aria-describedby` is shared with the view: what the adapter last wrote, and the ids it added. */
+type Described = { written: string; ids: string[] }
+
+// Tokens appended to or taken off the end leave the adapter's ids its own. Any other value was
+// rendered by someone else, so every id in it is theirs.
+const startsWith = (value: string, start: string) => value === start || value.startsWith(`${start} `)
+
+const describe = (element: Element, held: Described | undefined, wanted: Set<string>) => {
+  const value = element.getAttribute('aria-describedby') ?? ''
+  const own = held && (startsWith(value, held.written) || startsWith(held.written, value)) ? held.ids : []
+  const current = idList(value)
+  const kept = current.filter((id) => wanted.has(id) || !own.includes(id))
+  const added = [...wanted].filter((id) => !current.includes(id))
+  const ids = [...kept.filter((id) => own.includes(id)), ...added]
+  if (!added.length && kept.length === current.length)
+    return ids.length ? { written: held!.written, ids } : undefined
+  const written = [...kept, ...added].join(' ')
+  attribute(element, 'aria-describedby', written || null)
+  return ids.length ? { written, ids } : undefined
+}
+
 /**
  * Native controls are an adapter, not the source of truth for custom editors.
  *
@@ -47,19 +70,14 @@ export function attachForm<T extends FormValues, R>(
   },
 ): () => void {
   const lifetime = new AbortController()
-  const original = new Map<
-    Element,
-    { disabled?: boolean; invalid: string | null; described: string | null }
-  >()
+  const original = new Map<Element, { disabled?: boolean; invalid: string | null }>()
+  // Only the elements that currently carry an id the adapter added.
+  const described = new Map<Element, Described>()
   const busy = form.getAttribute('aria-busy')
   const remember = (element: Element, disabled?: boolean) => {
     const held = original.get(element)
     if (held) return held
-    const state = {
-      disabled,
-      invalid: element.getAttribute('aria-invalid'),
-      described: element.getAttribute('aria-describedby'),
-    }
+    const state = { disabled, invalid: element.getAttribute('aria-invalid') }
     original.set(element, state)
     return state
   }
@@ -214,10 +232,11 @@ export function attachForm<T extends FormValues, R>(
         descriptions.set(control, added)
       }
     }
-    for (const [element, { described }] of original) {
-      const added = descriptions.get(element)
-      const ids = added && new Set([...(described ?? '').split(/\s+/).filter(Boolean), ...added])
-      attribute(element, 'aria-describedby', ids ? [...ids].join(' ') : described)
+    const linked = new Set([...described.keys(), ...descriptions.keys()])
+    for (const element of linked) {
+      const next = describe(element, described.get(element), descriptions.get(element) ?? new Set())
+      if (next) described.set(element, next)
+      else described.delete(element)
     }
     const summary = form.querySelector<HTMLElement>('[data-form-summary]')
     if (summary) {
@@ -276,13 +295,9 @@ export function attachForm<T extends FormValues, R>(
     for (const [element, state] of original) {
       if (state.disabled !== undefined && (element as Control).disabled !== state.disabled)
         (element as Control).disabled = state.disabled
-      for (const [name, value] of [
-        ['aria-invalid', state.invalid],
-        ['aria-describedby', state.described],
-      ] as const) {
-        attribute(element, name, value)
-      }
+      attribute(element, 'aria-invalid', state.invalid)
     }
+    for (const [element, held] of described) describe(element, held, new Set())
     attribute(form, 'aria-busy', busy)
     options.signal?.removeEventListener('abort', dispose)
   }
