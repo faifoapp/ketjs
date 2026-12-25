@@ -10,17 +10,29 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 const gate = <T = void>() => Promise.withResolvers<T>()
 const FRESH = 1e6
 
-/** One entry, `['o']`, read from a server whose value and delay the test controls. */
+/** One entry, `['o']`, read from a server whose value and answers the test controls. */
 const open = (options: MirrorOptions = {}) => {
   const mirror = createMirror({ staleMs: FRESH, ...options })
   const lifetime = new AbortController()
   mirror.attach(lifetime.signal)
-  const server = { value: ['server'] as string[], loads: 0, ms: 0 }
+  const server = { value: ['server'] as string[], loads: 0 }
+  let held: { started: PromiseWithResolvers<void>; answer: PromiseWithResolvers<void> } | null = null
+  /** Keep every load that starts from now on unanswered until `release`. */
+  const hold = () => {
+    const holding = { started: gate(), answer: gate() }
+    held = holding
+    const release = () => {
+      if (held === holding) held = null
+      holding.answer.resolve()
+    }
+    return { started: holding.started.promise, release }
+  }
   const source = {
     load: async () => {
       server.loads++
       const value = server.value
-      await wait(server.ms)
+      held?.started.resolve()
+      await (held ? held.answer.promise : wait(0))
       return value
     },
     parse: (raw: unknown) => raw as string[],
@@ -38,7 +50,7 @@ const open = (options: MirrorOptions = {}) => {
     })
     return { ...answer, writing, outcome: writing.run() }
   }
-  return { mirror, server, read, prefetch, add, end: () => lifetime.abort() }
+  return { mirror, server, hold, read, prefetch, add, end: () => lifetime.abort() }
 }
 
 /** The errors that surface on their own while `run` works, as a browser would report them. */
@@ -59,10 +71,10 @@ const reported = async (run: () => Promise<void>): Promise<string[]> => {
 }
 
 test('a failed optimistic write on an entry that was still loading loads it again', async () => {
-  const { server, read, add, end } = open()
-  server.ms = 5
+  const { server, hold, read, add, end } = open()
+  const load = hold()
   const reading = read()
-  await wait(1)
+  await load.started
   const write = add('mine')
   assert.deepEqual(reading.data(), ['mine'])
   write.reject(new Error('refused'))
@@ -70,16 +82,17 @@ test('a failed optimistic write on an entry that was still loading loads it agai
   assert.equal(outcome.status === 'failed' && outcome.rolledBack, true)
   assert.equal(reading.data(), undefined)
   assert.equal(reading.status(), 'loading')
+  load.release()
   await reading.settled()
   assert.deepEqual([reading.status(), reading.data(), server.loads], ['ready', ['server'], 2])
   end()
 })
 
 test('an entry nobody reads is not left loading by the write that dropped its load', async () => {
-  const { mirror, server, prefetch, read, end } = open()
-  server.ms = 5
+  const { mirror, hold, prefetch, read, end } = open()
+  const load = hold()
   void prefetch()
-  await wait(1)
+  await load.started
   const outcome = await mirror
     .write({
       run: async () => Promise.reject(new Error('refused')),
@@ -88,20 +101,22 @@ test('an entry nobody reads is not left loading by the write that dropped its lo
     .run(undefined)
   assert.equal(outcome.status, 'failed')
   const reading = read()
+  load.release()
   await reading.settled()
   assert.deepEqual([reading.status(), reading.data()], ['ready', ['server']])
   end()
 })
 
 test('a successful optimistic write still loads the answer its patch dropped', async () => {
-  const { server, read, add, end } = open()
-  server.ms = 5
+  const { server, hold, read, add, end } = open()
+  const load = hold()
   const reading = read()
-  await wait(1)
+  await load.started
   const write = add('mine')
   server.value = ['server', 'mine']
   write.resolve()
   assert.equal((await write.outcome).status, 'done')
+  load.release()
   await reading.settled()
   assert.deepEqual([reading.data(), server.loads], [['server', 'mine'], 2])
 
@@ -119,7 +134,7 @@ test('overlapping optimistic writes that fail leave no patch behind, in either o
   for (const order of ['older first', 'newer first']) {
     const { server, read, add, end } = open()
     const reading = read()
-    await wait(2)
+    await reading.settled()
     const [older, newer] = [add('A'), add('B')]
     assert.deepEqual(reading.data(), ['server', 'A', 'B'])
     for (const write of order === 'older first' ? [older, newer] : [newer, older]) {
@@ -137,7 +152,7 @@ test('overlapping optimistic writes that fail leave no patch behind, in either o
 test('a failed patch under a write that succeeds is corrected from the server', async () => {
   const { server, read, add, end } = open()
   const reading = read()
-  await wait(2)
+  await reading.settled()
   const [older, newer] = [add('A'), add('B')]
   older.reject(new Error('refused'))
   const outcome = await older.outcome
@@ -154,7 +169,7 @@ test('a failed patch under a write that succeeds is corrected from the server', 
 test('a refetch that an optimistic write dropped is started again when the write fails', async () => {
   const { server, read, add, end } = open()
   const reading = read()
-  await wait(2)
+  await reading.settled()
   server.value = ['changed']
   void reading.refetch()
   const write = add('mine')
@@ -166,23 +181,26 @@ test('a refetch that an optimistic write dropped is started again when the write
 })
 
 test('an invalidation during a prefetch is kept: the answer is stale and a reader loads again', async () => {
-  const { mirror, server, read, prefetch, end } = open()
-  server.ms = 5
+  const { mirror, server, hold, read, prefetch, end } = open()
+  const older = hold()
   const first = prefetch()
-  await wait(1)
+  await older.started
   server.value = ['new']
   await mirror.invalidate('o')
   // One reader arrives while the older answer is still on its way, as a route does.
   const early = read()
+  older.release()
   await first
   await early.settled()
   assert.deepEqual([early.data(), early.stale(), server.loads], [['new'], false, 2])
   early.dispose()
 
+  const newer = hold()
   const second = mirror.invalidate('o').then(prefetch)
-  await wait(1)
+  await newer.started
   server.value = ['newest']
   await mirror.invalidate('o')
+  newer.release()
   await second
   assert.deepEqual(mirror.peek(['o']), ['new'])
   const late = read()
@@ -192,13 +210,15 @@ test('an invalidation during a prefetch is kept: the answer is stale and a reade
 })
 
 test('a seed replaces the load that started before it', async () => {
-  const { mirror, server, read, end } = open()
-  server.ms = 5
+  const { mirror, server, hold, read, end } = open()
+  const replaced = hold()
   const reading = read()
-  await wait(1)
+  await replaced.started
   mirror.seed(['o'], ['pushed'])
   assert.deepEqual([reading.data(), reading.fetching()], [['pushed'], false])
-  await wait(10)
+  // The older answer arrives now; a timer runs only after everything it leads to.
+  replaced.release()
+  await wait(0)
   assert.deepEqual([reading.data(), server.loads], [['pushed'], 1])
 
   // A seed that says it is older than the load does not.
@@ -210,11 +230,12 @@ test('a seed replaces the load that started before it', async () => {
 
   // A seed that is stale at once still leads to an answer from the server.
   const eager = open({ staleMs: 0 })
-  eager.server.ms = 5
+  const outdated = eager.hold()
   const now = eager.read()
-  await wait(1)
+  await outdated.started
   eager.mirror.seed(['o'], ['pushed'])
   assert.deepEqual([now.data(), now.fetching()], [['pushed'], true])
+  outdated.release()
   await now.settled()
   assert.deepEqual([now.data(), eager.server.loads], [['server'], 2])
   eager.end()
@@ -239,7 +260,7 @@ test('a view that throws never sends a successful write again', async () => {
   const errors = await reported(async () => {
     const { mirror, read, end } = open()
     const reading = read()
-    await wait(2)
+    await reading.settled()
     let runs = 0
     let broken = false
     const writing = mirror.write({
@@ -334,6 +355,7 @@ const DAY = 86_400_000
 test('a time longer than a browser timer can hold does not pass at once', async () => {
   const { mirror, read, end } = open({ staleMs: 30 * DAY, gcMs: 30 * DAY })
   const reading = read()
+  await reading.settled()
   await wait(10)
   assert.equal(reading.stale(), false)
   reading.dispose()

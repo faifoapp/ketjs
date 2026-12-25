@@ -291,7 +291,7 @@ function firstMatch(routes: readonly Route[], url: URL): MatchedPage | undefined
 }
 
 /** Define a page or a group of ordered child routes for existing server pathnames. */
-export const defineRoute = defineAt('')
+export const defineRoute = /* @__PURE__ */ defineAt('')
 
 /** Define a KetJS browser behavior that routes into a named shell slot. */
 export function defineRouter(options: Pick<RouterOptions, 'routes' | 'beforeLeave'> & { outlet: string }) {
