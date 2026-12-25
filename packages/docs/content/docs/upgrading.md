@@ -16,7 +16,7 @@ application needs. KetSuite and its design system have their own release process
 
 ketjs `{{VERSION}}` requires Node.js 24.24.0 or later on 24.x, or 26.15.0 or later.
 Update development, CI and production images before upgrading. Work through
-[Changes in 1.2.0-rc.1](#changes-in-1-2-0-rc-1), [Changes in 1.1.0-rc.5](#changes-in-1-1-0-rc-5), [Changes in 1.1.0-rc.4](#changes-in-1-1-0-rc-4) and, when you come from 0.9.0, [Changes in 1.0](#changes-in-1-0).
+[Changes in 1.2.0-rc.2](#changes-in-1-2-0-rc-2), [Changes in 1.2.0-rc.1](#changes-in-1-2-0-rc-1), [Changes in 1.1.0-rc.5](#changes-in-1-1-0-rc-5), [Changes in 1.1.0-rc.4](#changes-in-1-1-0-rc-4) and, when you come from 0.9.0, [Changes in 1.0](#changes-in-1-0).
 See [Changes in 0.9.0](#changes-in-0-9-0) for the previous line.
 
 The 1.2 line adds opt-in [page routing](/docs/view-router/) for hydrated KetJS shells. Register the
@@ -84,6 +84,17 @@ them, so deploy the server and client bundles of a view upgrade together. Read t
 compatibility checks before upgrading an existing datastore.
 
 <span id="current-release-changes"></span>
+
+## Changes in 1.2.0-rc.2
+
+Read this when you upgrade from 1.2.0-rc.1. It fixes two defects. No public API or application data
+schema changes. Rebuild and deploy matching server and client bundles together. From an earlier
+release, read [Changes in 1.2.0-rc.1](#changes-in-1-2-0-rc-1) as well.
+
+| Area | What changes | What to do |
+| --- | --- | --- |
+| [Native controls](/docs/view-forms/#attach-native-controls-or-a-custom-editor) | `attachForm` adds and removes only the error IDs it added to `aria-describedby`. 1.2.0-rc.1 rewrote the attribute with the value it first saw, which erased a description the view rendered later. Detaching now removes the added IDs instead of restoring the earlier value. | Remove workarounds that put a hint back after validation. An error ID the view renders itself stays the view's to remove. |
+| Client bundles | `defineRoute` is marked pure, so a bundler can drop it when nothing imports it. In 1.2.0-rc.1 any import from `ketjs-view` carried the page router and the renderer into the bundle. | Nothing beyond the rebuild. Check size budgets or snapshots that recorded the larger 1.2.0-rc.1 bundles. |
 
 ## Changes in 1.2.0-rc.1
 
