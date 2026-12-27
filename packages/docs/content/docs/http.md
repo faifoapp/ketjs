@@ -403,6 +403,11 @@ open socket. A peer that does not finish a closing handshake, or does not hang u
 was refused, is disconnected after five seconds, and any socket still open when `shutdownGraceMs`
 ends is destroyed.
 
+The function that `ctx.subscribe()` returns never rejects, so `close: () => void stop()` is safe while the
+server shuts down or the database is unreachable. `close` itself is not awaited: the adapter may close as
+soon as the last socket has gone, so do not start a write there that must be stored. Write when the
+message arrives instead.
+
 Send hints, not data. Publish with `ctx.notify(channel, payload)` from a function: inside `tx`
 it is delivered on commit and dropped on rollback. PostgreSQL carries it to every process
 (`NOTIFY`, payload at most 7999 bytes); SQLite delivers to listeners in the same process only.
