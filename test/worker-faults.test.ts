@@ -524,3 +524,111 @@ test('PostgreSQL: replicas enqueue every tick once, and leases and unique keys h
   await queue.enqueue('m.work', {}, options)
   await assert.rejects(queue.retryNow(first.id), { code: 'E_JOB_UNIQUE_KEY_HELD' })
 })
+
+const recorder = (name: string, ran: string[]) =>
+  defineModule({
+    name,
+    jobs: {
+      work: defineJob({
+        input: { id: 'id' },
+        idempotent: true,
+        handler: async (_ctx, args) => {
+          ran.push(`${name} ${String(args.id)}`)
+        },
+      }),
+    },
+  })
+
+const assertSharedQueue = async (open: () => Promise<Adapter>): Promise<void> => {
+  const ran: string[] = []
+  const logs: WorkerLog[] = []
+  const adapter = await open()
+  const workers = []
+  try {
+    for (const name of ['orders', 'reports'])
+      workers.push(
+        await bootWorker(
+          defineDeployment({
+            name: `${name}_app`,
+            headless: true,
+            modules: [recorder(name, ran)],
+            serve: { openStore: open },
+            // One slot, so a foreign job at the head of the queue would hold it.
+            worker: { queues: { default: 1 } },
+          }),
+          { env: { KET_LOG: 'null' }, log: (entry) => logs.push(entry) },
+        ),
+      )
+    const queue = await createQueue(adapter)
+    // More foreign work than one claim takes, all of it ahead of the known job.
+    const foreign = await Promise.all(
+      Array.from({ length: 12 }, (_, index) =>
+        queue.enqueue('reports.work', { id: `r${index}` }, { queue: 'default' }),
+      ),
+    )
+    await queue.enqueue('orders.work', { id: 'o1' }, { queue: 'default', priority: 5 })
+    const [orders, reports] = workers
+    assert.equal(await orders?.drain(), 1)
+    assert.deepEqual(ran, ['orders o1'])
+    for (const job of foreign) {
+      const waiting = await queue.get(job.id)
+      assert.deepEqual(
+        { state: waiting?.state, attempt: waiting?.attempt },
+        { state: 'available', attempt: 0 },
+      )
+    }
+    assert.equal(await reports?.drain(), 12)
+    assert.equal(ran.length, 13)
+    assert.deepEqual((await queue.list({ state: 'completed' })).length, 13)
+    assert.ok(!logs.some((entry) => entry.event === 'discarded'))
+  } finally {
+    for (const worker of workers) await worker.close()
+    await adapter.close()
+  }
+}
+
+test('two deployments sharing a queue each run only the jobs they declare', async (t) => {
+  const file = join(scratch(t), 'jobs.db')
+  await assertSharedQueue(async () => {
+    const adapter = sqliteAdapter(file)
+    await adapter.open()
+    return adapter
+  })
+})
+
+test('two deployments sharing a PostgreSQL queue each run only the jobs they declare', live, async () => {
+  const name = `shared_queue_${randomUUID().replaceAll('-', '')}`
+  const admin = postgresAdapter(adminUrl.toString())
+  await admin.open()
+  try {
+    await admin.exec(`CREATE DATABASE "${name}"`)
+    const url = new URL(adminUrl)
+    url.pathname = `/${name}`
+    await assertSharedQueue(async () => {
+      const adapter = postgresAdapter(url.toString())
+      await adapter.open()
+      return adapter
+    })
+  } finally {
+    await admin.exec(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`)
+    await admin.close()
+  }
+})
+
+test('a claim limited to named jobs leaves the others, and an empty list claims nothing', async (t) => {
+  const adapter = sqliteAdapter(join(scratch(t), 'jobs.db'))
+  await adapter.open()
+  t.after(() => adapter.close())
+  const queue = await createQueue(adapter)
+  for (const job of ['a.one', 'b.two', 'c.three']) await queue.enqueue(job, {}, { queue: 'default' })
+  assert.deepEqual(await queue.claimBatch('default', { workerId: 'w', jobs: [] }), [])
+  const named = await queue.claimBatch('default', { workerId: 'w', jobs: ['c.three', 'a.one'] })
+  assert.deepEqual(
+    named.map((job) => job.job),
+    ['a.one', 'c.three'],
+  )
+  assert.deepEqual(
+    (await queue.claimBatch('default', { workerId: 'w' })).map((job) => job.job),
+    ['b.two'],
+  )
+})

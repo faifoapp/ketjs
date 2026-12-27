@@ -258,6 +258,8 @@ For a domain refusal that is not a conflict (a rule says no), write it one way:
 - `uniqueKey` coalesces **active** jobs with the same name and key in the same company. A job that
   re-enqueues itself with its own `uniqueKey` is merged into itself and the chain stops. Use a schedule
   for recurring work.
+- A worker claims only jobs its deployment declares. A job left by a removed module stays `available`
+  until someone runs `ket jobs cancel`.
 - Queue uniqueness prevents duplicate delivery; it does not replace business idempotency.
 - MySQL 8.4 runs jobs, schedules and the worker. A `uniqueKey` there holds at most 255 characters, and
   workers poll (`worker.pollMinMs`/`pollMaxMs`) because MySQL has no notification. See `jobs.md`.
