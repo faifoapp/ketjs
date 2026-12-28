@@ -74,7 +74,7 @@ jobs:
           task: types
 
   linux-tests:
-    name: Linux tests (Node.js ${{ matrix.node }})
+    name: Linux tests (Node.js ${{ matrix.node }}, PostgreSQL ${{ matrix.postgres }})
     needs: [quality]
     runs-on: ${{ vars.CI_RUNNER == 'self-hosted' && 'kv-ci' || 'ubuntu-24.04' }}
     timeout-minutes: 20
@@ -82,9 +82,15 @@ jobs:
       fail-fast: false
       matrix:
         node: ['24', '26']
+        postgres: ['17']
+        include:
+          - node: '26'
+            postgres: '18'
+          - node: '26'
+            postgres: '19'
     services:
       postgres:
-        image: postgres:17
+        image: postgres:${{ matrix.postgres }}
         env:
           POSTGRES_USER: dev
           POSTGRES_PASSWORD: devpassword
@@ -114,10 +120,14 @@ jobs:
         run: npm run test:built
 
   mysql-tests:
-    name: MySQL 8.4 live tests (Node.js 26)
+    name: MySQL ${{ matrix.mysql }} live tests (Node.js 26)
     needs: [quality]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        mysql: ['8.4', '9.7']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -126,12 +136,12 @@ jobs:
           check-latest: true
           cache: npm
       - run: npm ci
-      - name: install the MySQL 8.4 server
+      - name: install the MySQL ${{ matrix.mysql }} server
         run: |
           sudo apt-get update
           sudo apt-get install --yes libaio1t64 libncurses6 libnuma1
           sudo ln -sf libaio.so.1t64 /usr/lib/x86_64-linux-gnu/libaio.so.1
-          bash tools/install-mysql-linux.sh "$RUNNER_TEMP/mysql"
+          bash tools/install-mysql-linux.sh "$RUNNER_TEMP/mysql" ${{ matrix.mysql }}
       - name: run the adapter, deployment and job suites against a real MySQL
         run: MYSQL_BASE="$RUNNER_TEMP/mysql" bash tools/test-mysql-live.sh
 

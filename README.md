@@ -49,7 +49,7 @@ flowchart TB
   agents --> runtime
   runtime --> sqlite["SQLite"]
   runtime --> postgres["PostgreSQL - optional adapter"]
-  runtime --> mysql["MySQL 8.4 - optional adapter"]
+  runtime --> mysql["MySQL - optional adapter"]
 ```
 
 ## Business logic with enforceable boundaries
@@ -122,7 +122,7 @@ has no runtime dependencies.
 | [`@faifoapp/ketjs`](packages/ketjs) | Fullstack applications, module composition, data, HTTP, jobs, and CLI |
 | [`@faifoapp/ketjs-view`](packages/ketjs-view) | Signals, templates, DOM updates, server rendering, islands, island stores, and the Mirror server-state cache |
 | [`@faifoapp/ketjs-postgres`](packages/ketjs-postgres) | PostgreSQL support |
-| [`@faifoapp/ketjs-mysql`](packages/ketjs-mysql) | MySQL 8.4 support with externally applied SQL artifacts |
+| [`@faifoapp/ketjs-mysql`](packages/ketjs-mysql) | MySQL 8.4 and 9.7 LTS support with externally applied SQL artifacts |
 | [`@faifoapp/ketjs-view-tools`](packages/ketjs-view-tools) | Static page building, asset bundling, and development tools |
 | [`@faifoapp/create-view`](packages/create-view) | Static-site scaffolding |
 | [`@faifoapp/lantern`](packages/lantern) | API reference and request console for OpenAPI 3 documents |
@@ -156,7 +156,7 @@ hyphens. Keep `@next` to avoid reusing an older locally installed CLI, or choose
 for a reproducible scaffold.
 
 Already have a project? Install the framework with `npm install @faifoapp/ketjs@next`.
-Add `@faifoapp/ketjs-postgres` when you need the PostgreSQL adapter. For MySQL 8.4, see the [MySQL adapter guide](packages/ketjs-mysql/README.md) for setup and the supported migration workflow.
+Add `@faifoapp/ketjs-postgres` when you need the PostgreSQL adapter. For MySQL 8.4 or 9.7 LTS, see the [MySQL adapter guide](packages/ketjs-mysql/README.md) for setup and the supported migration workflow.
 
 ### Authenticated API starter
 

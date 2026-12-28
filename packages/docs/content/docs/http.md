@@ -403,6 +403,11 @@ open socket. A peer that does not finish a closing handshake, or does not hang u
 was refused, is disconnected after five seconds, and any socket still open when `shutdownGraceMs`
 ends is destroyed.
 
+The function that `ctx.subscribe()` returns never rejects, so `close: () => void stop()` is safe while the
+server shuts down or the database is unreachable. `close` itself is not awaited: the adapter may close as
+soon as the last socket has gone, so do not start a write there that must be stored. Write when the
+message arrives instead.
+
 Send hints, not data. Publish with `ctx.notify(channel, payload)` from a function: inside `tx`
 it is delivered on commit and dropped on rollback. PostgreSQL carries it to every process
 (`NOTIFY`, payload at most 7999 bytes); SQLite delivers to listeners in the same process only.
@@ -475,7 +480,7 @@ action before storage, so the table holds a counter and not a record of who was 
 kept, because it is low-cardinality and it is what an operator greps for.
 
 State lives in `ket_rate` in the tenant's own database, created the first time a policy is claimed —
-a deployment that limits nothing carries no limiter state. MySQL 8.4 is the exception: DDL there
+a deployment that limits nothing carries no limiter state. MySQL is the exception: DDL there
 commits the caller's transaction, so boot creates `ket_rate` with the other system tables and each
 claim is one atomic upsert. The worker prunes counters nobody has
 touched for a day; a deployment running no worker should call `pruneRateSlots` itself.

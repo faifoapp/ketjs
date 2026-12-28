@@ -63,9 +63,10 @@ export type QueueListOptions = { state?: JobState; queue?: string; limit?: numbe
 export type Queue = {
   enqueue(job: string, args: Record<string, unknown>, options?: EnqueueJobOptions): Promise<JobEnqueueResult>
   claim(queue: string): Promise<DurableJob | null>
+  /** `jobs` limits the claim to those job names, leaving any other job in the queue waiting. */
   claimBatch(
     queue: string,
-    options: { limit?: number; workerId: string; leaseMs?: number },
+    options: { limit?: number; workerId: string; leaseMs?: number; jobs?: readonly string[] },
   ): Promise<DurableJob[]>
   heartbeat(id: string, workerId: string, leaseMs?: number): Promise<boolean>
   complete(id: string, workerId?: string): Promise<boolean>
@@ -516,13 +517,20 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
       const at = now()
       const until = new Date(at.getTime() + (o.leaseMs ?? 60_000)).toISOString()
       const limit = Math.max(1, Math.min(100, Math.floor(o.limit ?? 10)))
+      const jobs = o.jobs
+      if (jobs && !jobs.length) return []
+      // One placeholder per name rather than an array parameter: MySQL and SQLite
+      // have none, and an injected PostgreSQL handle may not encode one.
+      const named = (from: number) =>
+        jobs ? ` AND job IN (${jobs.map((_, index) => p(from + index)).join(', ')})` : ''
+      const names = jobs ?? []
       if (pg) {
         const rows = await adapter.all(
           `WITH picked AS (
              SELECT id FROM ket_job
              WHERE queue = $1
                AND state IN ('available', 'scheduled', 'retryable')
-               AND scheduled_at <= $2
+               AND scheduled_at <= $2${named(6)}
              ORDER BY priority, scheduled_at, id
              FOR UPDATE SKIP LOCKED
              LIMIT $3
@@ -531,7 +539,7 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
            SET state = 'executing', attempt = attempt + 1, attempted_at = $2,
                worker_id = $4, lease_until = $5, updated_at = $2
            FROM picked WHERE job.id = picked.id RETURNING job.*`,
-          [name, at.toISOString(), limit, o.workerId, until],
+          [name, at.toISOString(), limit, o.workerId, until, ...names],
         )
         return rows.map(toJob)
       }
@@ -543,9 +551,9 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
         // re-checks the state against the latest committed version.
         const candidates = await adapter.all(
           `SELECT id FROM ket_job
-           WHERE queue = ? AND fetch_ready = 1 AND scheduled_at <= ?
+           WHERE queue = ? AND fetch_ready = 1 AND scheduled_at <= ?${named(3)}
            ORDER BY priority, scheduled_at, id LIMIT ${limit}`,
-          [name, at],
+          [name, at, ...names],
         )
         if (!candidates.length) return []
         const listed = candidates.map((row) => String(row.id))
@@ -576,9 +584,9 @@ function queueOn(adapter: Adapter, options: { now?: () => Date; notify?: boolean
       return adapter.tx(async (tx) => {
         const ids = await tx.all(
           `SELECT id FROM ket_job
-           WHERE queue = ? AND state IN ('available', 'scheduled', 'retryable') AND scheduled_at <= ?
+           WHERE queue = ? AND state IN ('available', 'scheduled', 'retryable') AND scheduled_at <= ?${named(3)}
            ORDER BY priority, scheduled_at, id LIMIT ?`,
-          [name, at.toISOString(), limit],
+          [name, at.toISOString(), ...names, limit],
         )
         const claimed: DurableJob[] = []
         for (const row of ids) {

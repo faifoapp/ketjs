@@ -16,7 +16,7 @@ application needs. KetSuite and its design system have their own release process
 
 ketjs `{{VERSION}}` requires Node.js 24.24.0 or later on 24.x, or 26.15.0 or later.
 Update development, CI and production images before upgrading. Work through
-[Changes in 1.2.0-rc.2](#changes-in-1-2-0-rc-2), [Changes in 1.2.0-rc.1](#changes-in-1-2-0-rc-1), [Changes in 1.1.0-rc.5](#changes-in-1-1-0-rc-5), [Changes in 1.1.0-rc.4](#changes-in-1-1-0-rc-4) and, when you come from 0.9.0, [Changes in 1.0](#changes-in-1-0).
+[Changes in 1.2.0-rc.3](#changes-in-1-2-0-rc-3), [Changes in 1.2.0-rc.2](#changes-in-1-2-0-rc-2), [Changes in 1.2.0-rc.1](#changes-in-1-2-0-rc-1), [Changes in 1.1.0-rc.5](#changes-in-1-1-0-rc-5), [Changes in 1.1.0-rc.4](#changes-in-1-1-0-rc-4) and, when you come from 0.9.0, [Changes in 1.0](#changes-in-1-0).
 See [Changes in 0.9.0](#changes-in-0-9-0) for the previous line.
 
 The 1.2 line adds opt-in [page routing](/docs/view-router/) for hydrated KetJS shells. Register the
@@ -25,7 +25,7 @@ reloads. Applications with existing client navigation should assign each URL to 
 
 The 1.1 line adds the optional MySQL 8.4 adapter `@faifoapp/ketjs-mysql` without changing SQLite or
 PostgreSQL deployments. Adopting MySQL is an explicit datastore choice: follow
-[MySQL 8.4 external apply](/docs/migrations/#mysql-8-4-external-apply) for its schema workflow.
+[MySQL external apply](/docs/migrations/#mysql-external-apply) for its schema workflow.
 MySQL supports indexed text fields, idempotency keys, rate limits, durable jobs, schedules and the
 worker. Deployments that started on 1.1.0-rc.1 gain these on upgrade; 1.1.0-rc.2 was never published to
 npm. Startup creates their framework tables, so an upgraded MySQL deployment keeps
@@ -84,6 +84,21 @@ them, so deploy the server and client bundles of a view upgrade together. Read t
 compatibility checks before upgrading an existing datastore.
 
 <span id="current-release-changes"></span>
+
+## Changes in 1.2.0-rc.3
+
+Read this when you upgrade from 1.2.0-rc.2. It widens database support and fixes two defects in the
+server runtime. No application data schema changes. The one public API change is additive:
+`Queue.claimBatch` accepts an optional `jobs` list. Deployments that share a database must all upgrade,
+because a worker on an earlier version still discards the jobs of the others.
+
+| Area | What changes | What to do |
+| --- | --- | --- |
+| [PostgreSQL](/docs/support-policy/#supported-runtimes) | PostgreSQL 18 and 19 join 17 in the support matrix and the verification gate. | Nothing to change in the application. Use client tools at least as new as the server for your own dumps and restores. |
+| [MySQL](/docs/support-policy/#supported-runtimes) | The adapter also opens MySQL 9.7 LTS. 1.2.0-rc.2 refused every release other than 8.4. | Rehearse a server upgrade on a copy of the data and run `ket migrate status` against it before serving. |
+| MySQL error messages | Messages that named `MySQL 8.4` now name `MySQL`. Error codes do not change. | Match on the error code rather than the message text. |
+| [Jobs](/docs/jobs/) | A worker claims only the jobs its deployment declares. A job no running deployment declares, for example from a removed module, stays `available` instead of being discarded. | Upgrade every deployment that shares the database. Look for waiting jobs with `ket jobs list --state available` and remove them with `ket jobs cancel`. |
+| [Shutdown with open sockets](/docs/http/) | The function returned by `ctx.subscribe()` no longer rejects, so shutting down with subscribed sockets exits cleanly and keeps the last log flush. | Do not start a write in a socket `close` hook that must be stored: the hook is not awaited. |
 
 ## Changes in 1.2.0-rc.2
 
@@ -198,7 +213,7 @@ Use this checklist when upgrading from 0.9.0 to any 1.x release.
 | [Removed type](/docs/api/#composition-and-application-model) | `TypeParse` is no longer exported from `@faifoapp/ketjs`. It described the return value of the internal field type parser. | Remove the import. Use the stable `ParsedType` to describe parsed field metadata. |
 | [Public API compatibility](/docs/api/#compatibility-policy) | Public exports are stable by default. Mirror, island stores, form actions and edit sessions, and the agent capability descriptors carry `@experimental`. The [API snapshot workflow](https://github.com/faifoapp/ketjs#contributing) records published entry points, export names and declaration signatures. | Import from supported entry points and check the upgrade notes before changing minor versions if you use experimental APIs. |
 | [Persisted formats](#persisted-format-contracts) | The contract records migration metadata, signed sessions, jobs, idempotency records and stream cursors from 0.9.0. The upgrade test exercises datastore reuse on SQLite and PostgreSQL. | Rehearse on a staging copy, keep the session signing secret and tenant binding, and use framework APIs to access these records. |
-| [Support policy](/docs/support-policy/) | The stable 1.x line follows SemVer, with a documented migration path and at least one minor release for deprecations. The support matrix covers Node.js 24 and 26, Linux for production, macOS for development, and PostgreSQL 17. The policy also defines when Node.js security fixes can raise the minimum patch version. | Check the runtime matrix and deprecation guidance before upgrading your application and deployment images. |
+| [Support policy](/docs/support-policy/) | The stable 1.x line follows SemVer, with a documented migration path and at least one minor release for deprecations. The support matrix covers Node.js 24 and 26, Linux for production, macOS for development, PostgreSQL 17 to 19 and MySQL 8.4 and 9.7 LTS. The policy also defines when Node.js security fixes can raise the minimum patch version. | Check the runtime matrix and deprecation guidance before upgrading your application and deployment images. |
 | [HTTP listener](/docs/deployment/#run-separate-roles) | `ket serve` binds to `127.0.0.1` by default. | Set `HOST=0.0.0.0` in containers or pods that must accept traffic from outside their network namespace. |
 | [HTTP headers](/docs/deployment/#http-security-headers) and [CORS](/docs/http/#cross-origin-browser-access) | ketjs denies framing by default, sends HSTS for HTTPS, and applies a nonce-based CSP and `Cache-Control: no-store` to markup with ketjs-managed CSP. CORS is opt-in per route or HTTP binding group. | Add the nonce to application-authored scripts, configure a framing policy where necessary, list trusted TLS proxies if ketjs handles HSTS behind them, and declare the origins allowed on each cross-origin route. |
 | [Liveness and readiness](/docs/deployment/#health-and-graceful-shutdown) | `/_ket/health/live` checks whether the process answers HTTP. `/_ket/health/ready` checks boot and readiness and returns 503 when a readiness check fails or shutdown begins. | Point platform probes at the matching endpoint and configure a readiness check if the deployment needs to verify a shared dependency. |

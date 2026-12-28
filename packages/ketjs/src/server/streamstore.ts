@@ -137,7 +137,7 @@ const STREAM_CHANNEL = 'ket_stream'
 
 export function dbStreamStore(adapter: Adapter, o: { now?: () => string } = {}): StreamStore {
   if (adapter.name === 'mysql') {
-    const unavailable = () => mysqlMigrationError('the database stream store is not supported on MySQL 8.4')
+    const unavailable = () => mysqlMigrationError('the database stream store is not supported on MySQL')
     const reject = async () => unavailable()
     // HTTP constructs the store at boot, but a deployment may never stream.
     // Every stream operation fails explicitly instead of falling back to RAM.
