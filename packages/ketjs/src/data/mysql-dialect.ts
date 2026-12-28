@@ -47,7 +47,7 @@ const sql: Record<FieldBase, string> = {
   datetime: 'DATETIME(3)',
 }
 
-/** Pure MySQL 8.4 identifier and column rendering. Does not load the driver. */
+/** Pure MySQL identifier and column rendering. Does not load the driver. */
 export const mysqlDialect: Readonly<Pick<Adapter, 'quoteIdent' | 'columnSql'>> = Object.freeze({
   quoteIdent(name) {
     if (
@@ -72,7 +72,7 @@ export const mysqlDialect: Readonly<Pick<Adapter, 'quoteIdent' | 'columnSql'>> =
 })
 
 function invalid(field: string, requirement: string): never {
-  throw new KetError({ code: 'E_MYSQL_FIELD', message: `${field} ${requirement} on MySQL 8.4` })
+  throw new KetError({ code: 'E_MYSQL_FIELD', message: `${field} ${requirement} on MySQL` })
 }
 
 /** Validate before the server can round DECIMAL, replace UTF-8 or coerce a value. */

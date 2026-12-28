@@ -57,7 +57,9 @@ the search path. For example, `"$user", public` works only if the user's schema 
 An active temporary schema or another application schema causes an error before model DDL rather
 than being silently bypassed. This requirement does not change legacy migration mode.
 
-### MySQL 8.4 external apply
+<span id="mysql-8-4-external-apply"></span>
+
+### MySQL external apply
 
 Use `migration: { mode: 'artifact', dialect: 'mysql', directory }` with the MySQL adapter.
 Generate with `ket migrate generate --dialect mysql` and review the resulting SQL files.

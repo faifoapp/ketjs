@@ -1,6 +1,6 @@
 # KetJS MySQL adapter
 
-`@faifoapp/ketjs-mysql` is the explicit MySQL 8.4 LTS adapter for KetJS. It
+`@faifoapp/ketjs-mysql` is the explicit MySQL adapter for KetJS, for 8.4 LTS and 9.7 LTS. It
 uses `mysql2` via an optional peer that applications using MySQL must install
 alongside the adapter. Neither KetJS core nor the SQLite/PostgreSQL adapters
 load the MySQL driver. The package shares the framework version.
@@ -10,7 +10,7 @@ The adapter takes a single-database `mysql://` URL, defaults to
 verified TLS or `{ tls: { ca } }` with your CA certificate. With TLS, use the
 DNS name printed in the server certificate, not its IP address. `max` sets the pool
 size and `connectTimeoutMs` sets the connection timeout. The adapter checks
-the server family and release on open. MariaDB is not supported.
+the server family and release on open and refuses MariaDB and other MySQL releases.
 
 Each transaction has one reserved connection and admits only SELECT, INSERT,
 UPDATE and DELETE. MySQL DDL implicitly commits and cannot run on a transaction
@@ -140,7 +140,7 @@ declared by the KetJS model/artifact are outside this catalog contract.
 ## Durable jobs, schedules and the worker
 
 `ctx.jobs.enqueue`, `runAt`, `uniqueKey`, scheduled jobs and `ket worker` run on
-MySQL 8.4. Startup creates `ket_job` only for a deployment that declares jobs and
+MySQL. Startup creates `ket_job` only for a deployment that declares jobs and
 `ket_schedule` only when a job declares a `schedule`; status accepts either table
 being absent. `DELETE` on `ket_job` is needed only for `ket jobs prune`. The
 catalog checks above also apply, including the direct database-wide `TRIGGER`
@@ -198,7 +198,7 @@ ket worker --workspace dist/ket.workspace.js --deployment inventory
 
 ## Focused live tests
 
-With MySQL 8.4 server and client binaries installed, run the adapter, HTTP
+With MySQL 8.4 or 9.7 server and client binaries installed, run the adapter, HTTP
 deployment and durable job tests against disposable databases and ephemeral
 verified TLS.
 

@@ -480,7 +480,7 @@ action before storage, so the table holds a counter and not a record of who was 
 kept, because it is low-cardinality and it is what an operator greps for.
 
 State lives in `ket_rate` in the tenant's own database, created the first time a policy is claimed —
-a deployment that limits nothing carries no limiter state. MySQL 8.4 is the exception: DDL there
+a deployment that limits nothing carries no limiter state. MySQL is the exception: DDL there
 commits the caller's transaction, so boot creates `ket_rate` with the other system tables and each
 claim is one atomic upsert. The worker prunes counters nobody has
 touched for a day; a deployment running no worker should call `pruneRateSlots` itself.

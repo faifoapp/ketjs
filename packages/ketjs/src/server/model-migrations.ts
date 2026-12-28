@@ -34,7 +34,7 @@ export function deploymentModelPreparation(spec: DeploymentSpec, manifest: Manif
     if (adapter.name === 'mysql') {
       if (spec.serve?.resolveStream && !spec.serve.streamStore)
         mysqlMigrationError(
-          'configure a custom streamStore; the database stream store is not supported on MySQL 8.4',
+          'configure a custom streamStore; the database stream store is not supported on MySQL',
         )
     }
     const target = `--deployment ${spec.name}${spec.serve?.tenants ? ' --tenant KEY' : ''}`

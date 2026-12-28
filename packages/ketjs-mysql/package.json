@@ -1,7 +1,7 @@
 {
   "name": "@faifoapp/ketjs-mysql",
-  "version": "1.2.0-rc.2",
-  "description": "MySQL 8.4 adapter for KetJS",
+  "version": "1.2.0-rc.3",
+  "description": "MySQL 8.4 and 9.7 LTS adapter for KetJS",
   "type": "module",
   "license": "MIT",
   "main": "./dist/index.js",
@@ -35,7 +35,7 @@
     }
   },
   "dependencies": {
-    "@faifoapp/ketjs": "1.2.0-rc.2"
+    "@faifoapp/ketjs": "1.2.0-rc.3"
   },
   "peerDependencies": {
     "mysql2": "^3.26.6"

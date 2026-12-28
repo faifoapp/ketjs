@@ -170,7 +170,12 @@ async function introspect(connection: PoolConnection): Promise<Record<string, Re
   return Object.fromEntries([...tables].map(([name, columns]) => [name, Object.fromEntries(columns)]))
 }
 
-/** A MySQL 8.4 pool scoped to one database. Driver is loaded only on open. */
+/** The adapter opens the MySQL LTS lines that the verification gate runs, and no other server. */
+export function isSupportedMysqlVersion(version: string): boolean {
+  return /^(?:8\.4|9\.7)\.\d+(?:$|[-+])/.test(version) && !/mariadb/i.test(version)
+}
+
+/** A MySQL pool scoped to one database. Driver is loaded only on open. */
 export function mysqlAdapter(url = process.env.KET_MYSQL_URL ?? '', options: MysqlOptions = {}): Adapter {
   let pool: Pool | undefined
   let identity: object | undefined
@@ -197,9 +202,9 @@ export function mysqlAdapter(url = process.env.KET_MYSQL_URL ?? '', options: Mys
             all(connection, 'SELECT VERSION() AS version'),
           )
           const version = String(rows[0]?.version ?? '')
-          if (!/^8\.4\.\d+(?:$|[-+])/.test(version) || /mariadb/i.test(version))
+          if (!isSupportedMysqlVersion(version))
             throw new Error(
-              `MySQL adapter requires MySQL 8.4 LTS (server reported ${version || 'no version'})`,
+              `MySQL adapter requires MySQL 8.4 LTS or 9.7 LTS (server reported ${version || 'no version'})`,
             )
           pool = next
           identity = Object.freeze({})
