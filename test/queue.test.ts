@@ -416,7 +416,7 @@ test('worker executes with captured context and discards an exhausted handler', 
     random: () => 0,
     log: (entry) => logs.push(entry),
   })
-  assert.equal(await worker.drain(), 6, 'success, unknown, two timeout cases, and two failed attempts')
+  assert.equal(await worker.drain(), 5, 'success, two timeout cases, and two failed attempts')
   await worker.close()
 
   assert.deepEqual(seen, [{ actor: 'u1', company: 'acme', id: 'j1' }])
@@ -426,7 +426,9 @@ test('worker executes with captured context and discards an exhausted handler', 
   assert.equal((await after.get(delivered.id))?.state, 'completed')
   assert.equal((await after.get(failed.id))?.state, 'discarded')
   assert.equal((await after.get(failed.id))?.errors.length, 2)
-  assert.equal((await after.get(removed.id))?.state, 'discarded', 'removed code is never executed')
+  const left = await after.get(removed.id)
+  assert.equal(left?.state, 'available', 'a job this worker has no handler for is not claimed')
+  assert.equal(left?.attempt, 0)
   assert.equal((await after.get(timeout.id))?.state, 'discarded')
   assert.equal((await after.get(ignored.id))?.state, 'discarded')
   assert.equal(timedOut, true)

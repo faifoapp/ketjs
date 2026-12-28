@@ -70,9 +70,10 @@ in the same change.
   `develop` head through a `fix/release-*` pull request into `master`; do not back-merge `master`
   into `develop` for documentation deployments.
 - On promotion from `integration` into `develop` and on `fix/release-*` pull requests into `master`,
-  the `tests` check requires the full Linux suite on Node.js 24 and 26 with PostgreSQL 17, the live
-  MySQL 8.4 suites and a macOS development smoke check on Node.js 26. A pull request into `master` from any other branch or a fork
-  fails the `tests` check. Keep that broad gate in CI.
+  the `tests` check requires the full Linux suite on Node.js 24 and 26 with PostgreSQL 17 and on
+  Node.js 26 with PostgreSQL 18 and 19, the live MySQL 8.4 and 9.7 suites and a macOS development
+  smoke check on Node.js 26. A pull request into `master` from any other branch or a fork fails the
+  `tests` check. Keep that broad gate in CI.
 - When changing published declarations, run `npm run build` and `npm run api:snapshot:check`.
   For an intentional change, regenerate with `npm run api:snapshot:update` after building, then
   review and commit the diff under `api-snapshots/`. The check uses the declaration target in

@@ -12,7 +12,7 @@ export function mysqlMigrationError(message: string): never {
 }
 
 export function rejectMysql(adapter: Adapter, operation: string): void {
-  if (adapter.name === 'mysql') mysqlMigrationError(`${operation} is not supported on MySQL 8.4`)
+  if (adapter.name === 'mysql') mysqlMigrationError(`${operation} is not supported on MySQL`)
 }
 
 const keyBytes: Readonly<Partial<Record<FieldBase, number>>> = {

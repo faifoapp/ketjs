@@ -135,7 +135,7 @@ as a routine local test command. Documentation-only edits need content and diff 
 Broad verification runs on promotion from `integration` into `develop` and `fix/release-*` pull requests
 into `master`. The `verify` workflow runs formatter, lint, build, dependency and type checks. Its `tests`
 check requires the full Linux framework suite on Node.js 24 and 26, each with a live PostgreSQL 17 service,
-the MySQL adapter, deployment and job suites against a live MySQL 8.4 server on Node.js 26, and a macOS development smoke job on Node.js 26 that exercises the development CLI and native SQLite.
+and on Node.js 26 with PostgreSQL 18 and 19, the MySQL adapter, deployment and job suites against live MySQL 8.4 and 9.7 servers on Node.js 26, and a macOS development smoke job on Node.js 26 that exercises the development CLI and native SQLite.
 Pull requests into `master` must come from a `fix/release-*` branch in this repository. The `tests` check
 fails for any other source branch or a fork.
 

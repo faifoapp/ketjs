@@ -107,7 +107,7 @@ await ctx.jobs.enqueue('billing.issueInvoice', { orderId }, {
   share a database never coalesce with each other, so a key such as `invoice:${orderId}` cannot hand one
   company the job of another; jobs enqueued without a company, such as schedule fan-out, share one space.
 
-On MySQL 8.4 a `uniqueKey` may hold at most 255 characters, and a repeated active key returns the
+On MySQL a `uniqueKey` may hold at most 255 characters, and a repeated active key returns the
 existing job without aborting the caller's transaction.
 
 Queue uniqueness prevents duplicate active delivery; it does not replace business idempotency. A key
@@ -175,7 +175,7 @@ The claim and the enqueue commit in one transaction per scheduled job. A failure
 leaves the tick unclaimed and the next sweep takes it; it is never enqueued twice. One job that cannot
 be enqueued is logged as `schedule_error` and does not hold up the others. Code that calls `claimDue`
 itself gets the same guarantee by passing a transaction: claimed on its own, a tick whose enqueue then
-fails is lost. On MySQL 8.4 the first row is claimed by its primary key instead of `ON CONFLICT`, and the
+fails is lost. On MySQL the first row is claimed by its primary key instead of `ON CONFLICT`, and the
 compare-and-set is the same.
 
 ### Missed ticks are skipped, not replayed
@@ -255,7 +255,7 @@ stateDiagram-v2
 
 Workers:
 
-1. claim due jobs in priority and schedule order;
+1. claim due jobs their deployment declares, in priority and schedule order;
 2. assign a worker ID and lease deadline;
 3. heartbeat long-running work;
 4. complete successful work;
@@ -269,13 +269,19 @@ a successful heartbeat. A heartbeat that finds the lease gone, because the job w
 rescued, aborts it at once. Rescue takes a job only while the attempt and the expired lease it saw are
 still current.
 
+A worker claims only jobs that its own deployment declares. Two deployments that share a database can
+therefore use the same queue name, and during a rolling deployment an older worker leaves a job that
+only the new release has. A job that no running deployment declares, for example after its module was
+removed, stays `available` and is never pruned. Find it with `ket jobs list --state available` and
+remove it with `ket jobs cancel`.
+
 With tenants, a database that fails during a poll pass is logged as `worker_tick_error` with its tenant
 and the pass continues with the others.
 
 PostgreSQL `LISTEN/NOTIFY` shortens wake-up latency. Polling and database leases remain the guarantee,
 so lost notifications do not lose jobs.
 
-PostgreSQL and MySQL 8.4 claim with `FOR UPDATE SKIP LOCKED`, so concurrent workers never run the same
+PostgreSQL and MySQL claim with `FOR UPDATE SKIP LOCKED`, so concurrent workers never run the same
 attempt. MySQL has no notification: an idle worker doubles its wait from `pollMinMs` (default 100 ms)
 to `pollMaxMs` (default 2,000 ms), returns to the minimum after a pass that claims work, and polls
 again as soon as one of its own jobs finishes. Lower `pollMaxMs` when a MySQL deployment needs new jobs
@@ -336,5 +342,5 @@ Use `worker: false` when the test intentionally verifies queued state without ex
 - Declare every data, enqueue, storage, and transport effect.
 - Check the abort signal during long work.
 - Separate queues only when their concurrency or operational priority differs.
-- Monitor retryable, discarded, executing, and lease-age counts.
+- Monitor retryable, discarded, executing, and lease-age counts, and `available` jobs that nothing claims.
 - Keep HTTP and worker deployments on the same application artifact and manifest version.
