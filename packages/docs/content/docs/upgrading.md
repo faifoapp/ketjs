@@ -87,15 +87,18 @@ compatibility checks before upgrading an existing datastore.
 
 ## Changes in 1.2.0-rc.3
 
-Read this when you upgrade from 1.2.0-rc.2. It widens database support. No public API or application
-data schema changes, and applications on PostgreSQL 17, MySQL 8.4 or SQLite need no action beyond the
-version update.
+Read this when you upgrade from 1.2.0-rc.2. It widens database support and fixes two defects in the
+server runtime. No application data schema changes. The one public API change is additive:
+`Queue.claimBatch` accepts an optional `jobs` list. Deployments that share a database must all upgrade,
+because a worker on an earlier version still discards the jobs of the others.
 
 | Area | What changes | What to do |
 | --- | --- | --- |
 | [PostgreSQL](/docs/support-policy/#supported-runtimes) | PostgreSQL 18 and 19 join 17 in the support matrix and the verification gate. | Nothing to change in the application. Use client tools at least as new as the server for your own dumps and restores. |
 | [MySQL](/docs/support-policy/#supported-runtimes) | The adapter also opens MySQL 9.7 LTS. 1.2.0-rc.2 refused every release other than 8.4. | Rehearse a server upgrade on a copy of the data and run `ket migrate status` against it before serving. |
 | MySQL error messages | Messages that named `MySQL 8.4` now name `MySQL`. Error codes do not change. | Match on the error code rather than the message text. |
+| [Jobs](/docs/jobs/) | A worker claims only the jobs its deployment declares. A job no running deployment declares, for example from a removed module, stays `available` instead of being discarded. | Upgrade every deployment that shares the database. Look for waiting jobs with `ket jobs list --state available` and remove them with `ket jobs cancel`. |
+| [Shutdown with open sockets](/docs/http/) | The function returned by `ctx.subscribe()` no longer rejects, so shutting down with subscribed sockets exits cleanly and keeps the last log flush. | Do not start a write in a socket `close` hook that must be stored: the hook is not awaited. |
 
 ## Changes in 1.2.0-rc.2
 
