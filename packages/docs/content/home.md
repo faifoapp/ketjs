@@ -37,7 +37,7 @@ features:
     href: /docs/http/
     visual: api
   - title: Data you can query and migrate
-    description: Define typed models, migrate your schema, and update records in transactions. Start with SQLite, or use the PostgreSQL or MySQL 8.4 adapter.
+    description: Define typed models, migrate your schema, and update records in transactions. Start with SQLite, or use the PostgreSQL or MySQL adapter.
     href: /docs/models/
     visual: database
   - title: Forms that preserve drafts

@@ -390,7 +390,7 @@ depends on how far the store can reach.
 | `dbStreamStore(sqlite)` | woken by the bus | found on the next read |
 | `dbStreamStore(mysql)` | not supported | not supported |
 
-The database stream store does not run on MySQL 8.4. A MySQL deployment boots, and the first operation
+The database stream store does not run on MySQL. A MySQL deployment boots, and the first operation
 on a stream fails with `E_MYSQL_MIGRATION` instead of keeping the chunks in memory. Set
 `serve.streamStore` to a custom store, or to `memoryStreamStore()` when one process both writes and
 reads every stream.

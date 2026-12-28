@@ -107,7 +107,7 @@ await ctx.jobs.enqueue('billing.issueInvoice', { orderId }, {
   share a database never coalesce with each other, so a key such as `invoice:${orderId}` cannot hand one
   company the job of another; jobs enqueued without a company, such as schedule fan-out, share one space.
 
-On MySQL 8.4 a `uniqueKey` may hold at most 255 characters, and a repeated active key returns the
+On MySQL a `uniqueKey` may hold at most 255 characters, and a repeated active key returns the
 existing job without aborting the caller's transaction.
 
 Queue uniqueness prevents duplicate active delivery; it does not replace business idempotency. A key
@@ -175,7 +175,7 @@ The claim and the enqueue commit in one transaction per scheduled job. A failure
 leaves the tick unclaimed and the next sweep takes it; it is never enqueued twice. One job that cannot
 be enqueued is logged as `schedule_error` and does not hold up the others. Code that calls `claimDue`
 itself gets the same guarantee by passing a transaction: claimed on its own, a tick whose enqueue then
-fails is lost. On MySQL 8.4 the first row is claimed by its primary key instead of `ON CONFLICT`, and the
+fails is lost. On MySQL the first row is claimed by its primary key instead of `ON CONFLICT`, and the
 compare-and-set is the same.
 
 ### Missed ticks are skipped, not replayed
@@ -275,7 +275,7 @@ and the pass continues with the others.
 PostgreSQL `LISTEN/NOTIFY` shortens wake-up latency. Polling and database leases remain the guarantee,
 so lost notifications do not lose jobs.
 
-PostgreSQL and MySQL 8.4 claim with `FOR UPDATE SKIP LOCKED`, so concurrent workers never run the same
+PostgreSQL and MySQL claim with `FOR UPDATE SKIP LOCKED`, so concurrent workers never run the same
 attempt. MySQL has no notification: an idle worker doubles its wait from `pollMinMs` (default 100 ms)
 to `pollMaxMs` (default 2,000 ms), returns to the minimum after a pass that claims work, and polls
 again as soon as one of its own jobs finishes. Lower `pollMaxMs` when a MySQL deployment needs new jobs

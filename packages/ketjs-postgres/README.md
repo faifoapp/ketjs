@@ -20,7 +20,7 @@ import { postgresAdapter } from '@faifoapp/ketjs-postgres'
 The core `@faifoapp/ketjs` package remains independent of database drivers; this package is the explicit
 PostgreSQL boundary.
 
-PostgreSQL 17 is supported and tested against a live server in the framework verification gate. See the
+PostgreSQL 17, 18 and 19 are supported and tested against a live server in the framework verification gate. See the
 [support policy](https://ketjs.dev/docs/support-policy/) for the runtime and platform matrix.
 
 Queue and idempotency schema setup uses a transaction-scoped advisory lock to serialize

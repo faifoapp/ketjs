@@ -305,7 +305,7 @@ export function renderSql(ops: MigrationOp[], adapter: Adapter): string[] {
   if (adapter.name === 'mysql')
     throw new KetError({
       code: 'E_MYSQL_MIGRATION',
-      message: 'renderSql is not supported on MySQL 8.4; use ket migrate generate --dialect mysql',
+      message: 'renderSql is not supported on MySQL; use ket migrate generate --dialect mysql',
     })
   return renderModelSql(ops, adapter)
 }
