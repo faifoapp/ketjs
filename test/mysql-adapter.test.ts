@@ -13,6 +13,7 @@ import {
   table,
 } from '@faifoapp/ketjs'
 import { mysqlAdapter } from '@faifoapp/ketjs-mysql'
+import { isSupportedMysqlVersion } from '../packages/ketjs-mysql/src/mysql.ts'
 import type { Adapter } from '@faifoapp/ketjs'
 import { claimRateSlot, createIdempotency } from '@faifoapp/ketjs'
 import { mysqlStoreValue } from '../packages/ketjs/src/data/mysql-dialect.ts'
@@ -94,7 +95,7 @@ test('MySQL rejects the public legacy SQL renderer in favor of artifacts', () =>
         [{ op: 'DROP_INDEX', table: 'inventory_item', name: 'unit', destructive: true }],
         mysqlAdapter(),
       ),
-    /renderSql is not supported on MySQL 8\.4.*ket migrate generate --dialect mysql/,
+    /renderSql is not supported on MySQL;.*ket migrate generate --dialect mysql/,
   )
 })
 
@@ -127,9 +128,16 @@ test('MySQL query binds exact decimal, preserves null ordering and has explicit 
   assert.throws(() => new Query({ kind: 'group', model }).toSQL('mysql'), /not supported/)
 })
 
+test('MySQL opens the 8.4 and 9.7 LTS lines and refuses every other server', () => {
+  for (const version of ['8.4.0', '8.4.13', '9.7.4', '9.7.4-commercial'])
+    assert.equal(isSupportedMysqlVersion(version), true, version)
+  for (const version of ['', '8.0.44', '8.40.1', '9.6.0', '9.70.1', '10.11.2-MariaDB', '8.4.2-MariaDB'])
+    assert.equal(isSupportedMysqlVersion(version), false, version)
+})
+
 const liveUrl = process.env.KET_TEST_MYSQL
 
-test('MySQL 8.4 binds real values, reserves transactions and preserves connection state', {
+test('MySQL binds real values, reserves transactions and preserves connection state', {
   skip: !liveUrl,
 }, async () => {
   assert.ok(liveUrl)
@@ -141,7 +149,10 @@ test('MySQL 8.4 binds real values, reserves transactions and preserves connectio
   const version = mysqlDialect.quoteIdent('version')
   await adapter.open()
   try {
-    assert.match(String((await adapter.all(`SELECT VERSION() AS ${version}`))[0]?.version), /^8\.4\./)
+    assert.match(
+      String((await adapter.all(`SELECT VERSION() AS ${version}`))[0]?.version),
+      /^(?:8\.4|9\.7)\./,
+    )
     const identity = adapter.databaseIdentity
     assert.ok(identity)
     assert.deepEqual(Object.keys(identity), [])

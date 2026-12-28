@@ -244,6 +244,9 @@ async function openWorker(
   const refreshMs = spec.worker.tenantRefreshMs ?? 60_000
   const sweepMs = Math.max(1_000, spec.worker.scheduleSweepMs ?? 30_000)
   const scheduled = Object.values(manifest.jobs).some((meta) => meta.schedule)
+  // Another deployment, or another release of this one, may enqueue into the same
+  // table and queue names. Its jobs are not this worker's to run, retry or discard.
+  const known = Object.keys(manifest.jobs).filter((name) => jobHandler(manifest, name))
   // Only when the deployment actually limits something. Pruning unconditionally
   // would create the table in every tenant that never wanted one.
   const limited = Boolean(spec.serve?.rateLimit)
@@ -308,25 +311,13 @@ async function openWorker(
     const started = now().getTime()
     const definition = jobHandler(tenant.live, job.job)
     const meta = tenant.live.jobs[job.job]
-    if (!definition || !meta) {
-      if (trace) trace.code = 'E_UNKNOWN_JOB'
-      await queue.discard(
-        job.id,
-        new Error(`job "${job.job}" is unknown or its module is disabled`),
-        workerId,
-      )
-      log({
-        event: 'discarded',
-        workerId,
-        tenant: tenant.key,
-        jobId: job.id,
-        job: job.job,
-        queue: job.queue,
-        attempt: job.attempt,
-        error: 'unknown or disabled job',
+    // The claim named only jobs with a handler here. Were one to slip through, its
+    // lease expires and it waits again, instead of being lost to whoever declares it.
+    if (!definition || !meta)
+      throw new KetError({
+        code: 'E_UNKNOWN_JOB',
+        message: `job "${job.job}" has no handler in this deployment`,
       })
-      return
-    }
 
     const controller = new AbortController()
     controllers.set(job.id, controller)
@@ -591,6 +582,7 @@ async function openWorker(
             workerId,
             leaseMs,
             limit: Math.min(10, room),
+            jobs: known,
           })
           claimed += jobs.length
           startClaimed(key, name, jobs)
