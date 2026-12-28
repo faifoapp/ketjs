@@ -2303,6 +2303,7 @@ export type Queue = {
         limit?: number;
         workerId: string;
         leaseMs?: number;
+        jobs?: readonly string[];
     }): Promise<DurableJob[]>;
     heartbeat(id: string, workerId: string, leaseMs?: number): Promise<boolean>;
     complete(id: string, workerId?: string): Promise<boolean>;

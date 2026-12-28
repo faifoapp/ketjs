@@ -270,6 +270,23 @@ test('MySQL durable jobs: transactional enqueue, SKIP LOCKED claims, leases and 
     assert.equal(new Set(answered).size, 60)
     for (const id of ids) assert.equal((await queue.get(id))?.state, 'completed')
 
+    // Another deployment's jobs in the same queue wait for it, and do not hold up ours.
+    const foreign: string[] = []
+    for (let index = 0; index < 12; index++)
+      foreign.push((await queue.enqueue('elsewhere.work', {}, { queue: 'answers' })).id)
+    answered.length = 0
+    await answer('behind-foreign', { priority: 5 })
+    assert.equal(await one.drain(), 1)
+    assert.deepEqual(answered, ['behind-foreign'])
+    for (const id of foreign) {
+      const waiting = await queue.get(id)
+      assert.deepEqual(
+        { state: waiting?.state, attempt: waiting?.attempt },
+        { state: 'available', attempt: 0 },
+      )
+      assert.ok(await queue.cancel(id))
+    }
+
     // Raw claims from two separate pools partition the rows as well.
     const other = await open()
     const otherQueue = await createQueue(other)

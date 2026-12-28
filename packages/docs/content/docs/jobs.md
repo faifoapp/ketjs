@@ -255,7 +255,7 @@ stateDiagram-v2
 
 Workers:
 
-1. claim due jobs in priority and schedule order;
+1. claim due jobs their deployment declares, in priority and schedule order;
 2. assign a worker ID and lease deadline;
 3. heartbeat long-running work;
 4. complete successful work;
@@ -268,6 +268,12 @@ interval. The lease still holds until its deadline, so the job is aborted only w
 a successful heartbeat. A heartbeat that finds the lease gone, because the job was cancelled or
 rescued, aborts it at once. Rescue takes a job only while the attempt and the expired lease it saw are
 still current.
+
+A worker claims only jobs that its own deployment declares. Two deployments that share a database can
+therefore use the same queue name, and during a rolling deployment an older worker leaves a job that
+only the new release has. A job that no running deployment declares, for example after its module was
+removed, stays `available` and is never pruned. Find it with `ket jobs list --state available` and
+remove it with `ket jobs cancel`.
 
 With tenants, a database that fails during a poll pass is logged as `worker_tick_error` with its tenant
 and the pass continues with the others.
@@ -336,5 +342,5 @@ Use `worker: false` when the test intentionally verifies queued state without ex
 - Declare every data, enqueue, storage, and transport effect.
 - Check the abort signal during long work.
 - Separate queues only when their concurrency or operational priority differs.
-- Monitor retryable, discarded, executing, and lease-age counts.
+- Monitor retryable, discarded, executing, and lease-age counts, and `available` jobs that nothing claims.
 - Keep HTTP and worker deployments on the same application artifact and manifest version.

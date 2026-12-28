@@ -28,7 +28,9 @@ export type NotificationHub = {
   /**
    * Listen on a channel. `onReady` runs once listening has started and again
    * after the database connection was lost and re-established, because anything
-   * published in the gap was missed and should be re-read.
+   * published in the gap was missed and should be re-read. The returned stop
+   * never rejects: `onMessage` is not called again even if the database could not
+   * be told.
    */
   subscribe(
     channel: string,
@@ -130,8 +132,14 @@ function createHub(adapter: Adapter): NotificationHub {
         current.listeners.delete(listener)
         if (current.listeners.size || channels.get(channel) !== current) return
         channels.delete(channel)
-        const stop = await current.started?.catch(() => null)
-        await stop?.()
+        // The listener is already gone, so leaving has done its work whatever the
+        // database answers. It refuses when its connection was lost or shutdown has
+        // closed it, and a socket's close hook starts this with nobody waiting: a
+        // rejection there would end the process before its last records are flushed.
+        try {
+          const stop = await current.started
+          await stop?.()
+        } catch {}
       }
     },
     deliverLocally(channel, payload) {
