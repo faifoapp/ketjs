@@ -168,7 +168,9 @@ origin. A bare HTTPS origin uses the path `/_ket/static`. Reserve the entire pre
 and retained trees at boot. Only exact listed paths support immutable GET and HEAD responses,
 with representation-specific ETags and compression. Unknown versions and files return a
 non-cacheable 404. A separate host must enforce the same allowlist and cache policy, serve
-modules and fonts with CORS, and be allowed by the application's content security policy.
+modules and fonts with CORS. KetJS adds the configured HTTPS origin to the stylesheet, font,
+and image sources of its generated content security policy. Explicit `'none'` directives and
+route-authored policies remain authoritative. Script execution still uses the framework nonce.
 
 Server-rendered style links and the request-selected island and behavior clients use the active
 tree. The generated `/_ket/islands.js` imports its renderer there too, including after in-page

@@ -19,6 +19,10 @@ Use [npm](https://www.npmjs.com/package/@faifoapp/ketjs) and the [{{VERSION}} Gi
 
 This release candidate adds [page routing](/docs/view-router/) to KetJS View. Use `defineRoute` for a page or a group of nested paths, then `attachRouter` in a browser behavior. The shell handles links, history and focus, and the application supplies the view, authorized data loader and draft guard. Existing server routes serve direct visits and reloads.
 
+This candidate fixes browser loading for [immutable assets on an HTTPS origin](/docs/modules/#immutable-browser-assets).
+KetJS now admits the configured host for stylesheets, fonts and images in its generated
+content security policy. See [Changes in 1.2.0-rc.4](/docs/upgrading/#changes-in-1-2-0-rc-4).
+
 It also supports PostgreSQL 17, 18 and 19 and MySQL 8.4 LTS and 9.7 LTS, as listed in the [support policy](/docs/support-policy/#supported-runtimes). A worker now claims only the jobs its deployment declares, and shutting down with subscribed sockets open exits cleanly. [Changes in 1.2.0-rc.3](/docs/upgrading/#changes-in-1-2-0-rc-3) covers the upgrade from 1.2.0-rc.2.
 
 All seven packages share this version under npm's `next` tag. Stable 1.x releases follow the [support policy](/docs/support-policy/).
