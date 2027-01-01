@@ -16,7 +16,7 @@ application needs. KetSuite and its design system have their own release process
 
 ketjs `{{VERSION}}` requires Node.js 24.24.0 or later on 24.x, or 26.15.0 or later.
 Update development, CI and production images before upgrading. Work through
-[Changes in 1.2.0-rc.3](#changes-in-1-2-0-rc-3), [Changes in 1.2.0-rc.2](#changes-in-1-2-0-rc-2), [Changes in 1.2.0-rc.1](#changes-in-1-2-0-rc-1), [Changes in 1.1.0-rc.5](#changes-in-1-1-0-rc-5), [Changes in 1.1.0-rc.4](#changes-in-1-1-0-rc-4) and, when you come from 0.9.0, [Changes in 1.0](#changes-in-1-0).
+[Changes in 1.2.0-rc.4](#changes-in-1-2-0-rc-4), [Changes in 1.2.0-rc.3](#changes-in-1-2-0-rc-3), [Changes in 1.2.0-rc.2](#changes-in-1-2-0-rc-2), [Changes in 1.2.0-rc.1](#changes-in-1-2-0-rc-1), [Changes in 1.1.0-rc.5](#changes-in-1-1-0-rc-5), [Changes in 1.1.0-rc.4](#changes-in-1-1-0-rc-4) and, when you come from 0.9.0, [Changes in 1.0](#changes-in-1-0).
 See [Changes in 0.9.0](#changes-in-0-9-0) for the previous line.
 
 The 1.2 line adds opt-in [page routing](/docs/view-router/) for hydrated KetJS shells. Register the
@@ -84,6 +84,14 @@ them, so deploy the server and client bundles of a view upgrade together. Read t
 compatibility checks before upgrading an existing datastore.
 
 <span id="current-release-changes"></span>
+
+## Changes in 1.2.0-rc.4
+
+When `serve.assetDelivery.base` points to a dedicated HTTPS origin, KetJS includes that origin in
+its generated content security policy for stylesheets, fonts and images. A public CDN can serve
+these assets directly. Serve modules and fonts with CORS. If a route supplies its own content
+security policy, allow the origin there where needed. The package APIs and datastore schema are
+unchanged.
 
 ## Changes in 1.2.0-rc.3
 
