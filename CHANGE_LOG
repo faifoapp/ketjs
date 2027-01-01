@@ -8520,6 +8520,362 @@
           }
         ]
       }
+    },
+    {
+      "version": "1.2.0-rc.4",
+      "versionCommit": "93b35004ac3fab63df96214ebd98441ef8fdff24",
+      "reason": "Release the asset origin CSP fix for deployments serving immutable assets from a dedicated HTTPS host.",
+      "auditedCommit": "93b35004ac3fab63df96214ebd98441ef8fdff24",
+      "sourceDigest": "585f0c37939d14c8e0a93be98e0fabe3a839f264c7cb1a408d843530c074616f",
+      "evidence": {
+        "version": "1.2.0-rc.4",
+        "mode": "candidate",
+        "environment": {
+          "node": "v24.24.0",
+          "platform": "darwin"
+        },
+        "packages": {
+          "@faifoapp/ketjs-view": {
+            "integrity": "sha512-ywkgT7GBJ+TfIf1L/Qcj2D0nQQBc65EDitmJncXnm6p/4vsLAqQXibpAa4ekyNvZfipaPqQo3CfPcQu4QtiqDw==",
+            "shasum": "d05870f342678c3dd1f20a25dd1265186098436f",
+            "version": "1.2.0-rc.4",
+            "size": 77809
+          },
+          "@faifoapp/ketjs-view-tools": {
+            "integrity": "sha512-ThDIxO4imQ+Bjd4M6N5kMpjVAiKZkS3NZeg4M/qq2hZSwkjuov1wFKjkVG/vIzHYlmiXt6LlTGiA/eulXL60PA==",
+            "shasum": "c669e2cce69a1b8c770ee2ea982281f5695011d8",
+            "version": "1.2.0-rc.4",
+            "size": 24809
+          },
+          "@faifoapp/create-view": {
+            "integrity": "sha512-caQmQod3EQDROtWq5iAREuh9e8HoA+xZawBtj35TGMsmgAC3mZ+eTdCeMXnOItx61azq161bYGGtewUoC2l7Zg==",
+            "shasum": "bb31f42c40d26f13aa38f81be2b1ba5a4b82c01b",
+            "version": "1.2.0-rc.4",
+            "size": 5270
+          },
+          "@faifoapp/ketjs": {
+            "integrity": "sha512-uPwEYnjNaJwgeZ6SbHHQTkqO5DcOfmwJH97ZtpbiGBsRtaT6Zo+5PBtD0xBboLJ6qdwvE/pU+CccVfJ4s03IGw==",
+            "shasum": "80869a4dc2960c823699251cfa0140e6c92675a9",
+            "version": "1.2.0-rc.4",
+            "size": 1107595
+          },
+          "@faifoapp/ketjs-postgres": {
+            "integrity": "sha512-AXgVLRG+Vmo4g7Yqhcjg0T1bUvqTiHMY7VB7ffNxNxeotPcmjjBBfudUAqX14VbnCkyu70dDxuMDeuVrVlyrvw==",
+            "shasum": "ae3f7eaff6661012190f03389b874d4a3611b46b",
+            "version": "1.2.0-rc.4",
+            "size": 8650
+          },
+          "@faifoapp/ketjs-mysql": {
+            "integrity": "sha512-t1/ZRthBMBDSDVaFZIWUhFsHfpdKgmfn+3Edczqr6a7Y2EzW4EqzfCY4ykucVXF5tOUhJ/4GE7r+3ueThmnqJA==",
+            "shasum": "bb670c1c8c21679e6a973fcf470b349c356cc55d",
+            "version": "1.2.0-rc.4",
+            "size": 9701
+          },
+          "@faifoapp/lantern": {
+            "integrity": "sha512-yEhEb1OSwb7Jppv+aG8QxSPWkevaTXxuaS7wEcAWSElsrc3C9Ay8l8DK8gurGPmqbWgTX2jKd9xpglMD6u+gjQ==",
+            "shasum": "c6f775449cdf23cd00222045bdf8b1d1ca3039f2",
+            "version": "1.2.0-rc.4",
+            "size": 3459747
+          }
+        },
+        "documents": {
+          "files": [
+            "AGENTS.md",
+            "README.md",
+            "packages/docs/README.md",
+            "packages/docs/content/docs/api.md",
+            "packages/docs/content/docs/architecture-decisions.md",
+            "packages/docs/content/docs/auth-starter.md",
+            "packages/docs/content/docs/authorization.md",
+            "packages/docs/content/docs/benchmarks.md",
+            "packages/docs/content/docs/cli-config.md",
+            "packages/docs/content/docs/configuration.md",
+            "packages/docs/content/docs/contributing.md",
+            "packages/docs/content/docs/data.md",
+            "packages/docs/content/docs/deployment.md",
+            "packages/docs/content/docs/form-actions.md",
+            "packages/docs/content/docs/form-validation.md",
+            "packages/docs/content/docs/functions.md",
+            "packages/docs/content/docs/http.md",
+            "packages/docs/content/docs/index.md",
+            "packages/docs/content/docs/integrations.md",
+            "packages/docs/content/docs/jobs.md",
+            "packages/docs/content/docs/lantern.md",
+            "packages/docs/content/docs/logging.md",
+            "packages/docs/content/docs/menus-i18n.md",
+            "packages/docs/content/docs/migrations.md",
+            "packages/docs/content/docs/models.md",
+            "packages/docs/content/docs/module-discovery.md",
+            "packages/docs/content/docs/module-installation-plan.md",
+            "packages/docs/content/docs/modules.md",
+            "packages/docs/content/docs/open-questions.md",
+            "packages/docs/content/docs/openapi.md",
+            "packages/docs/content/docs/project-structure.md",
+            "packages/docs/content/docs/quick-start.md",
+            "packages/docs/content/docs/release-notes.md",
+            "packages/docs/content/docs/releasing.md",
+            "packages/docs/content/docs/rendering.md",
+            "packages/docs/content/docs/reports.md",
+            "packages/docs/content/docs/request-lifecycle.md",
+            "packages/docs/content/docs/service-rpc.md",
+            "packages/docs/content/docs/sessions-tenants.md",
+            "packages/docs/content/docs/support-policy.md",
+            "packages/docs/content/docs/testing.md",
+            "packages/docs/content/docs/themes.md",
+            "packages/docs/content/docs/upgrading.md",
+            "packages/docs/content/docs/view-effects-data.md",
+            "packages/docs/content/docs/view-forms.md",
+            "packages/docs/content/docs/view-functions-plan.md",
+            "packages/docs/content/docs/view-mirror.md",
+            "packages/docs/content/docs/view-router.md",
+            "packages/docs/content/docs/view-static-sites.md",
+            "packages/docs/content/docs/view-stores.md",
+            "packages/docs/content/docs/workspaces.md",
+            "packages/docs/content/examples/index.md",
+            "packages/docs/content/examples/notes.md",
+            "packages/docs/content/examples/static-site.md",
+            "packages/docs/content/home.md",
+            "packages/docs/content/learn/api-contracts.md",
+            "packages/docs/content/learn/authorization.md",
+            "packages/docs/content/learn/capstone.md",
+            "packages/docs/content/learn/changesets.md",
+            "packages/docs/content/learn/connect-ui.md",
+            "packages/docs/content/learn/content-routing.md",
+            "packages/docs/content/learn/counter.md",
+            "packages/docs/content/learn/data-fetching.md",
+            "packages/docs/content/learn/deployment.md",
+            "packages/docs/content/learn/deployments.md",
+            "packages/docs/content/learn/effects.md",
+            "packages/docs/content/learn/first-project.md",
+            "packages/docs/content/learn/forms.md",
+            "packages/docs/content/learn/http-api.md",
+            "packages/docs/content/learn/index.md",
+            "packages/docs/content/learn/jobs.md",
+            "packages/docs/content/learn/lifecycle.md",
+            "packages/docs/content/learn/menus-i18n.md",
+            "packages/docs/content/learn/migrations-postgres.md",
+            "packages/docs/content/learn/models.md",
+            "packages/docs/content/learn/modules.md",
+            "packages/docs/content/learn/observability.md",
+            "packages/docs/content/learn/orientation.md",
+            "packages/docs/content/learn/queries.md",
+            "packages/docs/content/learn/reports-agents.md",
+            "packages/docs/content/learn/server-project.md",
+            "packages/docs/content/learn/sessions-tenants.md",
+            "packages/docs/content/learn/static-website.md",
+            "packages/docs/content/learn/storage-streams.md",
+            "packages/docs/content/learn/testing.md",
+            "packages/docs/content/learn/themes.md",
+            "packages/docs/content/learn/todo.md",
+            "packages/docs/content/learn/transactions.md",
+            "packages/docs/content/learn/tsx.md",
+            "packages/docs/tutorials/api/README.md",
+            "packages/docs/tutorials/view/README.md"
+          ],
+          "fences": 401,
+          "contract": "Location-commented examples; version expansion, metadata and rendered local links are verified by docs tests and build."
+        },
+        "checks": [
+          {
+            "id": "producer-build",
+            "command": "npm run build --silent",
+            "exitCode": 0,
+            "logSha256": "39bea07630436836ec90eef19ec8f3906f38cec18ca7f2a7a41997b65b7aeaf1"
+          },
+          {
+            "id": "lantern-install",
+            "command": "npm ci --ignore-scripts --no-audit --no-fund",
+            "exitCode": 0,
+            "logSha256": "6a0257a7fd2bc72bdcdcd77f5fa8a437baf58e8e6e7c250edcdf3280450203da"
+          },
+          {
+            "id": "lantern-build",
+            "command": "npm run build --silent",
+            "exitCode": 0,
+            "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          {
+            "id": "pack-ketjs-view",
+            "command": "npm pack --json --ignore-scripts --pack-destination <temporary> /private<temporary>/packages/ketjs-view",
+            "exitCode": 0,
+            "logSha256": "d078c8b0818396149ca59455d9629946fd6b55b51a15c40908debc05f2e09fa2"
+          },
+          {
+            "id": "pack-ketjs-view-tools",
+            "command": "npm pack --json --ignore-scripts --pack-destination <temporary> /private<temporary>/packages/ketjs-view-tools",
+            "exitCode": 0,
+            "logSha256": "4e8db10b10117f913279f3f901819751662e952ed256f60d05b2205eadf71967"
+          },
+          {
+            "id": "pack-create-view",
+            "command": "npm pack --json --ignore-scripts --pack-destination <temporary> /private<temporary>/packages/create-view",
+            "exitCode": 0,
+            "logSha256": "c95fadae18eaa64be3736ab126ee890001aebc507f2c79c4f71c5068b6e59d45"
+          },
+          {
+            "id": "pack-ketjs",
+            "command": "npm pack --json --ignore-scripts --pack-destination <temporary> /private<temporary>/packages/ketjs",
+            "exitCode": 0,
+            "logSha256": "ddbc2fd2c9a352b6d425d0306ff1ef53575e1f8a227557914e6b805a1f25bece"
+          },
+          {
+            "id": "pack-ketjs-postgres",
+            "command": "npm pack --json --ignore-scripts --pack-destination <temporary> /private<temporary>/packages/ketjs-postgres",
+            "exitCode": 0,
+            "logSha256": "18712b4f166d4a4a7cd74108723b9b7b061932e5bc849b1e2904ba672ec00951"
+          },
+          {
+            "id": "pack-ketjs-mysql",
+            "command": "npm pack --json --ignore-scripts --pack-destination <temporary> /private<temporary>/packages/ketjs-mysql",
+            "exitCode": 0,
+            "logSha256": "100b05a87d893e5585733fcc1140f4a55e5fe24568c4faa9d249f44ac9e04728"
+          },
+          {
+            "id": "pack-lantern",
+            "command": "npm pack --json --ignore-scripts --pack-destination <temporary> /private<temporary>/packages/lantern",
+            "exitCode": 0,
+            "logSha256": "c25fc47ee795828ff62eb65a3bf68439b027782b38f89016170696f89ede05ba"
+          },
+          {
+            "id": "docs-lock",
+            "command": "npm install --package-lock-only --ignore-scripts --no-audit --no-fund",
+            "exitCode": 0,
+            "logSha256": "d1b111e1e37e273d19388f2300484ee1eee5f54e2139bb41c6223aec84e1e38c"
+          },
+          {
+            "id": "docs-install",
+            "command": "npm ci --ignore-scripts --no-audit --no-fund",
+            "exitCode": 0,
+            "logSha256": "8206111a888b85147215bf6d697f8e55aecbcc6248433dea57e3343fa4259ed6"
+          },
+          {
+            "id": "api-lock",
+            "command": "npm install --package-lock-only --ignore-scripts --no-audit --no-fund",
+            "exitCode": 0,
+            "logSha256": "23578d01fddd6b78bb0a61f854809ac06daa2776cd0b28472d3e3a9a31350dad"
+          },
+          {
+            "id": "api-install",
+            "command": "npm ci --ignore-scripts --no-audit --no-fund",
+            "exitCode": 0,
+            "logSha256": "ce8e838c3535a1f561f8c21019ea7d907a7a0255f32b482475c76d684a340c39"
+          },
+          {
+            "id": "view-lock",
+            "command": "npm install --package-lock-only --ignore-scripts --no-audit --no-fund",
+            "exitCode": 0,
+            "logSha256": "c3f1d62efb86d8204e7aea2b07f657856710e6544a905525821c2733a377ca07"
+          },
+          {
+            "id": "view-install",
+            "command": "npm ci --ignore-scripts --no-audit --no-fund",
+            "exitCode": 0,
+            "logSha256": "25a4579759faa13b59712dae241df629783cf7e4ac545c2d44efe8635dbe10aa"
+          },
+          {
+            "id": "lantern-check",
+            "command": "npm run test:pack -- <temporary>/faifoapp-lantern-1.2.0-rc.4.tgz <temporary>/faifoapp-ketjs-view-1.2.0-rc.4.tgz <temporary>/faifoapp-ketjs-1.2.0-rc.4.tgz",
+            "exitCode": 0,
+            "logSha256": "56718115a1fac1c2ff2863c14f6b954df7e01faba2267eb33271a9006f0b6010"
+          },
+          {
+            "id": "docs-audit",
+            "command": "node tools/version-documents.mjs",
+            "exitCode": 0,
+            "logSha256": "54cafc0259c38040c419d799d7fe99a3e740eacba843e9a929b702139b1ed9ad"
+          },
+          {
+            "id": "docs-tests",
+            "command": "node --test test/release.test.mjs test/content.test.mjs test/navigation.test.mjs test/search.test.mjs test/playground.test.mjs test/learning-data.test.mjs",
+            "exitCode": 0,
+            "logSha256": "1faf9edfc773021ba31752c0bbe4524f4474a472acf9998ab0baaffa7c480d17"
+          },
+          {
+            "id": "docs-check",
+            "command": "npm run check",
+            "exitCode": 0,
+            "logSha256": "03410fd0266fcfe2e19f7716b3d66b4f56e54ef0af7dcd9076c314a0bbd03888"
+          },
+          {
+            "id": "docs-build",
+            "command": "npm run build",
+            "exitCode": 0,
+            "logSha256": "d4a1c1a96b96386329ac91977f10c9524dcb0343e394ab9f9342fb445b132929"
+          },
+          {
+            "id": "api-check",
+            "command": "npm run check",
+            "exitCode": 0,
+            "logSha256": "861cace1efc182377a58f0edfb66175ead7b609637ac49108370beb5a7738b41"
+          },
+          {
+            "id": "api-tests",
+            "command": "node --test dist/test/deployment.test.js dist/test/isolation.test.js dist/test/jobs.test.js",
+            "exitCode": 0,
+            "logSha256": "64dcde5cbc5ad73937544d2769cac328b608c8a511bac4592aef45bd4eb72f4e"
+          },
+          {
+            "id": "view-check",
+            "command": "npm run check",
+            "exitCode": 0,
+            "logSha256": "28e46b1b34e01fa135b3b491808d070e3879ecea8a94c680602867e878f69bdb"
+          },
+          {
+            "id": "view-build",
+            "command": "npm run build",
+            "exitCode": 0,
+            "logSha256": "bd62c0cd5e86fc7ca57e0778bddd9e5f608d74da863cd2480d03a38d33cd557a"
+          },
+          {
+            "id": "download-api-lock",
+            "command": "npm install --package-lock-only --ignore-scripts --no-audit --no-fund",
+            "exitCode": 0,
+            "logSha256": "02c85b5b06cdfaa8348347372404b6a530946313f9e70f48467d620029c0c6e6"
+          },
+          {
+            "id": "download-api-install",
+            "command": "npm ci --ignore-scripts --no-audit --no-fund",
+            "exitCode": 0,
+            "logSha256": "e4324d9c8dd296a8e2993154bdaf21803f813a2f9df2579b23741fa988c80b9b"
+          },
+          {
+            "id": "download-api-check",
+            "command": "npm run check",
+            "exitCode": 0,
+            "logSha256": "861cace1efc182377a58f0edfb66175ead7b609637ac49108370beb5a7738b41"
+          },
+          {
+            "id": "download-api-tests",
+            "command": "node --test dist/test/deployment.test.js dist/test/isolation.test.js dist/test/jobs.test.js",
+            "exitCode": 0,
+            "logSha256": "b8f8cddc9da258057258e370f1025112f56fbf4dfcd06d3a70980082a62e8b81"
+          },
+          {
+            "id": "download-view-lock",
+            "command": "npm install --package-lock-only --ignore-scripts --no-audit --no-fund",
+            "exitCode": 0,
+            "logSha256": "be28b58fd88b3c57963aca8798775949651e32f94e3d7b0bfe4c8bb20a6d0a70"
+          },
+          {
+            "id": "download-view-install",
+            "command": "npm ci --ignore-scripts --no-audit --no-fund",
+            "exitCode": 0,
+            "logSha256": "b0d3d060f2c404a02aaad255d43b0f484120bf81150b1bbf50e5be99f5bd57e8"
+          },
+          {
+            "id": "download-view-check",
+            "command": "npm run check",
+            "exitCode": 0,
+            "logSha256": "28e46b1b34e01fa135b3b491808d070e3879ecea8a94c680602867e878f69bdb"
+          },
+          {
+            "id": "download-view-build",
+            "command": "npm run build",
+            "exitCode": 0,
+            "logSha256": "2133e6c57a56ad32cc2ff10c5f8646c34bcf0bda6c75cf2e2c231dd428d7ae47"
+          }
+        ]
+      }
     }
   ]
 }
