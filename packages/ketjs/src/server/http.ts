@@ -1522,7 +1522,10 @@ export async function createHttpServer(
       }),
     ),
   )
-  const security = createHttpSecurity(o.securityHeaders)
+  const assetOrigin = assetSnapshot?.view.startsWith('https://')
+    ? new URL(assetSnapshot.view).origin
+    : undefined
+  const security = createHttpSecurity(o.securityHeaders, assetOrigin)
 
   // Per-request database resolution. The single-adapter case is the same code path
   // with a resolver that always answers the same thing.

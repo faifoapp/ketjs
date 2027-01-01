@@ -196,7 +196,18 @@ test('origin rebasing and missing, escaped or dynamic dependencies fail closed',
   const { version } = await build()
   const server = await boot({ directory, version, base: 'https://static.example.com/store/' })
   t.after(() => server.close())
-  const js = await (await fetch('http://127.0.0.1:' + server.port + '/_ket/islands.js')).text()
+  const at = 'http://127.0.0.1:' + server.port
+  const response = await fetch(at + '/orders')
+  const policy = response.headers.get('content-security-policy')!
+  assert.match(policy, /(?:^|; )style-src 'self' 'unsafe-inline' https:\/\/static\.example\.com(?:;|$)/u)
+  assert.match(policy, /(?:^|; )font-src 'self' https:\/\/static\.example\.com(?:;|$)/u)
+  assert.match(policy, /(?:^|; )img-src 'self' data: blob: https:\/\/static\.example\.com(?:;|$)/u)
+  assert.ok(
+    (await response.text()).includes(
+      'https://static.example.com/store/' + version + '/asset/store.style-0/package.css',
+    ),
+  )
+  const js = await (await fetch(at + '/_ket/islands.js')).text()
   assert.ok(js.includes('https://static.example.com/store/' + version + '/view/index.js'))
   for (const base of ['/', '/_ket', '/_ket/fn', '//example.com', '/a/../b', 'https://example.com?q=1'])
     await assert.rejects(boot({ directory, version, base }), /assetDelivery.base/)

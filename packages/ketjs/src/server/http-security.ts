@@ -20,7 +20,7 @@ const nonces = new WeakMap<IncomingMessage, string>()
 /** The current response's script nonce, for a trusted application-authored script. */
 export const cspNonce = (request: IncomingMessage): string | undefined => nonces.get(request)
 
-export function createHttpSecurity(options: SecurityHeaders = {}) {
+export function createHttpSecurity(options: SecurityHeaders = {}, assetOrigin?: string) {
   const hsts = options.hsts ?? 'max-age=31536000'
   if (hsts !== false) validateHeaderValue('Strict-Transport-Security', hsts)
   const trustedProxy = createTrustedProxyChecker(options.trustedProxies ?? [])
@@ -41,6 +41,14 @@ export function createHttpSecurity(options: SecurityHeaders = {}) {
       ...csp,
     }),
   )
+  if (assetOrigin) {
+    for (const name of ['style-src', 'style-src-elem', 'font-src', 'img-src']) {
+      const value = directives.get(name) ?? (name === 'font-src' ? directives.get('default-src') : undefined)
+      if (value && value.trim() !== "'none'" && !value.split(/\s+/u).includes(assetOrigin)) {
+        directives.set(name, `${value} ${assetOrigin}`)
+      }
+    }
+  }
   for (const [name, value] of directives) {
     if (!/^[a-z][a-z0-9-]*$/.test(name) || typeof value !== 'string' || /[;,\r\n]/.test(value))
       throw new TypeError(`invalid Content-Security-Policy directive: ${name}`)
